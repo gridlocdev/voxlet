@@ -99,6 +99,29 @@ describe('Player (PRD §6.3)', () => {
     expect(player.positionMs.value).toBe(0);
   });
 
+  it('takes the length from the audio for a memo with none, and seeks in it before then', async () => {
+    const { audio, player } = setup();
+    player.load('loose.m4a', new Uint8Array([1]), 'audio/mp4', 0);
+    player.seek(30_000);
+    expect(audio.currentTime).toBe(30);
+    await player.play();
+    expect(audio.currentTime).toBe(30);
+    audio.duration = 90;
+    audio.emit('durationchange');
+    expect(player.durationMs.value).toBe(90_000);
+  });
+
+  it('says nothing when a play is interrupted by loading another memo', async () => {
+    const { audio, player } = setup();
+    player.load('m1', new Uint8Array([1]), 'audio/webm', 1000);
+    audio.play = () => Promise.reject(new DOMException('interrupted', 'AbortError'));
+    await player.play();
+    expect(player.error.value).toBeNull();
+    audio.play = () => Promise.reject(new DOMException('no', 'NotSupportedError'));
+    await player.play();
+    expect(player.error.value).toMatch(/Couldn’t play/);
+  });
+
   it('keeps the speed across memos', () => {
     const { audio, player } = setup();
     player.setSpeed(1.5);

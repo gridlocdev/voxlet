@@ -20,7 +20,7 @@ export interface AudioOutput {
   pause(): void;
   removeAttribute(name: 'src'): void;
   load(): void;
-  addEventListener(type: 'play' | 'pause' | 'ended' | 'error', fn: () => void): void;
+  addEventListener(type: 'play' | 'pause' | 'ended' | 'error' | 'durationchange', fn: () => void): void;
 }
 
 export interface PlayerHost {
@@ -43,7 +43,10 @@ export class Player {
   readonly current = signal<string | null>(null);
   readonly playing = signal(false);
   readonly positionMs = signal(0);
-  /** From the memo's metadata: the element doesn't know a live WebM's length until it has read it all. */
+  /**
+   * From the memo's metadata: the element doesn't know a live WebM's length until it has read it all. A memo with
+   * no metadata (0) takes the element's length once it knows it.
+   */
   readonly durationMs = signal(0);
   /** Set when the audio couldn't play. */
   readonly error = signal<string | null>(null);
@@ -61,6 +64,11 @@ export class Player {
     audio.addEventListener('ended', () => {
       this.#playing(false);
       this.positionMs.value = this.durationMs.peek();
+    });
+    audio.addEventListener('durationchange', () => {
+      const ms = audio.duration * 1000;
+      if (this.#url && this.durationMs.peek() === 0 && Number.isFinite(ms) && ms > 0)
+        this.durationMs.value = ms;
     });
     audio.addEventListener('error', () => {
       if (!this.#url) return;
@@ -108,10 +116,13 @@ export class Player {
     if (!this.#url) return;
     const audio = this.#host.audio;
     // Played to the end: start again from the top.
-    if (this.positionMs.peek() >= this.durationMs.peek() - 10) audio.currentTime = 0;
+    const length = this.durationMs.peek();
+    if (length > 0 && this.positionMs.peek() >= length - 10) audio.currentTime = 0;
     try {
       await audio.play();
     } catch (e) {
+      // Loading another memo or pausing interrupts a play that hadn't started: nothing went wrong.
+      if (e instanceof DOMException && e.name === 'AbortError') return;
       this.error.value = `Couldn’t play the memo: ${e instanceof Error ? e.message : String(e)}`;
     }
   }
@@ -130,7 +141,8 @@ export class Player {
 
   seek(ms: number): void {
     if (!this.#url) return;
-    const to = Math.max(0, Math.min(this.durationMs.peek(), ms));
+    const length = this.durationMs.peek();
+    const to = Math.max(0, length > 0 ? Math.min(length, ms) : ms);
     this.#host.audio.currentTime = to / 1000;
     this.positionMs.value = to;
   }
@@ -151,7 +163,9 @@ export class Player {
     this.#stopFrames = null;
     if (on)
       this.#stopFrames = everyFrame(() => {
-        this.positionMs.value = Math.min(this.durationMs.peek(), this.#host.audio.currentTime * 1000);
+        const at = this.#host.audio.currentTime * 1000;
+        const length = this.durationMs.peek();
+        this.positionMs.value = length > 0 ? Math.min(length, at) : at;
       });
   }
 }
