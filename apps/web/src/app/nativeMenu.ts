@@ -37,7 +37,8 @@ function item(catalog: CommandCatalog, c: Command): NativeMenuItem {
   return {
     label: keys ? `${c.title}\t${keys}` : c.title,
     command: c.id,
-    enabled: catalog.isEnabled(c),
+    // A dialog open lets only its own command through, from the menu as from the keyboard.
+    enabled: catalog.isEnabled(c) && (catalog.gate?.(c) ?? true),
     ...(accel ? { accelerator: accel } : {}),
     ...(c.checked ? { type: 'checkbox' as const, checked: c.checked() } : {}),
   };

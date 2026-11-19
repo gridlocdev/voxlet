@@ -279,6 +279,16 @@ describe('the menu bar (PRD §17)', () => {
     expect(ids).not.toContain('list.next');
   });
 
+  it('disables everything but the open dialog’s own command', async () => {
+    const t = await makeApp({}, { folders: noFolders });
+    t.app.toggle('settings');
+    const enabled = nativeMenu(t.catalog)
+      .flatMap((m) => ('submenu' in m ? (m.submenu ?? []) : []))
+      .filter((i) => 'command' in i && i.enabled)
+      .map((i) => ('command' in i ? i.command : undefined));
+    expect(enabled).toEqual(['app.settings']);
+  });
+
   it('has no Open Memo Folder in the browser', async () => {
     const t = await makeApp();
     expect(t.catalog.get('file.openFolder')).toBeUndefined();
