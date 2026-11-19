@@ -28,14 +28,15 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 
 ## Playback
 
-| Action                          | macOS                         | Windows / Linux               |
-| ------------------------------- | ----------------------------- | ----------------------------- |
-| Play or pause the selected memo | **␣** or double-click         | **Space** or double-click     |
-| Back 15 seconds                 | **←**                         | **Left**                      |
-| Forward 15 seconds              | **→**                         | **Right**                     |
-| Slower                          | **[**                         | **[**                         |
-| Faster                          | **]**                         | **]**                         |
-| Jump to a point                 | Click or drag on the waveform | Click or drag on the waveform |
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Play or pause the selected memo | **␣** or double-click | **Space** or double-click |
+| Back 15 seconds | **←** | **Left** |
+| Forward 15 seconds | **→** | **Right** |
+| Slower | **[** | **[** |
+| Faster | **]** | **]** |
+| Skip Silence on or off | **⇧⌘K** or the Skip Silence button | **Ctrl+Shift+K** or the Skip Silence button |
+| Jump to a point | Click or drag on the waveform | Click or drag on the waveform |
 
 ## Folders and settings
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LiveBars,
   Player,
   micErrorMessage,
   pickRecordingType,
@@ -20,6 +21,22 @@ describe('recording type (PRD §4)', () => {
     expect(micErrorMessage(err('NotFoundError'))).toBe('No microphone is connected.');
     expect(micErrorMessage(err('NotReadableError'))).toMatch(/in use/);
     expect(micErrorMessage(new Error('boom'))).toBe('Couldn’t start recording: boom');
+  });
+});
+
+describe('live waveform (PRD §5.1)', () => {
+  it('keeps the loudest level of each tenth of a second, and only the last few', () => {
+    const live = new LiveBars(3);
+    expect(live.hear(20, 0.1)).toBeNull();
+    expect(live.hear(60, 0.5)).toBeNull();
+    expect(live.hear(100, 0.2)).toEqual([0.5]);
+    expect(live.hear(150, 0.3)).toBeNull();
+    // A slow frame skips a tenth: the bar closes once, with what it heard.
+    expect(live.hear(320, 0.9)).toEqual([0.5, 0.3]);
+    let last: readonly number[] | null = null;
+    for (let t = 400; t <= 2000; t += 100) last = live.hear(t, t / 10_000) ?? last;
+    expect(last).toHaveLength(3);
+    expect(last![2]).toBeCloseTo(0.19);
   });
 });
 
@@ -102,6 +119,30 @@ describe('Player (PRD §6.3)', () => {
     player.seek(30_000);
     await player.play();
     expect(player.positionMs.value).toBe(30_000);
+  });
+
+  it('Skip Silence jumps over the quiet stretches, found once per memo (§6.4)', async () => {
+    const { audio } = setup();
+    const rate = 1000;
+    // 1 s of tone, 3 s of silence, 1 s of tone.
+    const samples = Float32Array.from({ length: 5 * rate }, (_, i) => (i < rate || i >= 4 * rate ? 0.5 : 0));
+    const decode = vi.fn(() => Promise.resolve({ samples, sampleRate: rate }));
+    const skipping = new Player({ audio, makeUrl: () => 'blob:s', revokeUrl: () => undefined, decode });
+    skipping.load('m1', new Uint8Array([1]), 'audio/webm', 5000);
+    skipping.setSkipSilence(true);
+    await skipping.play();
+    await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    audio.currentTime = 1.5;
+    frames.at(-1)!(0);
+    expect(skipping.positionMs.value).toBe(3800);
+    skipping.pause();
+    await skipping.play();
+    expect(decode).toHaveBeenCalledOnce();
+    skipping.setSkipSilence(false);
+    audio.currentTime = 1.5;
+    frames.at(-1)!(0);
+    expect(skipping.positionMs.value).toBe(1500);
   });
 
   it('skips 15 s and stays inside the memo', () => {

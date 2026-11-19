@@ -75,6 +75,15 @@ export function PlayerBar({
           </button>
         </div>
         <span class="vx-time vx-time-left">−{formatDuration(Math.max(0, duration - position))}</span>
+        <button
+          type="button"
+          class="vx-text-toggle"
+          aria-pressed={app.settings.value.skipSilence}
+          title={tip(catalog, 'playback.skipSilence')}
+          onClick={() => catalog.run('playback.skipSilence')}
+        >
+          Skip Silence
+        </button>
         <select
           class="vx-speed"
           aria-label="Speed"

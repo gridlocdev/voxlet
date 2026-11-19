@@ -85,3 +85,4 @@ export {
   type MovePlan,
 } from './folders.ts';
 export { foldText, matchesWords, searchWords } from './search.ts';
+export { silentRanges, type SilenceOptions, type TimeRange } from './silence.ts';

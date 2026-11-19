@@ -19,6 +19,8 @@ export interface Settings {
   readonly echoCancellation: boolean;
   readonly noiseSuppression: boolean;
   readonly autoGain: boolean;
+  /** Skip Silence while playing (§6.4). */
+  readonly skipSilence: boolean;
   /** The sidebar of folders (§6.1). */
   readonly sidebar: boolean;
 }
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   echoCancellation: false,
   noiseSuppression: false,
   autoGain: true,
+  skipSilence: false,
   sidebar: true,
 };
 
@@ -70,6 +73,7 @@ export function parseSettings(raw: unknown): Settings {
     echoCancellation: pick(o.echoCancellation, bool, d.echoCancellation),
     noiseSuppression: pick(o.noiseSuppression, bool, d.noiseSuppression),
     autoGain: pick(o.autoGain, bool, d.autoGain),
+    skipSilence: pick(o.skipSilence, bool, d.skipSilence),
     sidebar: pick(o.sidebar, bool, d.sidebar),
   };
 }

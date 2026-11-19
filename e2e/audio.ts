@@ -1,8 +1,13 @@
 // Synthetic audio for the scenarios: the fake microphone's input and the fixture memos. Nothing here comes from a
 // real microphone.
 
-/** A mono 16-bit WAV of a tone that rises and falls in loudness, so the waveform has a shape. */
-export function toneWav(seconds: number, hz = 440, rate = 16_000): Uint8Array {
+/** A mono 16-bit WAV of a tone that rises and falls in loudness, so the waveform has a shape; silent from `quiet[0]` to `quiet[1]` seconds. */
+export function toneWav(
+  seconds: number,
+  quiet?: readonly [number, number],
+  hz = 440,
+  rate = 16_000,
+): Uint8Array {
   const samples = Math.round(seconds * rate);
   const out = new Uint8Array(44 + samples * 2);
   const view = new DataView(out.buffer);
@@ -24,7 +29,8 @@ export function toneWav(seconds: number, hz = 440, rate = 16_000): Uint8Array {
   view.setUint32(40, samples * 2, true);
   for (let i = 0; i < samples; i++) {
     const t = i / rate;
-    const loudness = 0.2 + 0.6 * Math.abs(Math.sin((Math.PI * t) / 1.5));
+    const hushed = quiet && t >= quiet[0] && t < quiet[1];
+    const loudness = hushed ? 0 : 0.2 + 0.6 * Math.abs(Math.sin((Math.PI * t) / 1.5));
     view.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * hz * t) * loudness * 32_000), true);
   }
   return out;

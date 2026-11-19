@@ -83,6 +83,7 @@ export {
   browserInputs,
   inputDevices,
   type InputDevice,
+  LIVE_BARS,
   RecordingError,
   browserRecorderHost,
   micErrorMessage,
@@ -93,6 +94,7 @@ export {
   type RecorderHost,
   type RecorderState,
 } from './audio/recorder.ts';
+export { LIVE_BAR_MS, LiveBars } from './audio/liveBars.ts';
 export { Player, SKIP_MS, browserPlayerHost, type AudioOutput, type PlayerHost } from './audio/player.ts';
 export { Library, type SaveOptions } from './library/library.ts';
 export {

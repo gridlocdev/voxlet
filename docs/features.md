@@ -12,7 +12,7 @@ Every memo in the folder, newest first, with its title, date, length and wavefor
 
 ## Playback
 
-The selected memo loads into the player. **Space** plays and pauses, **←** and **→** skip 15 seconds, and **[** and **]** change the speed from 0.5× to 2×. The waveform is the scrubber.
+The selected memo loads into the player. **Space** plays and pauses, **←** and **→** skip 15 seconds, and **[** and **]** change the speed from 0.5× to 2×. **⇧⌘K**, or the Skip Silence button, jumps over quiet stretches longer than 0.7 seconds while playing. The waveform is the scrubber.
 
 ## Editing memos
 

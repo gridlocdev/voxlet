@@ -59,6 +59,8 @@ export interface FixtureMemo {
   /** ISO 8601, UTC; also the file name's date and time. */
   readonly created: string;
   readonly seconds: number;
+  /** Seconds of silence in the tone, from and to. */
+  readonly quiet?: readonly [number, number];
 }
 
 /** Puts memos in the browser's private folder, where the browser build keeps them, then reloads. */
@@ -70,7 +72,7 @@ export async function putMemos(page: Page, memos: readonly FixtureMemo[]): Promi
     const audio = `${base}.wav`;
     const id = `m_${d.toISOString().replace(/[-:]|\.\d+/g, '')}_${String(i).padStart(6, '0')}`;
     return [
-      { name: audio, bytes: [...toneWav(m.seconds)] },
+      { name: audio, bytes: [...toneWav(m.seconds, m.quiet)] },
       {
         name: `${base}.json`,
         bytes: [

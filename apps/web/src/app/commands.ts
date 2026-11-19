@@ -238,6 +238,21 @@ export function buildCommands(app: AppController): CommandCatalog {
       run: () => app.changeSpeed(1),
     },
     {
+      id: 'playback.skipSilence',
+      title: 'Skip Silence',
+      description: 'Jump over long quiet stretches while playing.',
+      group: 'Playback',
+      shortcuts: ['mod+shift+k'],
+      keywords: 'pause quiet gap faster',
+      checked: () => app.settings.value.skipSilence,
+      run: () => {
+        const on = !app.settings.peek().skipSilence;
+        app.update({ skipSilence: on });
+        app.player.setSkipSilence(on);
+        app.announcement.value = on ? 'Skip Silence on.' : 'Skip Silence off.';
+      },
+    },
+    {
       id: 'view.sidebar',
       title: 'Show Sidebar',
       description: 'Show or hide the folders beside the list.',

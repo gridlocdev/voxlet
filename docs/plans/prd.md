@@ -133,6 +133,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ### §6.4 Skip silence
 
 - While on, stretches quieter than −45 dBFS for longer than 0.7 s are skipped, keeping 0.2 s at each edge. Found by the engine from decoded samples (`silentRanges`), computed once per memo when it is first played with the toggle on. The setting is per device (§14).
+- 1.0 status: built, with ⇧⌘K and a Skip Silence button in the player. Not applied inside the trim view, which plays exactly what it shows.
 
 ## §7 Trim
 
@@ -264,3 +265,4 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ## §21 Look
 
 - The list is the content; neutral chrome, one accent (red for recording, the app accent for selection and the playhead). System font. Dark mode follows the system unless set. Reduced motion stops the live waveform's animation (it shows the level as a static bar).
+- 1.0 status: built. The recording row at the top of the list shows the last four seconds as a live waveform in the record red.

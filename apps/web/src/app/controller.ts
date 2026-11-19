@@ -160,6 +160,7 @@ export class AppController {
     this.settings = signal(options.settings.load());
     this.now = signal(this.#now());
     this.player.setSpeed(this.settings.peek().speed);
+    this.player.setSkipSilence(this.settings.peek().skipSilence);
     this.recorder.onForcedStop = (reason) => void this.stopRecording(reason);
     this.recorder.onChunk = (chunk, source) => this.#spoolChunk(chunk, source);
     this.recovery = new Recovery({

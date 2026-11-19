@@ -3,6 +3,7 @@
  * and how fast. The window draws from the signals; commands call the methods.
  */
 import { batch, signal } from '@preact/signals';
+import { silentRanges, type TimeRange } from '@voxlet/core';
 import { everyFrame } from '../schedule.ts';
 import type { Speed } from '../settings.ts';
 
@@ -27,7 +28,12 @@ export interface PlayerHost {
   readonly audio: AudioOutput;
   makeUrl(bytes: Uint8Array, mime: string): string;
   revokeUrl(url: string): void;
+  /** Decodes audio to mono samples, for Skip Silence (§6.4); without it, nothing is skipped. */
+  decode?(bytes: Uint8Array): Promise<{ readonly samples: Float32Array; readonly sampleRate: number }>;
 }
+
+/** Memos whose silences are kept, so each is decoded once. */
+const SILENCE_KEPT = 50;
 
 export function browserPlayerHost(): PlayerHost {
   return {
@@ -35,6 +41,11 @@ export function browserPlayerHost(): PlayerHost {
     makeUrl: (bytes, mime) =>
       URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime })),
     revokeUrl: (url) => URL.revokeObjectURL(url),
+    decode: async (bytes) => {
+      const context = new OfflineAudioContext(1, 1, 48_000);
+      const buffer = await context.decodeAudioData(bytes.slice().buffer);
+      return { samples: buffer.getChannelData(0), sampleRate: buffer.sampleRate };
+    },
   };
 }
 
@@ -56,6 +67,10 @@ export class Player {
   #stopFrames: (() => void) | null = null;
   #speed: Speed = 1;
   #range: { readonly startMs: number; readonly endMs: number } | null = null;
+  #bytes: Uint8Array | null = null;
+  #skip = false;
+  /** Silent ranges by memo key; empty while being found or when they couldn't be. */
+  readonly #silence = new Map<string, readonly TimeRange[]>();
 
   constructor(host: PlayerHost = browserPlayerHost()) {
     this.#host = host;
@@ -85,6 +100,7 @@ export class Player {
     this.unload();
     const audio = this.#host.audio;
     this.#url = this.#host.makeUrl(bytes, mime);
+    this.#bytes = bytes;
     audio.src = this.#url;
     audio.playbackRate = this.#speed;
     batch(() => {
@@ -103,6 +119,7 @@ export class Player {
       audio.load();
       this.#host.revokeUrl(this.#url);
       this.#url = null;
+      this.#bytes = null;
     }
     batch(() => {
       this.#playing(false);
@@ -122,6 +139,7 @@ export class Player {
     const range = this.#range;
     const at = this.positionMs.peek();
     if (range && (at < range.startMs || at >= range.endMs - 10)) this.seek(range.startMs);
+    if (this.#skip) void this.#findSilence();
     try {
       await audio.play();
     } catch (e) {
@@ -167,6 +185,34 @@ export class Player {
     }
   }
 
+  /** Skip Silence (§6.4): jump over long quiet stretches while playing. A memo's are found when it first plays. */
+  setSkipSilence(on: boolean): void {
+    this.#skip = on;
+    if (on && this.playing.peek()) void this.#findSilence();
+  }
+
+  async #findSilence(): Promise<void> {
+    const key = this.current.peek();
+    const bytes = this.#bytes;
+    const decode = this.#host.decode;
+    if (!key || !bytes || !decode || this.#silence.has(key)) return;
+    this.#silence.set(key, []);
+    if (this.#silence.size > SILENCE_KEPT) this.#silence.delete(this.#silence.keys().next().value!);
+    try {
+      const { samples, sampleRate } = await decode(bytes);
+      this.#silence.set(key, silentRanges(samples, sampleRate));
+    } catch (e) {
+      console.warn('Couldn’t find the silences in this memo:', e);
+    }
+  }
+
+  /** The end of the silence `at` is in, while Skip Silence is on and no range limits playback. */
+  #skipTo(at: number): number | null {
+    const key = this.current.peek();
+    if (!this.#skip || this.#range || !key) return null;
+    return this.#silence.get(key)?.find((r) => at >= r.startMs && at < r.endMs)?.endMs ?? null;
+  }
+
   setSpeed(speed: Speed): void {
     this.#speed = speed;
     this.#host.audio.playbackRate = speed;
@@ -180,6 +226,8 @@ export class Player {
     if (on)
       this.#stopFrames = everyFrame(() => {
         const at = this.#host.audio.currentTime * 1000;
+        const skip = this.#skipTo(at);
+        if (skip !== null) return this.seek(skip);
         const length = this.durationMs.peek();
         this.positionMs.value = length > 0 ? Math.min(length, at) : at;
         const range = this.#range;

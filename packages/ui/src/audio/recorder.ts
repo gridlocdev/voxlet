@@ -5,6 +5,10 @@
 import { batch, signal } from '@preact/signals';
 import { PEAK_COUNT, computePeaks, finishWebm, toBase64 } from '@voxlet/core';
 import { after, everyFrame, wait } from '../schedule.ts';
+import { LiveBars } from './liveBars.ts';
+
+/** How many bars the live waveform keeps (§5.1): the last four seconds. */
+export const LIVE_BARS = 40;
 
 /** What MediaRecorder is asked for, best first (§4). */
 export const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'] as const;
@@ -174,6 +178,8 @@ export class Recorder {
   readonly elapsedMs = signal(0);
   /** The input's level now, 0 to 1. */
   readonly level = signal(0);
+  /** The live waveform: the last LIVE_BARS tenths of a second, 0 to 1 each. */
+  readonly bars = signal<readonly number[]>([]);
   /** Called when the 4-hour limit or a lost microphone ends a recording; the window saves it. */
   onForcedStop: ((reason: string) => void) | null = null;
   /** Hears each chunk as MediaRecorder hands it over, so the window can keep it safe (§5.4). */
@@ -282,12 +288,16 @@ export class Recorder {
       track.addEventListener('ended', () =>
         this.#forceStop('Recording stopped: the microphone was disconnected.'),
       );
+    const live = new LiveBars(LIVE_BARS);
     session.stopFrames = everyFrame((now) => {
       const elapsed = session.banked + (session.since === null ? 0 : now - session.since);
       analyser.getFloatTimeDomainData(samples);
+      const level = session.since === null ? 0 : peakOf(samples);
+      const bars = session.since === null ? null : live.hear(elapsed, level);
       batch(() => {
         this.elapsedMs.value = elapsed;
-        this.level.value = session.since === null ? 0 : peakOf(samples);
+        this.level.value = level;
+        if (bars) this.bars.value = bars;
       });
     });
     this.#armLimit(session);
@@ -391,6 +401,7 @@ export class Recorder {
     batch(() => {
       this.state.value = 'idle';
       this.level.value = 0;
+      this.bars.value = [];
     });
   }
 }

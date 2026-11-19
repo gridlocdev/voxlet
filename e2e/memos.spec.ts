@@ -16,8 +16,13 @@ test.describe('Recording', () => {
     await page.keyboard.press('ControlOrMeta+KeyN');
     await expect(page.getByRole('button', { name: 'Stop Recording' })).toBeVisible();
     await expect(page.locator('.vx-rec-time')).toHaveText('0:02', { timeout: 5000 });
+    // The row at the top draws the microphone's level as it records (§5.1).
+    const live = page.locator('.vx-memo-live');
+    await expect(live).toContainText('Recording');
+    await expect(live.locator('.vx-live-wave rect')).not.toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+KeyN');
     await expect(page.locator('.vx-status')).toContainText('Saved “New Recording”.');
+    await expect(live).toHaveCount(0);
     const row = page.getByRole('option', { name: /New Recording/ });
     await expect(row).toHaveAttribute('aria-selected', 'true');
 
@@ -135,6 +140,24 @@ test.describe('Playback', () => {
     await page.reload();
     await page.getByText('Groceries').click();
     await expect(page.getByRole('combobox', { name: 'Speed' })).toHaveValue('1.25');
+  });
+
+  test('⇧⌘K turns on Skip Silence, which jumps over a long quiet stretch', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, [
+      { title: 'Long pause', created: '2026-11-17T09:15:00Z', seconds: 20, quiet: [1, 18] },
+    ]);
+    await page.getByText('Long pause').click();
+    const toggle = page.getByRole('button', { name: 'Skip Silence' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('.vx-memos').focus();
+    await page.keyboard.press('ControlOrMeta+Shift+KeyK');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    const position = page.getByRole('slider', { name: 'Position' });
+    await expect(position).toHaveAttribute('aria-valuetext', /^0:1[7-9] of 0:20$/, { timeout: 6000 });
+    expect(errors).toEqual([]);
   });
 
   test('a recording plays back', async ({ page }) => {

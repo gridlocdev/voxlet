@@ -14,6 +14,21 @@ export function Waveform({
   readonly class?: string;
 }) {
   const heights = useMemo(() => peakBars(peaks, bars), [peaks, bars]);
+  return <Bars heights={heights} bars={bars} progress={progress} class={className} />;
+}
+
+/** Bars of the given heights (0–1), left to right; fewer heights than bars leave the right end flat. */
+export function Bars({
+  heights,
+  bars,
+  progress = 0,
+  class: className,
+}: {
+  readonly heights: readonly number[];
+  readonly bars: number;
+  readonly progress?: number;
+  readonly class?: string;
+}) {
   const width = bars * 3;
   return (
     <svg

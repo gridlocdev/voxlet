@@ -1,7 +1,8 @@
 import { formatDuration, formatListDate, type Memo } from '@voxlet/core';
+import { LIVE_BARS } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import { MEMO_DRAG } from './SidebarPane.tsx';
-import { Waveform } from './Waveform.tsx';
+import { Bars, Waveform } from './Waveform.tsx';
 
 const PROBLEMS: Readonly<Record<Memo['status'], string | null>> = {
   ok: null,
@@ -62,6 +63,29 @@ function TitleField({ app, title }: { readonly app: AppController; readonly titl
   );
 }
 
+/**
+ * The recording in progress, at the top of the list (§5.1): its live waveform and running time. Its own component,
+ * so the time ticking redraws this row and not the list. With reduced motion it shows the level as a bar (§21).
+ */
+function LiveRow({ app }: { readonly app: AppController }) {
+  const { recorder } = app;
+  if (recorder.state.value === 'idle') return null;
+  const paused = recorder.state.value === 'paused';
+  return (
+    <div class="vx-memo vx-memo-live" aria-hidden="true">
+      <div class="vx-memo-text">
+        <span class="vx-memo-title">New Recording</span>
+        <span class="vx-memo-meta">{paused ? 'Paused' : 'Recording'}</span>
+      </div>
+      <Bars heights={recorder.bars.value} bars={LIVE_BARS} class="vx-memo-wave vx-live-wave" />
+      <span class="vx-level vx-live-level">
+        <span style={{ transform: `scaleX(${Math.min(1, recorder.level.value * 1.4)})` }} />
+      </span>
+      <span class="vx-memo-duration">{formatDuration(recorder.elapsedMs.value)}</span>
+    </div>
+  );
+}
+
 /** What an empty list says: still reading, nothing matches the search, or nothing here yet. */
 function emptyText(app: AppController): string {
   if (!app.library.value?.loaded.value) return 'Reading the folder…';
@@ -81,11 +105,13 @@ export function MemoList({ app }: { readonly app: AppController }) {
   if (memos.length === 0)
     return (
       <main class="vx-list vx-list-empty">
+        <LiveRow app={app} />
         <p>{emptyText(app)}</p>
       </main>
     );
   return (
     <main class="vx-list">
+      <LiveRow app={app} />
       <div
         role="listbox"
         tabIndex={0}

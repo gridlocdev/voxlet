@@ -270,6 +270,39 @@
   text-align: right;
 }
 
+/* The recording in progress (§5.1): a live waveform in the record red, or a level bar with reduced motion (§21). */
+.vx-list-empty {
+  position: relative;
+}
+.vx-list-empty .vx-memo-live {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.vx-memo-live:hover {
+  background: none;
+}
+.vx-memo-live .vx-memo-meta {
+  color: var(--vx-record);
+}
+.vx-live-wave .vx-wave-rest {
+  fill: var(--vx-record);
+}
+.vx-live-level {
+  display: none;
+  flex: none;
+  width: 120px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx-live-wave {
+    display: none;
+  }
+  .vx-live-level {
+    display: block;
+  }
+}
+
 /* Waveform */
 .vx-wave {
   display: block;
