@@ -165,6 +165,24 @@ describe('buildMemos (PRD §3.1, §3.4)', () => {
     expect(memos).toHaveLength(3);
   });
 
+  it('gives a copied metadata file its own key and leaves the audio with its owner', () => {
+    const text = meta('m_same', 'Talk', '2026-01-01T00:00:00.000Z', 'Talk.webm');
+    const memos = buildMemos(
+      [file('Copy of Talk.json'), file('Talk.webm'), file('Talk.json')],
+      new Map([
+        ['Copy of Talk.json', text],
+        ['Talk.json', text],
+      ]),
+    );
+    expect(memos.map((m) => [m.metaPath, m.key, m.audioPath, m.status]).sort()).toEqual([
+      ['Copy of Talk.json', 'Copy of Talk.json', null, 'audio-missing'],
+      ['Talk.json', 'm_same', 'Talk.webm', 'ok'],
+    ]);
+    expect(memos.find((m) => m.key === 'Copy of Talk.json')?.problem).toBe(
+      'Its audio belongs to another memo',
+    );
+  });
+
   it('lists the bases a folder already uses', () => {
     expect([...takenBases(['A.webm', 'A.json', 'Work/B.webm'], '')]).toEqual(['a']);
   });

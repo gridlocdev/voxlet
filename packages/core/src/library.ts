@@ -61,12 +61,42 @@ export function metadataPaths(files: readonly FolderFile[]): string[] {
 /**
  * The memos in `files`, newest first. `metadata` holds each metadata file's text (a missing entry: it couldn't be
  * read). Each metadata file claims the audio it names; audio nobody claims is a memo of its own (`no-metadata`).
+ * Keys are unique and each audio file has one owner, even when a metadata file was copied: two memos sharing one
+ * audio file would rename or delete each other's audio.
  */
+/**
+ * Which metadata file owns each audio file named by more than one: the one with the audio's own name, else the
+ * first by path.
+ */
+function audioOwners(
+  byPath: ReadonlyMap<string, FolderFile>,
+  metadata: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const path of [...byPath.keys()].sort()) {
+    const { folder, base, ext } = splitPath(path);
+    const text = metadata.get(path);
+    if (ext !== 'json' || text === undefined) continue;
+    const read = readMetadata(text);
+    if (read.kind !== 'ok') continue;
+    const audio = join(folder, read.meta.audio);
+    const current = owners.get(audio);
+    const own = splitPath(audio).base === base;
+    if (current === undefined || (own && splitPath(current).base !== base)) owners.set(audio, path);
+  }
+  return owners;
+}
+
 export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<string, string>): Memo[] {
   const byPath = new Map(files.filter((f) => isMemoPath(f.path)).map((f) => [f.path, f]));
   const claimed = new Set<string>();
+  const keys = new Set<string>();
   const memos: Memo[] = [];
-  for (const path of byPath.keys()) {
+  const owners = audioOwners(byPath, metadata);
+  // Owners first, so a memo keeps its id and a copy of its metadata takes its path as its key.
+  const owning = new Set(owners.values());
+  const order = [...byPath.keys()].sort((a, b) => Number(!owning.has(a)) - Number(!owning.has(b)));
+  for (const path of order) {
     const { folder, base, ext } = splitPath(path);
     if (ext !== 'json') continue;
     const text = metadata.get(path);
@@ -75,7 +105,8 @@ export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<s
     const transcript = join(folder, `${base}.txt`);
     const transcriptPath = byPath.has(transcript) ? transcript : null;
     if (read.kind !== 'ok') {
-      const audio = siblingAudio(byPath, folder, base);
+      const sibling = siblingAudio(byPath, folder, base);
+      const audio = sibling && !owners.has(sibling) ? sibling : null;
       if (audio) claimed.add(audio);
       memos.push({
         key: path,
@@ -98,10 +129,12 @@ export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<s
     }
     const meta = read.meta;
     const audio = join(folder, meta.audio);
-    const has = byPath.has(audio);
+    const has = byPath.has(audio) && owners.get(audio) === path;
     if (has) claimed.add(audio);
+    const key = keys.has(meta.id) ? path : meta.id;
+    keys.add(key);
     memos.push({
-      key: meta.id,
+      key,
       id: meta.id,
       folder,
       title: meta.title,
@@ -111,7 +144,7 @@ export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<s
       metaPath: path,
       transcriptPath,
       status: has ? 'ok' : 'audio-missing',
-      problem: has ? null : 'Audio missing',
+      problem: has ? null : byPath.has(audio) ? 'Its audio belongs to another memo' : 'Audio missing',
       meta,
     });
   }
