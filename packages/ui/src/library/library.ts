@@ -127,15 +127,22 @@ export class Library {
         if (e instanceof ConflictError && e.reason === 'exists' && attempt < NAME_TRIES) continue;
         throw e;
       }
+      // Once the audio is written the memo is saved: nothing after this may report it as failed, or saving it
+      // again would make a copy.
+      let key = files.meta.id;
       try {
         await this.store.write(files.metaPath, encodeText(files.metaText), { create: true });
       } catch (e) {
-        // The audio is safe; without metadata it still lists, under its file name (§3.4).
-        await this.refresh();
-        throw e;
+        // Without metadata it still lists, under its file name (§3.4).
+        console.warn('Saved the audio without its details file:', e);
+        key = files.audioPath;
       }
-      await this.refresh();
-      return files.meta.id;
+      try {
+        await this.refresh();
+      } catch (e) {
+        console.warn('Saved, but couldn’t read the folder again:', e);
+      }
+      return key;
     }
   }
 }

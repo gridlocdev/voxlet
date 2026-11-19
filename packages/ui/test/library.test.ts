@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Library, MemoryStore, decodeText, type Recording } from '../src/index.ts';
 
 const recording = (at: string, bytes = [1, 2, 3]): Recording => ({
@@ -29,6 +29,29 @@ describe('Library (PRD §3)', () => {
     expect([...(await library.audio(library.find(key)!))]).toEqual([1, 2, 3]);
   });
 
+  it('counts a memo as saved once its audio is written, even if the details file or re-reading fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = new MemoryStore();
+    store.failWrites.add('2026-11-19 1432 New Recording.json');
+    const library = new Library(store);
+    const key = await library.save(recording('2026-11-19T14:32:01Z'), { timeZone: 'UTC' });
+    expect(key).toBe('2026-11-19 1432 New Recording.webm');
+    expect(library.memos.value.map((m) => [m.key, m.title, m.status])).toEqual([
+      [key, 'New Recording', 'no-metadata'],
+    ]);
+
+    const other = new MemoryStore();
+    const list = other.list.bind(other);
+    let calls = 0;
+    vi.spyOn(other, 'list').mockImplementation((dir) =>
+      ++calls > 1 ? Promise.reject(new Error('offline')) : list(dir),
+    );
+    await expect(
+      new Library(other).save(recording('2026-11-19T14:40:00Z'), { timeZone: 'UTC' }),
+    ).resolves.toMatch(/^m_/);
+    vi.restoreAllMocks();
+  });
+
   it('numbers titles and file names, newest first', async () => {
     const library = new Library(new MemoryStore());
     await library.save(recording('2026-11-19T14:32:01Z'), { timeZone: 'UTC' });
@@ -45,16 +68,6 @@ describe('Library (PRD §3)', () => {
     await library.save(recording('2026-11-19T14:32:01Z'), { timeZone: 'UTC' });
     expect(store.text('2026-11-19 1432 New Recording.webm')).toBe('someone else’s');
     expect(store.paths()).toContain('2026-11-19 1432 New Recording 2.webm');
-  });
-
-  it('keeps the audio and lists it when the metadata can’t be written', async () => {
-    const store = new MemoryStore();
-    store.failWrites.add('2026-11-19 1432 New Recording.json');
-    const library = new Library(store);
-    await expect(library.save(recording('2026-11-19T14:32:01Z'), { timeZone: 'UTC' })).rejects.toThrow(
-      /full/,
-    );
-    expect(library.memos.value.map((m) => [m.title, m.status])).toEqual([['New Recording', 'no-metadata']]);
   });
 
   it('reads subfolders one level down and picks up changes made elsewhere', async () => {
