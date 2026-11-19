@@ -58,9 +58,10 @@ export class Library {
       .filter((e) => e.kind === 'file')
       .map((e) => ({ path: e.path, modified: e.modified }));
     const texts = new Map<string, string>();
+    const modifiedAt = new Map(files.map((f) => [f.path, f.modified]));
     await Promise.all(
       metadataPaths(files).map(async (path) => {
-        const modified = files.find((f) => f.path === path)?.modified ?? 0;
+        const modified = modifiedAt.get(path) ?? 0;
         const cached = this.#metadata.get(path);
         // A store that can't tell modified times (0) is read every time.
         if (cached && modified !== 0 && cached.modified === modified) {
