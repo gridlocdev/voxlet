@@ -21,3 +21,4 @@ export {
   type Suppressed,
   type SuppressedKind,
 } from './headless.ts';
+export { CloseHandshake, isCloseAnswer, type CloseActions, type CloseAnswer } from './closing.ts';

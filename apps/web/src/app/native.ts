@@ -16,9 +16,12 @@ export interface VoxletNative {
   setMenu(items: readonly NativeMenuItem[]): void;
   /** A menu bar item was chosen. */
   onCommand(fn: (id: string) => void): void;
-  /** The window wants to close: finish saving, then call `closeReady`. */
+  /**
+   * The window wants to close. Answer 'hold' while saving, then 'close', or 'stay' to keep it open. Without an
+   * answer it closes after a while.
+   */
   onCloseRequested(fn: () => void): void;
-  closeReady(): void;
+  closeAnswer(answer: 'hold' | 'close' | 'stay'): void;
   /** The open memo folder's files (PRD §3). */
   readonly files: NativeFiles;
   readonly folder: {

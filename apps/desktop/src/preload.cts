@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('voxletNative', {
   setMenu: (items: readonly NativeMenuItem[]) => ipcRenderer.send('voxlet:set-menu', items),
   onCommand: (fn: (id: string) => void) => ipcRenderer.on('voxlet:command', (_e, id: string) => fn(id)),
   onCloseRequested: (fn: () => void) => ipcRenderer.on('voxlet:close-requested', () => fn()),
-  closeReady: () => ipcRenderer.send('voxlet:close-ready'),
+  closeAnswer: (answer: 'hold' | 'close' | 'stay') => ipcRenderer.send('voxlet:close-answer', answer),
   files: {
     list: (dir: string) => ipcRenderer.invoke('voxlet:file', 'list', [dir]),
     read: (path: string) => ipcRenderer.invoke('voxlet:file', 'read', [path]),

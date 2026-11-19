@@ -45,6 +45,27 @@ describe('recording (PRD §5)', () => {
     expect(await t.app.whenSaved()).toBe(true);
   });
 
+  it('closing saves the recording in progress, then lets the window close', async () => {
+    const t = await makeApp();
+    await t.app.toggleRecording();
+    t.mic.advance(2000);
+    expect(await t.app.prepareToClose()).toBe(true);
+    expect(t.app.memos.value).toHaveLength(1);
+  });
+
+  it('closing with an unsaved recording stays open once, then closes on the second try', async () => {
+    const t = await makeApp();
+    vi.spyOn(t.store, 'write').mockRejectedValue(new Error('The disk is full.'));
+    await t.app.toggleRecording();
+    t.mic.advance(2000);
+    expect(await t.app.prepareToClose()).toBe(false);
+    expect(t.app.notice.value).toMatchObject({
+      text: 'A recording couldn’t be saved. Close again to throw away, or try again.',
+      action: { label: 'Try Again' },
+    });
+    expect(await t.app.prepareToClose()).toBe(true);
+  });
+
   it('a second stop while the first is saving waits for it, and saves once', async () => {
     const t = await makeApp();
     await t.app.toggleRecording();

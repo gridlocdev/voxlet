@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Channels, type NativeMenuItem } from './bridge.ts';
+import { CloseHandshake, isCloseAnswer } from './closing.ts';
 import { Folders } from './folders.ts';
 import {
   HEADLESS_PREFIX,
@@ -179,29 +180,32 @@ function createWindow(): BrowserWindow {
   };
   for (const ev of ['move', 'resize', 'maximize', 'unmaximize'] as const) w.on(ev as 'move', placeChanged);
 
-  // Closing asks the page to finish saving; it answers with closeReady. A page that doesn't answer in
-  // time is closed anyway.
-  let allowClose = false;
+  // Closing asks the page first, so a recording is saved, or kept open when it couldn't be (closing.ts).
   let closeTimer: NodeJS.Timeout | null = null;
-  const closeNow = () => {
-    allowClose = true;
-    if (closeTimer) clearTimeout(closeTimer);
-    if (!w.isDestroyed()) w.close();
-  };
+  const closing: CloseHandshake = new CloseHandshake({
+    ask: () => w.webContents.send(Channels.closeRequested),
+    startTimer: () => {
+      closeTimer = setTimeout(() => closing.timedOut(), CLOSE_WAIT_MS);
+    },
+    stopTimer: () => {
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = null;
+    },
+    close: () => {
+      if (!w.isDestroyed()) w.close();
+    },
+    cancelQuit: () => {
+      quitting = false;
+    },
+  });
   w.on('close', (e) => {
     rememberWindow(w);
-    if (allowClose) return;
-    e.preventDefault();
-    if (closeTimer) return;
-    w.webContents.send(Channels.closeRequested);
-    closeTimer = setTimeout(closeNow, CLOSE_WAIT_MS);
+    if (!closing.onClose()) e.preventDefault();
   });
-  w.webContents.ipc.on(Channels.closeReady, (e) => {
-    if (trusted(e)) closeNow();
+  w.webContents.ipc.on(Channels.closeAnswer, (e, answer: unknown) => {
+    if (trusted(e) && isCloseAnswer(answer)) closing.answer(answer);
   });
-  w.webContents.on('render-process-gone', () => {
-    if (closeTimer || quitting) closeNow();
-  });
+  w.webContents.on('render-process-gone', () => closing.pageGone(quitting));
   w.on('closed', () => {
     if (placeTimer) clearTimeout(placeTimer);
     if (win === w) win = null;

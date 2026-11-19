@@ -4,7 +4,7 @@
  */
 export const Channels = {
   setMenu: 'voxlet:set-menu',
-  closeReady: 'voxlet:close-ready',
+  closeAnswer: 'voxlet:close-answer',
   command: 'voxlet:command',
   closeRequested: 'voxlet:close-requested',
   fullScreen: 'voxlet:full-screen',

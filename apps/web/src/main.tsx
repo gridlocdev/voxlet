@@ -96,6 +96,17 @@ function start(): void {
   const catalog = buildCommands(app);
   render(<App app={app} catalog={catalog} />, root);
   const shown = app;
+  // Answer the window's close before anything else can fail: closing saves a recording first (§5.4).
+  native?.onCloseRequested(() => {
+    native.closeAnswer('hold');
+    shown.prepareToClose().then(
+      (go) => native.closeAnswer(go ? 'close' : 'stay'),
+      (e: unknown) => {
+        console.error('Couldn’t get ready to close:', e);
+        native.closeAnswer('stay');
+      },
+    );
+  });
 
   // The theme lives on <html>, so dialogs and the body follow it too (PRD §21).
   effect(() => {
@@ -137,13 +148,6 @@ function start(): void {
       const inText = !!document.activeElement?.closest('input:not([type=range]), textarea, select');
       if (inText && !catalog.get(id)?.global) return;
       catalog.run(id);
-    });
-    // Closing while recording saves what was recorded first (§5.4).
-    native.onCloseRequested(() => {
-      const saving = shown.recording.peek() ? shown.stopRecording() : Promise.resolve();
-      void saving
-        .catch((e: unknown) => console.error('Could not save the recording:', e))
-        .finally(() => native.closeReady());
     });
     const menu = menuSender((items) => native.setMenu(items));
     addEventListener('focus', () => {

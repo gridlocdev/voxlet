@@ -351,6 +351,27 @@ export class AppController {
     );
   }
 
+  /** The unsaved recordings the last close warned about; closing again with the same ones throws them away. */
+  #warnedOnClose: readonly Recording[] | null = null;
+
+  /**
+   * Closing the window (§5.4): stops and saves a recording in progress. True when the window may close: nothing is
+   * left unsaved, or the user already closed once with the same recordings unsaved and was warned.
+   */
+  async prepareToClose(): Promise<boolean> {
+    if (this.recording.peek()) await this.stopRecording();
+    if (await this.whenSaved()) return true;
+    const unsaved = this.unsaved.peek();
+    if (this.#warnedOnClose === unsaved) return true;
+    this.#warnedOnClose = unsaved;
+    const what = unsaved.length === 1 ? 'A recording' : `${unsaved.length} recordings`;
+    this.say(`${what} couldn’t be saved. Close again to throw away, or try again.`, {
+      tone: 'error',
+      action: { label: 'Try Again', run: () => void this.saveUnsaved() },
+    });
+    return false;
+  }
+
   /** Waits for a stop or save under way; true when nothing recorded is left unsaved (closing may go on). */
   async whenSaved(): Promise<boolean> {
     while (this.#pending.size > 0) await Promise.all([...this.#pending]);
