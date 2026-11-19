@@ -74,9 +74,11 @@ export {
 export {
   BITS_PER_SECOND,
   CHUNK_MS,
+  MAX_DECODE_MS,
   MAX_RECORDING_MS,
   MIN_RECORDING_MS,
   RECORDING_TYPES,
+  STOP_WAIT_MS,
   Recorder,
   browserInputs,
   inputDevices,

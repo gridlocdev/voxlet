@@ -4,7 +4,7 @@
  */
 import { batch, signal } from '@preact/signals';
 import { PEAK_COUNT, computePeaks, finishWebm, toBase64 } from '@voxlet/core';
-import { everyFrame } from '../schedule.ts';
+import { after, everyFrame, wait } from '../schedule.ts';
 
 /** What MediaRecorder is asked for, best first (§4). */
 export const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'] as const;
@@ -16,6 +16,10 @@ export const CHUNK_MS = 1000;
 export const MIN_RECORDING_MS = 500;
 /** Recording stops by itself here (§5.1). */
 export const MAX_RECORDING_MS = 4 * 60 * 60 * 1000;
+/** A MediaRecorder that hasn't said it stopped by now has stopped as far as it ever will; what it gave is kept. */
+export const STOP_WAIT_MS = 5000;
+/** Longer recordings get no waveform here: decoding them whole would take gigabytes. */
+export const MAX_DECODE_MS = 30 * 60 * 1000;
 
 /** The first type this browser can record, or null when it can record none of them. */
 export function pickRecordingType(supported: (type: string) => boolean): string | null {
@@ -145,7 +149,11 @@ interface Session {
   banked: number;
   /** When the current stretch began, by host.now(); null while paused. */
   since: number | null;
+  /** Resolves when the MediaRecorder has stopped: by stop(), by an error, or by itself when the mic went away. */
+  readonly stopped: Promise<void>;
   stopFrames: () => void;
+  /** Cancels the 4-hour limit's timer. */
+  stopLimit: () => void;
 }
 
 /** One recording at a time (§5.1). */
@@ -191,29 +199,50 @@ export class Recorder {
       this.state.value = 'idle';
       throw new RecordingError(micErrorMessage(e));
     }
-    const context = this.#host.makeContext();
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    context.createMediaStreamSource(stream).connect(analyser);
-    const recorder = this.#host.makeRecorder(stream, { mimeType: mime, audioBitsPerSecond: BITS_PER_SECOND });
-    const chunks: Blob[] = [];
-    recorder.addEventListener('dataavailable', (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
-    });
-    const samples = new Float32Array(analyser.fftSize);
-    const session: Session = {
-      stream,
-      recorder,
-      context,
-      analyser,
-      chunks,
-      startedAt: new Date(),
-      mime,
-      banked: 0,
-      since: this.#host.now(),
-      stopFrames: () => undefined,
-    };
+    let context: AudioContext | null = null;
+    let session: Session;
+    try {
+      context = this.#host.makeContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const recorder = this.#host.makeRecorder(stream, {
+        mimeType: mime,
+        audioBitsPerSecond: BITS_PER_SECOND,
+      });
+      const chunks: Blob[] = [];
+      recorder.addEventListener('dataavailable', (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      });
+      const stopped = new Promise<void>((resolve) => {
+        recorder.addEventListener('stop', () => resolve(), { once: true });
+        recorder.addEventListener('error', () => resolve(), { once: true });
+      });
+      session = {
+        stream,
+        recorder,
+        context,
+        analyser,
+        chunks,
+        startedAt: new Date(),
+        mime,
+        banked: 0,
+        since: this.#host.now(),
+        stopped,
+        stopFrames: () => undefined,
+        stopLimit: () => undefined,
+      };
+      recorder.start(CHUNK_MS);
+    } catch (e) {
+      // Nothing may keep the microphone on after a failed start.
+      for (const track of stream.getTracks()) track.stop();
+      context?.close().catch((err: unknown) => console.warn('Couldn’t close the audio context:', err));
+      this.state.value = 'idle';
+      throw new RecordingError(`Couldn’t start recording: ${e instanceof Error ? e.message : String(e)}`);
+    }
     this.#session = session;
+    const { analyser } = session;
+    const samples = new Float32Array(analyser.fftSize);
     // A microphone that goes away (unplugged, the Mac slept) ends the recording; what was captured is kept.
     for (const track of stream.getAudioTracks())
       track.addEventListener('ended', () =>
@@ -226,9 +255,8 @@ export class Recorder {
         this.elapsedMs.value = elapsed;
         this.level.value = session.since === null ? 0 : peakOf(samples);
       });
-      if (elapsed >= MAX_RECORDING_MS) this.#forceStop('Stopped at the 4-hour limit.');
     });
-    recorder.start(CHUNK_MS);
+    this.#armLimit(session);
     batch(() => {
       this.elapsedMs.value = 0;
       this.state.value = 'recording';
@@ -241,6 +269,7 @@ export class Recorder {
     s.recorder.pause();
     s.banked += this.#host.now() - s.since;
     s.since = null;
+    s.stopLimit();
     this.state.value = 'paused';
   }
 
@@ -249,7 +278,16 @@ export class Recorder {
     if (!s || this.state.peek() !== 'paused') return;
     s.recorder.resume();
     s.since = this.#host.now();
+    this.#armLimit(s);
     this.state.value = 'recording';
+  }
+
+  /** The 4-hour limit on a timer, not the frame loop, which a hidden window doesn't run. */
+  #armLimit(s: Session): void {
+    s.stopLimit();
+    s.stopLimit = after(Math.max(0, MAX_RECORDING_MS - s.banked), () =>
+      this.#forceStop('Stopped at the 4-hour limit.'),
+    );
   }
 
   /**
@@ -272,22 +310,24 @@ export class Recorder {
     this.state.value = 'finishing';
     const measured = s.banked + (s.since === null ? 0 : this.#host.now() - s.since);
     try {
-      await new Promise<void>((resolve) => {
-        s.recorder.addEventListener('stop', () => resolve(), { once: true });
-        s.recorder.stop();
-      });
+      // It may have stopped already (the microphone went away) or never say so: don't wait for ever.
+      if (s.recorder.state !== 'inactive') s.recorder.stop();
+      await Promise.race([s.stopped, wait(STOP_WAIT_MS)]);
       const raw = new Uint8Array(await new Blob(s.chunks, { type: s.mime }).arrayBuffer());
-      if (measured < MIN_RECORDING_MS || raw.length === 0) return null;
+      if (measured < MIN_RECORDING_MS) return null;
+      if (raw.length === 0) throw new RecordingError('The microphone gave no audio.');
       let bytes: Uint8Array = raw;
       let durationMs = measured;
       if (s.mime.startsWith('audio/webm')) {
         const done = finishWebm(raw);
-        if (!done.ok) throw new RecordingError(`The recording couldn’t be saved: ${done.reason}`);
-        bytes = done.bytes;
-        durationMs = done.durationMs;
-        if (durationMs < MIN_RECORDING_MS) return null;
+        // Finishing only adds the length and seek points. When it can't, or reads less than was recorded, the
+        // audio is kept as recorded: it plays, it just can't be seeked well.
+        if (done.ok && done.durationMs >= measured / 2) {
+          bytes = done.bytes;
+          durationMs = done.durationMs;
+        } else console.warn('Kept the recording unfinished:', done.ok ? 'it read short' : done.reason);
       }
-      const peaks = await peaksOf(s.context, bytes);
+      const peaks = durationMs <= MAX_DECODE_MS ? await peaksOf(s.context, bytes) : '';
       return { bytes, mime: s.mime, startedAt: s.startedAt, durationMs, peaks };
     } finally {
       this.#release(s);
@@ -309,6 +349,7 @@ export class Recorder {
 
   #release(s: Session): void {
     s.stopFrames();
+    s.stopLimit();
     for (const track of s.stream.getTracks()) track.stop();
     s.context.close().catch((e: unknown) => console.warn('Couldn’t close the audio context:', e));
     if (this.#session === s) this.#session = null;

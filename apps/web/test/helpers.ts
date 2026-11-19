@@ -50,7 +50,7 @@ export class FakeAudio implements AudioOutput {
   }
 }
 
-class FakeTrack extends EventTarget {
+export class FakeTrack extends EventTarget {
   stopped = false;
   stop(): void {
     this.stopped = true;
@@ -58,7 +58,7 @@ class FakeTrack extends EventTarget {
 }
 
 /** A MediaRecorder that hands over `bytes` when stopped. */
-class FakeMediaRecorder extends EventTarget {
+export class FakeMediaRecorder extends EventTarget {
   state: RecordingState = 'inactive';
   readonly bytes: () => Uint8Array;
   constructor(bytes: () => Uint8Array) {
