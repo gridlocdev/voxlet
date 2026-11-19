@@ -139,6 +139,12 @@ function start(): void {
   every(CLOCK_MS, () => shown.tick());
   if (import.meta.env.DEV) Object.assign(globalThis, { voxlet: { app, catalog } });
 
+  // The browser can't wait for a save while the tab closes, so it asks the user instead (§5.4).
+  if (!native)
+    addEventListener('beforeunload', (e) => {
+      if (shown.unsafeToClose) e.preventDefault();
+    });
+
   if (native) {
     const html = document.documentElement.classList;
     html.toggle('vx-unified', native.chrome === 'unified');

@@ -361,6 +361,11 @@ export class AppController {
     );
   }
 
+  /** True while closing would lose a recording: one is going, being saved, or kept after a failed save. */
+  get unsafeToClose(): boolean {
+    return this.recorder.state.peek() !== 'idle' || this.#pending.size > 0 || this.unsaved.peek().length > 0;
+  }
+
   /** The unsaved recordings the last close warned about; closing again with the same ones throws them away. */
   #warnedOnClose: readonly Recording[] | null = null;
 

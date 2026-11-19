@@ -59,6 +59,22 @@ describe('recording (PRD §5)', () => {
     expect(t.app.notice.value?.text).toBe('Saved into “Memos”.');
   });
 
+  it('says closing would lose a recording while one is going, saving or unsaved', async () => {
+    const t = await makeApp();
+    expect(t.app.unsafeToClose).toBe(false);
+    await t.app.toggleRecording();
+    expect(t.app.unsafeToClose).toBe(true);
+    t.mic.advance(2000);
+    const write = vi.spyOn(t.store, 'write').mockRejectedValueOnce(new Error('offline'));
+    const saving = t.app.toggleRecording();
+    expect(t.app.unsafeToClose).toBe(true);
+    await saving;
+    expect(t.app.unsafeToClose).toBe(true);
+    write.mockRestore();
+    await t.app.saveUnsaved();
+    expect(t.app.unsafeToClose).toBe(false);
+  });
+
   it('closing saves the recording in progress, then lets the window close', async () => {
     const t = await makeApp();
     await t.app.toggleRecording();
