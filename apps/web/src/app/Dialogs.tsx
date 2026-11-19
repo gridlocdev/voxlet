@@ -11,10 +11,12 @@ import {
   type MenuEntry,
   type Theme,
 } from '@voxlet/ui';
-import type { AppController, FolderPrompt } from './controller.ts';
+import type { AppController } from './controller.ts';
+import type { FolderPrompt } from './host.ts';
 import type { Conflict } from './edits.ts';
 import { DeleteFolderDialog, MoveDialog } from './FolderDialogs.tsx';
 import { shortcutGroups } from './shortcuts.ts';
+import { SyncConflictDialog, SyncSettings } from './SyncDialogs.tsx';
 
 /** The open dialog, if any. One at a time; a question about the folder comes before any other. */
 export function Dialogs({ app, catalog }: { readonly app: AppController; readonly catalog: CommandCatalog }) {
@@ -24,6 +26,8 @@ export function Dialogs({ app, catalog }: { readonly app: AppController; readonl
   if (leftover) return <RecoveryDialog app={app} leftover={leftover} />;
   const conflict = app.edits.conflict.value;
   if (conflict) return <ConflictDialog app={app} conflict={conflict} />;
+  const synced = app.sync?.asking.value;
+  if (synced) return <SyncConflictDialog app={app} conflict={synced} />;
   const forever = app.edits.confirmForever.value;
   if (forever) return <DeleteForeverDialog app={app} item={forever} />;
   const deletion = app.sidebar.confirmDelete.value;
@@ -394,6 +398,7 @@ function SettingsDialog({ app }: { readonly app: AppController }) {
           onChange={(e) => app.update({ autoGain: e.currentTarget.checked })}
         />
       </label>
+      {app.sync && <SyncSettings app={app} />}
     </Dialog>
   );
 }

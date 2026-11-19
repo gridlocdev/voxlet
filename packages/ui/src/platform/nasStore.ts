@@ -4,7 +4,11 @@
  * its version in the ETag.
  */
 import { unwrap, type NativeResult } from './nativeStore.ts';
-import type { Entry, FileData, MemoStore, WriteOptions } from './store.ts';
+import type { Manifest, SyncRemote } from '../sync/sync.ts';
+import type { Entry, FileData, WriteOptions } from './store.ts';
+
+/** How the store reaches the server: the page's `fetch`, or the desktop app's bridge (no CORS there). */
+export type NasFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /** What `GET /api/info` says about the server. */
 export interface NasInfo {
@@ -71,24 +75,31 @@ function encodePath(path: string): string {
   return segments.map(encodeURIComponent).join('/');
 }
 
-export class NasStore implements MemoStore {
+export class NasStore implements SyncRemote {
   readonly kind = 'nas' as const;
   readonly isPrivate = false;
   readonly name: string;
   readonly #base: URL;
   readonly #token: string | null;
+  readonly #fetch: NasFetch;
 
   /** `base` is where the server serves the page, so a reverse proxy's sub-path works. */
-  constructor(name: string, token: string | null, base: string | URL = new URL('./', location.href)) {
+  constructor(
+    name: string,
+    token: string | null,
+    base: string | URL = new URL('./', location.href),
+    fetcher: NasFetch = (url, init) => fetch(url, { ...init, signal: init.signal ?? null }),
+  ) {
     this.name = name;
     this.#token = token;
     this.#base = new URL('api/', base);
+    this.#fetch = fetcher;
   }
 
   async #call(path: string, init: RequestInit, timeout = CALL_MS): Promise<Response> {
     const headers = new Headers(init.headers);
     if (this.#token !== null) headers.set('Authorization', `Bearer ${this.#token}`);
-    const res = await fetch(new URL(path, this.#base), {
+    const res = await this.#fetch(String(new URL(path, this.#base)), {
       ...init,
       headers,
       signal: AbortSignal.timeout(timeout),
@@ -150,5 +161,22 @@ export class NasStore implements MemoStore {
 
   async removeDir(path: string): Promise<void> {
     await this.#result<null>(await this.#call(`dirs/${encodePath(path)}`, { method: 'DELETE' }), path);
+  }
+
+  /** Every memo on the server with its files' versions (§12). */
+  async manifest(): Promise<Manifest> {
+    const res = await this.#call('manifest', { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+    return (await res.json()) as Manifest;
+  }
+
+  /** Moves a memo to the server's trash by its id. */
+  async trashMemo(id: string): Promise<void> {
+    const res = await this.#call(`memos/${encodeURIComponent(id)}/trash`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok && res.status !== 404) throw new Error(`The server answered ${res.status}.`);
   }
 }

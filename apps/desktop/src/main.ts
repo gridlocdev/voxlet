@@ -33,6 +33,7 @@ import {
   staleProfiles,
 } from './headless.ts';
 import { editMenuTemplate, toTemplate, withStandardMenus } from './menu.ts';
+import { nasFetch } from './nas.ts';
 import { appFile, dataPaths, isAppUrl } from './paths.ts';
 import { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';
 import { loadSavedWindow, placeWindow, saveWindow, type SavedWindow } from './windowState.ts';
@@ -305,6 +306,9 @@ function registerIpc(): void {
     const folder = picked.canceled ? undefined : picked.filePaths[0];
     return folder ? folders.open(folder) : null;
   });
+  ipcMain.handle(Channels.nasFetch, (e, req: unknown) =>
+    trusted(e) ? nasFetch(req) : Promise.reject(new Error('Not allowed.')),
+  );
   ipcMain.handle(Channels.micAsk, (e) => (trusted(e) ? askForMic() : false));
   ipcMain.on(Channels.micSettings, (e) => {
     if (trusted(e) && process.platform === 'darwin') openExternal(MIC_PRIVACY_URL);

@@ -32,4 +32,4 @@ Run Voxlet on a NAS (Docker, or `node` on any machine) and open it from any brow
 
 ## Desktop app
 
-The desktop app keeps memos in a folder you choose (Documents/Voxlet by default) and asks macOS for the microphone the first time you record.
+The desktop app keeps memos in a folder you choose (Documents/Voxlet by default) and asks macOS for the microphone the first time you record. Set a NAS server's address and token in Settings and it keeps the folder in step with the NAS: on start, two seconds after each change, every minute and from **Sync Now** (**⇧⌘Y**). When a memo changed on both sides it asks which to keep, and **Keep Both** is the default.

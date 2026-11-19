@@ -23,6 +23,10 @@ export interface Settings {
   readonly skipSilence: boolean;
   /** The sidebar of folders (§6.1). */
   readonly sidebar: boolean;
+  /** The desktop app syncs with this NAS server (§12); `''` is off. */
+  readonly syncServer: string;
+  /** The server's token; `''` when it asks for none. */
+  readonly syncToken: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,6 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoGain: true,
   skipSilence: false,
   sidebar: true,
+  syncServer: '',
+  syncToken: '',
 };
 
 /** The next speed up (`step` 1) or down (-1), stopping at the ends. */
@@ -57,6 +63,7 @@ export function parseSettings(raw: unknown): Settings {
     (v: unknown): v is T =>
       items.includes(v as T);
   const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+  const text = (v: unknown): v is string => typeof v === 'string';
   return {
     theme: pick(o.theme, oneOf(THEMES), d.theme),
     speed: pick(o.speed, oneOf<Speed>(SPEEDS), d.speed),
@@ -75,6 +82,8 @@ export function parseSettings(raw: unknown): Settings {
     autoGain: pick(o.autoGain, bool, d.autoGain),
     skipSilence: pick(o.skipSilence, bool, d.skipSilence),
     sidebar: pick(o.sidebar, bool, d.sidebar),
+    syncServer: pick(o.syncServer, text, d.syncServer),
+    syncToken: pick(o.syncToken, text, d.syncToken),
   };
 }
 

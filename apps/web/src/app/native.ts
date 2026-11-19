@@ -36,12 +36,45 @@ export interface VoxletNative {
   onSuspend(fn: () => void): void;
   /** The window entered or left full screen. */
   onFullScreen(fn: (full: boolean) => void): void;
+  /** A call to the NAS server it syncs with (§12), made by the main process: `/api/` only. */
+  nasFetch(req: NasRequest): Promise<NasReply>;
   /** The system's microphone permission (PRD §5.2). */
   readonly mic: {
     /** Asks macOS the first time; true when Voxlet may record. */
     ask(): Promise<boolean>;
     /** Opens System Settings at Privacy & Security › Microphone. */
     openSettings(): void;
+  };
+}
+
+export interface NasRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly headers: readonly (readonly [string, string])[];
+  readonly body: Uint8Array | string | null;
+}
+
+export interface NasReply {
+  readonly status: number;
+  readonly headers: readonly (readonly [string, string])[];
+  readonly body: Uint8Array;
+}
+
+/** NasStore's fetch, through the bridge. The main process keeps its own timeout. */
+export function bridgeFetch(native: VoxletNative): (url: string, init: RequestInit) => Promise<Response> {
+  return async (url, init) => {
+    const body = init.body;
+    const reply = await native.nasFetch({
+      url,
+      method: init.method ?? 'GET',
+      headers: [...new Headers(init.headers)],
+      body: typeof body === 'string' || body instanceof Uint8Array ? body : null,
+    });
+    const empty = reply.status === 204 || reply.status === 304;
+    return new Response(empty ? null : (reply.body as Uint8Array<ArrayBuffer>), {
+      status: reply.status,
+      headers: reply.headers.map(([k, v]): [string, string] => [k, v]),
+    });
   };
 }
 

@@ -1,11 +1,13 @@
 import { Icon } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
+import { syncStatus } from './syncing.ts';
 
 /** The status bar: the latest notice with its action, read out by a polite live region (PRD §13). */
 export function StatusBar({ app }: { readonly app: AppController }) {
   const notice = app.notice.value;
   const store = app.library.value?.store;
   const count = app.sidebar.visible.value.length;
+  const sync = app.sync && syncStatus(app.sync.state.value, app.sync.conflicts.value.length, app.timeZone);
   return (
     <footer class="vx-status">
       <div class={`vx-notice${notice?.tone === 'error' ? ' vx-notice-error' : ''}`}>
@@ -40,6 +42,7 @@ export function StatusBar({ app }: { readonly app: AppController }) {
           store && <span class="vx-count">{count === 1 ? '1 memo' : `${count} memos`}</span>
         )}
       </div>
+      {sync && <span class="vx-sync">{sync}</span>}
       {store?.isPrivate && (
         <span
           class="vx-where"

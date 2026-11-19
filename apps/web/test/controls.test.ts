@@ -1,8 +1,18 @@
 // Keeps docs/controls.md in step with the command catalog.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatSequence } from '@voxlet/ui';
+import { MemoryStore, formatSequence } from '@voxlet/ui';
 import { makeApp, noFolders } from './helpers.ts';
+
+/** The desktop app's options, so its commands are in the catalog too. */
+const desktop = {
+  folders: noFolders,
+  syncRemote: () =>
+    Object.assign(new MemoryStore(), {
+      manifest: () => Promise.reject(new Error('offline')),
+      trashMemo: () => Promise.resolve(),
+    }),
+} as const;
 
 const doc = readFileSync(new URL('../../../docs/controls.md', import.meta.url), 'utf8');
 
@@ -31,7 +41,7 @@ describe('docs/controls.md', () => {
     const name = mac ? 'macOS' : 'Windows/Linux';
 
     it(`lists every shortcut (${name})`, async () => {
-      const { catalog } = await makeApp({}, { folders: noFolders });
+      const { catalog } = await makeApp({}, desktop);
       const documented = new Set(rows().flatMap((r) => r[column]));
       const missing = catalog.all
         .flatMap((c) => c.sequences.map((seq) => ({ id: c.id, keys: formatSequence(seq, mac) })))
@@ -41,7 +51,7 @@ describe('docs/controls.md', () => {
     });
 
     it(`lists no ⌘/Ctrl shortcut the catalog doesn't have (${name})`, async () => {
-      const { catalog } = await makeApp({}, { folders: noFolders });
+      const { catalog } = await makeApp({}, desktop);
       const known = new Set(
         catalog.all.flatMap((c) => c.sequences.flatMap((seq) => formatSequence(seq, mac))),
       );

@@ -5,7 +5,7 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { matchesWords, searchWords, type Memo, type TrashItem } from '@voxlet/core';
 import { MemoChanged, type Library } from '@voxlet/ui';
-import type { Notice } from './controller.ts';
+import type { Notice } from './host.ts';
 import { message, type Step } from './edits.ts';
 
 /** What the list shows: every memo, the ones in no folder, or one folder's. */

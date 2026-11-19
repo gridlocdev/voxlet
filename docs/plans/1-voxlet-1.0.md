@@ -9,7 +9,7 @@ Each slice leaves `just check` green and the app working.
 - [x] **5. Folders and search** (§6.1, §11, §16). Waits on 3.
 - [x] **6. Waveforms, speed, skip silence** (§6.3, §6.4, §21). Waits on 1.
 - [x] **7. NAS server + Docker** (§19, §3.4 scanning on the server). Waits on 3.
-- [ ] **8. Sync** (§12). Waits on 7.
+- [x] **8. Sync** (§12). Waits on 7.
 - [ ] **9. Transcription** (§15) on desktop, server and CLI. Waits on 7.
 - [ ] **10. CLI** (§20). Waits on 4, 9.
 - [ ] **11. Icon, docs, CI, release workflow.**

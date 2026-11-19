@@ -185,6 +185,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - Runs on start, 2 s after each local change, every 60 s, and from **Sync Now** (⌘⇧Y). One pass at a time. In-progress recordings never sync.
 - Status bar: "Synced 14:32", "Syncing…", "Sync: NAS not reachable" (retries on the 60 s schedule, no dialog), "Sync: 1 conflict".
 - The browser and NAS client need no sync: they work on the server's folder directly.
+- 1.0 status: built on desktop. The engine compares each memo's file versions with the base; the server's tombstones aren't read yet, since a memo missing on one side and unchanged on the other is already a deletion. The row's sync mark isn't built: the conflict dialog opens on its own, one conflict at a time, and closing it leaves the rest for the next pass. Keep Both saves this side's copy as "<title> copy" and takes the NAS version. The desktop's NAS calls go through the main process, so the server needs no CORS headers.
 
 ## §13 Notices and undo
 

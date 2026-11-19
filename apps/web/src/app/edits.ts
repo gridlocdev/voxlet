@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals';
 import { TRIM_MIN_MS, type Memo, type MemoMetadata, type TrashItem } from '@voxlet/core';
 import { MemoChanged, differences, type Library, type Untrim } from '@voxlet/ui';
-import type { Notice } from './controller.ts';
+import type { Notice } from './host.ts';
 
 /** Undo steps kept (§13). */
 const UNDO_LIMIT = 50;

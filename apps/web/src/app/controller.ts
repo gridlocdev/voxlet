@@ -18,44 +18,23 @@ import {
   type Recording,
   type Settings,
   type SettingsStorage,
+  type SyncRemote,
   type Theme,
 } from '@voxlet/ui';
+import {
+  NOTICE_ACTION_MS,
+  NOTICE_MS,
+  type FolderChooser,
+  type FolderPrompt,
+  type MicAccess,
+  type Notice,
+} from './host.ts';
 import { Recovery } from './recovery.ts';
 import { Edits, message } from './edits.ts';
 import { Sidebar } from './sidebar.ts';
+import { Syncing } from './syncing.ts';
 
 export type DialogKind = 'commands' | 'shortcuts' | 'settings' | 'trash' | 'move';
-
-export interface Notice {
-  readonly text: string;
-  readonly tone?: 'error';
-  /** Stays until dismissed or replaced. Errors are sticky. */
-  readonly sticky?: boolean;
-  readonly action?: { readonly label: string; readonly run: () => void };
-}
-
-/** How long a notice stays: 6 s, or 12 s with an action such as Undo (PRD §13). */
-export const NOTICE_MS = 6_000;
-export const NOTICE_ACTION_MS = 12_000;
-
-/** Opening a memo folder on disk. Each resolves once the folder is open, or the user cancelled. */
-export interface FolderChooser {
-  choose(): Promise<void>;
-  useDefault(): Promise<void>;
-}
-
-/** The desktop app has no folder yet (first start), or the last one is gone (PRD §18). */
-export interface FolderPrompt {
-  /** The path of the folder that went missing; null on first start. */
-  readonly missing: string | null;
-}
-
-/** The desktop app asks the system for the microphone before recording (PRD §5.2). */
-export interface MicAccess {
-  /** True when Voxlet may use the microphone. */
-  ask(): Promise<boolean>;
-  openSettings(): void;
-}
 
 export interface ControllerOptions {
   readonly settings: SettingsStorage;
@@ -75,6 +54,8 @@ export interface ControllerOptions {
   readonly listInputs?: () => Promise<readonly InputDevice[]>;
   /** Why this page can't record at all (plain http from another host, §5.2); null when it can. */
   readonly cantRecord?: string | null;
+  /** The desktop app: reaches a NAS server to sync with (§12). Absent where there's nothing to sync. */
+  readonly syncRemote?: (url: string, token: string | null) => SyncRemote;
 }
 
 /** Where a recording is saved: a memo folder, and the folder in it (`''` for Unfiled). */
@@ -112,6 +93,8 @@ export class AppController {
   readonly edits: Edits;
   /** The folder shown, the search, and folder changes (§6.1, §11, §16). */
   readonly sidebar: Sidebar;
+  /** Sync with a NAS server (§12), in the desktop app. */
+  readonly sync: Syncing | null;
   /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
   readonly now: Signal<number>;
 
@@ -198,6 +181,18 @@ export class AppController {
       undo: () => void this.edits.undo(),
       track: (work) => this.#track(work),
     });
+    const remote = options.syncRemote;
+    this.sync = remote
+      ? new Syncing({
+          library: () => this.library.peek(),
+          server: () => ({ url: this.settings.peek().syncServer, token: this.settings.peek().syncToken }),
+          remote,
+          now: () => this.#now(),
+          timeZone: this.timeZone,
+          say: (text, opts) => this.say(text, opts),
+          refreshed: () => this.refresh(),
+        })
+      : null;
   }
 
   // ── Settings ────────────────────────────────────────────────────────────
@@ -243,6 +238,7 @@ export class AppController {
       this.folderPrompt.peek() !== null ||
       this.recovery.leftover.peek() !== null ||
       this.edits.conflict.peek() !== null ||
+      (this.sync?.asking.peek() ?? null) !== null ||
       this.edits.confirmForever.peek() !== null ||
       this.sidebar.confirmDelete.peek() !== null ||
       this.edits.trim.peek() !== null
@@ -262,6 +258,7 @@ export class AppController {
     void this.recovery.check(library);
     void this.edits.opened(library);
     this.sidebar.opened();
+    this.sync?.restart();
   }
 
   /** ⌘O in the desktop app: another memo folder. */
@@ -368,7 +365,10 @@ export class AppController {
   /** Counts `work` as under way until it settles. It never rejects: failures become notices. */
   #track(work: Promise<void>): Promise<void> {
     this.#pending.add(work);
-    void work.then(() => this.#pending.delete(work));
+    void work.then(() => {
+      this.#pending.delete(work);
+      this.sync?.changed();
+    });
     return work;
   }
 

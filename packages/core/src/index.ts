@@ -86,3 +86,12 @@ export {
 } from './folders.ts';
 export { foldText, matchesWords, searchWords } from './search.ts';
 export { silentRanges, type SilenceOptions, type TimeRange } from './silence.ts';
+export {
+  sameFiles,
+  syncPlan,
+  syncSteps,
+  type SyncAction,
+  type SyncFiles,
+  type SyncSide,
+  type SyncSteps,
+} from './sync.ts';

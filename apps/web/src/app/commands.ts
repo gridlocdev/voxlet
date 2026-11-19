@@ -63,6 +63,21 @@ export function buildCommands(app: AppController): CommandCatalog {
           } satisfies CommandSpec,
         ]
       : []),
+    // Only the desktop app syncs; the browser on the NAS works on its folder directly (§12).
+    ...(app.sync
+      ? [
+          {
+            id: 'file.syncNow',
+            title: 'Sync Now',
+            description: 'Sync the memo folder with the NAS server set in Settings.',
+            group: 'File',
+            shortcuts: ['mod+shift+y'],
+            keywords: 'nas server upload download',
+            enabled: () => app.sync!.ready.value,
+            run: () => app.sync!.syncNow(),
+          } satisfies CommandSpec,
+        ]
+      : []),
     {
       id: 'app.settings',
       title: 'Settings…',

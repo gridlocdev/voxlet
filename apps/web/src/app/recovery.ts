@@ -4,7 +4,7 @@
  */
 import { signal } from '@preact/signals';
 import { findLeftovers, removeLeftover, trashLeftover, type Leftover, type Library } from '@voxlet/ui';
-import type { Notice } from './controller.ts';
+import type { Notice } from './host.ts';
 
 /** What the recovery dialog needs from the window. */
 export interface RecoveryHost {

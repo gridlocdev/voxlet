@@ -405,7 +405,8 @@
   background: var(--vx-window);
   font-size: 12px;
 }
-.vx-where {
+.vx-where,
+.vx-sync {
   flex: none;
   color: var(--vx-text-2);
 }

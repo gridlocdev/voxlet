@@ -1,7 +1,7 @@
 // Desktop smoke test: the built Electron app starts headless (no window, Dock icon or system dialog) on a throwaway
 // profile, asks for a memo folder once and lists the memos in it. `just e2e-desktop` builds it first. Headless,
 // the app never asks macOS for the microphone, so this can't record from a real one.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron as electron, type ElectronApplication } from '@playwright/test';
 import { memoJson, toneWav } from './audio.ts';
 import { expect, test, waitForApp, watchErrors } from './fixtures.ts';
+import { NAS_PORT, ROOT } from './server.ts';
 
 const DESKTOP = fileURLToPath(new URL('../apps/desktop', import.meta.url));
 
@@ -140,6 +141,79 @@ test.describe('Desktop app', () => {
         await closeApp(third, profile);
       }
     } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('syncs the memo folder with a NAS server both ways (PRD §12)', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'voxlet-e2e-')));
+    const profile = path.join(temp, 'profile');
+    const folder = path.join(temp, 'Documents', 'Voxlet');
+    const nas = path.join(temp, 'nas');
+    mkdirSync(folder, { recursive: true });
+    mkdirSync(nas);
+    const put = (dir: string, base: string, title: string, id: string) => {
+      writeFileSync(path.join(dir, `${base}.wav`), toneWav(2));
+      writeFileSync(
+        path.join(dir, `${base}.json`),
+        memoJson({ title, created: '2026-11-16T09:00:00Z', durationMs: 2000, audio: `${base}.wav`, id }),
+      );
+    };
+    put(folder, '2026-11-16 0900 Here first', 'Here first', 'm_20261116T090000Z_00000a');
+    put(nas, '2026-11-16 0905 On the NAS', 'On the NAS', 'm_20261116T090500Z_00000b');
+    const port = NAS_PORT + 1;
+    const server = spawn(
+      process.execPath,
+      ['apps/server/out/main.js', '--dir', nas, '--port', String(port)],
+      {
+        cwd: ROOT,
+        env: { ...process.env, VOXLET_HOST: '127.0.0.1', VOXLET_TOKEN: 'e2e-token' },
+        stdio: 'ignore',
+      },
+    );
+    try {
+      const app = await electron.launch({
+        cwd: DESKTOP,
+        args: ['out/main.js'],
+        env: {
+          ...process.env,
+          VOXLET_HEADLESS: '1',
+          VOXLET_USER_DATA: profile,
+          VOXLET_DOCUMENTS: path.join(temp, 'Documents'),
+        },
+      });
+      try {
+        const window = await app.firstWindow();
+        const errors = watchErrors(window);
+        await window.getByRole('button', { name: 'Use Documents/Voxlet' }).click();
+        await waitForApp(window);
+        await window.keyboard.press('ControlOrMeta+Comma');
+        const settings = window.getByRole('dialog', { name: 'Settings' });
+        await settings.getByLabel('NAS token').fill('e2e-token');
+        await settings.getByLabel('Sync with NAS').fill(`http://127.0.0.1:${port}`);
+        await settings.getByLabel('NAS token').focus();
+        await window.keyboard.press('Escape');
+        await expect(window.locator('.vx-status .vx-sync')).toHaveText(/^Synced \d\d:\d\d$/, {
+          timeout: 15_000,
+        });
+        await expect(window.getByRole('option', { name: /On the NAS/ })).toBeVisible();
+        expect(
+          readdirSync(nas)
+            .filter((f) => f.startsWith('2026'))
+            .sort(),
+        ).toEqual([
+          '2026-11-16 0900 Here first.json',
+          '2026-11-16 0900 Here first.wav',
+          '2026-11-16 0905 On the NAS.json',
+          '2026-11-16 0905 On the NAS.wav',
+        ]);
+        expect(existsSync(path.join(folder, '.voxlet', 'sync.json')), 'the base is kept').toBe(true);
+        expect(errors).toEqual([]);
+      } finally {
+        await closeApp(app, profile);
+      }
+    } finally {
+      server.kill();
       rmSync(temp, { recursive: true, force: true });
     }
   });

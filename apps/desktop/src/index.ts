@@ -29,3 +29,4 @@ export {
   type CloseActions,
   type CloseAnswer,
 } from './closing.ts';
+export { nasRequest, type NasReply, type NasRequest } from './nas.ts';

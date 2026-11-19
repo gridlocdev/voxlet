@@ -59,6 +59,7 @@ export {
   saveNasToken,
   savedNasToken,
   servedByNas,
+  type NasFetch,
   type NasInfo,
   baseName,
   checkWrite,
@@ -122,3 +123,13 @@ export {
   trashLeftover,
   type Leftover,
 } from './library/spool.ts';
+export {
+  SYNC_FILE,
+  SyncEngine,
+  type Manifest,
+  type SyncChoice,
+  type SyncConflict,
+  type SyncOptions,
+  type SyncRemote,
+  type SyncResult,
+} from './sync/sync.ts';

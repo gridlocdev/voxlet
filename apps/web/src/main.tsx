@@ -22,9 +22,10 @@ import {
 } from '@voxlet/ui';
 import { App } from './app/App.tsx';
 import { buildCommands } from './app/commands.ts';
-import { AppController, type FolderChooser } from './app/controller.ts';
+import { AppController } from './app/controller.ts';
+import type { FolderChooser } from './app/host.ts';
 import { TokenPrompt } from './app/TokenPrompt.tsx';
-import { nativeBridge, type NativeFolder, type VoxletNative } from './app/native.ts';
+import { bridgeFetch, nativeBridge, type NativeFolder, type VoxletNative } from './app/native.ts';
 import { menuSender, nativeMenu, watchMenuInputs } from './app/nativeMenu.ts';
 import pkg from '../package.json';
 
@@ -119,6 +120,12 @@ function start(nas: { name: string; token: string | null } | null): void {
     listInputs: browserInputs,
     ...(folders ? { folders } : {}),
     ...(native ? { mic: native.mic } : {}),
+    ...(native
+      ? {
+          syncRemote: (url: string, token: string | null) =>
+            new NasStore('NAS', token, new URL(url.endsWith('/') ? url : `${url}/`), bridgeFetch(native)),
+        }
+      : {}),
   });
   const catalog = buildCommands(app);
   render(<App app={app} catalog={catalog} />, root);

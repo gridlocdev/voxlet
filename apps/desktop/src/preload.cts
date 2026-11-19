@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('voxletNative', {
   onSuspend: (fn: () => void) => ipcRenderer.on('voxlet:suspend', () => fn()),
   onFullScreen: (fn: (full: boolean) => void) =>
     ipcRenderer.on('voxlet:full-screen', (_e, full: boolean) => fn(full)),
+  nasFetch: (req: unknown) => ipcRenderer.invoke('voxlet:nas-fetch', req),
   mic: {
     ask: () => ipcRenderer.invoke('voxlet:mic-ask'),
     openSettings: () => ipcRenderer.send('voxlet:mic-settings'),

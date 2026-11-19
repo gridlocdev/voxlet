@@ -25,5 +25,6 @@ export {
   saveNasToken,
   savedNasToken,
   servedByNas,
+  type NasFetch,
   type NasInfo,
 } from './nasStore.ts';

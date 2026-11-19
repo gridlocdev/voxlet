@@ -15,6 +15,7 @@ export const Channels = {
   folderUseDefault: 'voxlet:folder-use-default',
   micAsk: 'voxlet:mic-ask',
   micSettings: 'voxlet:mic-settings',
+  nasFetch: 'voxlet:nas-fetch',
 } as const;
 
 /** One item of the menu bar the page sends, as `NativeMenuItem` in @voxlet/ui. */

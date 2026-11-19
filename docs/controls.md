@@ -43,6 +43,7 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 | Action | macOS | Windows / Linux |
 | --- | --- | --- |
 | Open another memo folder (desktop app) | **⌘O** | **Ctrl+O** |
+| Sync with the NAS now (desktop app) | **⇧⌘Y** | **Ctrl+Shift+Y** |
 | Settings | **⌘,** | **Ctrl+,** |
 | Recently Deleted | Click it in the sidebar, or ⌘K, then “Recently Deleted” | Click it in the sidebar, or Ctrl+K, then “Recently Deleted” |
 | New folder | **⇧⌘N** | **Ctrl+Shift+N** |
