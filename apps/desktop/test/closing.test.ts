@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CloseHandshake, isCloseAnswer } from '../src/index.ts';
+import { CRASH_RELOADS, CloseHandshake, isCloseAnswer, reloadAfterCrash } from '../src/index.ts';
 
 function handshake() {
   const log: string[] = [];
@@ -53,7 +53,7 @@ describe('CloseHandshake', () => {
 
   it('closes when the page is gone while closing or quitting, not otherwise', () => {
     const idle = handshake();
-    idle.close.pageGone(false);
+    expect(idle.close.pageGone(false)).toBe(false);
     expect(idle.log).toEqual([]);
     const held = handshake();
     held.close.onClose();
@@ -68,5 +68,14 @@ describe('CloseHandshake', () => {
     expect(log).toEqual([]);
     expect(isCloseAnswer('close')).toBe(true);
     expect(isCloseAnswer('quit')).toBe(false);
+  });
+});
+
+describe('reloadAfterCrash', () => {
+  it('reloads a crashed page, but not one that keeps crashing', () => {
+    expect(reloadAfterCrash([], 0)).toBe(true);
+    const recent = Array.from({ length: CRASH_RELOADS }, (_, i) => i * 1000);
+    expect(reloadAfterCrash(recent, 10_000)).toBe(false);
+    expect(reloadAfterCrash(recent, 120_000)).toBe(true);
   });
 });

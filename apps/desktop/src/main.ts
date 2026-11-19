@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Channels, type NativeMenuItem } from './bridge.ts';
-import { CloseHandshake, isCloseAnswer } from './closing.ts';
+import { CloseHandshake, isCloseAnswer, reloadAfterCrash } from './closing.ts';
 import { Folders } from './folders.ts';
 import {
   HEADLESS_PREFIX,
@@ -205,7 +205,16 @@ function createWindow(): BrowserWindow {
   w.webContents.ipc.on(Channels.closeAnswer, (e, answer: unknown) => {
     if (trusted(e) && isCloseAnswer(answer)) closing.answer(answer);
   });
-  w.webContents.on('render-process-gone', () => closing.pageGone(quitting));
+  // A crashed page reloads, unless it keeps crashing; a recording in it is lost, but the window still works.
+  const crashes: number[] = [];
+  w.webContents.on('render-process-gone', (_e, details) => {
+    if (closing.pageGone(quitting) || details.reason === 'clean-exit') return;
+    const now = Date.now();
+    if (reloadAfterCrash(crashes, now)) {
+      crashes.push(now);
+      w.webContents.reload();
+    } else console.error('The window keeps crashing:', details.reason);
+  });
   w.on('closed', () => {
     if (placeTimer) clearTimeout(placeTimer);
     if (win === w) win = null;

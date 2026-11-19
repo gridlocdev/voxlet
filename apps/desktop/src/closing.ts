@@ -60,9 +60,14 @@ export class CloseHandshake {
     if (this.#state === 'asked') this.#closeNow();
   }
 
-  /** The page crashed or was killed: nothing is left to wait for while closing or quitting. */
-  pageGone(quitting: boolean): void {
-    if (this.#state === 'asked' || this.#state === 'held' || quitting) this.#closeNow();
+  /**
+   * The page crashed or was killed: nothing is left to wait for while closing or quitting. True when that closed
+   * the window; otherwise the caller reloads the page.
+   */
+  pageGone(quitting: boolean): boolean {
+    if (this.#state !== 'asked' && this.#state !== 'held' && !quitting) return false;
+    this.#closeNow();
+    return true;
   }
 
   #closeNow(): void {
@@ -70,4 +75,13 @@ export class CloseHandshake {
     this.#act.stopTimer();
     this.#act.close();
   }
+}
+
+/** At most this many reloads after a crash in CRASH_WINDOW_MS; past that the page stays down and says so. */
+export const CRASH_RELOADS = 3;
+export const CRASH_WINDOW_MS = 60_000;
+
+/** Whether to reload a page that crashed at `now`, given when it crashed before; a page that keeps crashing isn't. */
+export function reloadAfterCrash(previous: readonly number[], now: number): boolean {
+  return previous.filter((t) => now - t < CRASH_WINDOW_MS).length < CRASH_RELOADS;
 }
