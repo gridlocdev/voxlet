@@ -273,9 +273,10 @@ describe('the menu bar (PRD §17)', () => {
     const t = await makeApp({}, { folders: noFolders });
     const menu = nativeMenu(t.catalog);
     const menus = menu.map((m) => ('submenu' in m ? m : { label: '', submenu: [] }));
-    expect(menus.map((m) => m.label)).toEqual(['File', 'Edit', 'Playback', 'Help']);
+    expect(menus.map((m) => m.label)).toEqual(['File', 'Edit', 'Playback', 'View', 'Help']);
     const ids = menus.flatMap((m) => m.submenu ?? []).map((i) => ('command' in i ? i.command : undefined));
     expect(ids).toContain('file.openFolder');
+    expect(ids).toContain('view.sidebar');
     expect(ids).not.toContain('list.next');
   });
 

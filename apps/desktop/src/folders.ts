@@ -103,6 +103,10 @@ export class Folders {
           return store.move(str(a[0]), str(a[1]));
         case 'remove':
           return store.remove(str(a[0]));
+        case 'makeDir':
+          return store.makeDir(str(a[0]));
+        case 'removeDir':
+          return store.removeDir(str(a[0]));
         default:
           throw new Error(`Unknown file call: ${String(op)}`);
       }

@@ -21,9 +21,10 @@ import {
   type Theme,
 } from '@voxlet/ui';
 import { Recovery } from './recovery.ts';
-import { Edits } from './edits.ts';
+import { Edits, message } from './edits.ts';
+import { Sidebar } from './sidebar.ts';
 
-export type DialogKind = 'commands' | 'shortcuts' | 'settings' | 'trash';
+export type DialogKind = 'commands' | 'shortcuts' | 'settings' | 'trash' | 'move';
 
 export interface Notice {
   readonly text: string;
@@ -76,9 +77,8 @@ export interface ControllerOptions {
   readonly cantRecord?: string | null;
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
+/** Where a recording is saved: a memo folder, and the folder in it (`''` for Unfiled). */
+type Target = { readonly library: Library; readonly folder: string };
 
 function mimeOf(path: string): string {
   const { ext } = splitPath(path);
@@ -110,6 +110,8 @@ export class AppController {
   readonly recovery: Recovery;
   /** Rename, delete, trash, conflicts and undo (§8 to §10, §13). */
   readonly edits: Edits;
+  /** The folder shown, the search, and folder changes (§6.1, §11, §16). */
+  readonly sidebar: Sidebar;
   /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
   readonly now: Signal<number>;
 
@@ -133,8 +135,8 @@ export class AppController {
   #loading = 0;
   /** The stop and save under way, from stop() until the files are written or the recording is kept unsaved. */
   #stopping: Promise<void> | null = null;
-  /** The folder the recording in progress goes to: the one open when it started. */
-  #target: Library | null = null;
+  /** Where the recording in progress goes: the memo folder open when it started, and the sidebar's folder. */
+  #target: Target | null = null;
   /** Every stop and save under way; closing waits for all of them. */
   readonly #pending = new Set<Promise<void>>();
   /** The recording in progress, written into its folder as it arrives (§5.4), and the recording it belongs to. */
@@ -184,6 +186,17 @@ export class AppController {
       limitPlayback: (range) => this.player.limit(range),
       track: (work) => this.#track(work),
     });
+    this.sidebar = new Sidebar({
+      library: () => this.library.peek(),
+      memos: this.memos,
+      now: () => this.#now(),
+      say: (text, options) => this.say(text, options),
+      selected: () => this.selected.peek(),
+      select: (key) => this.select(key),
+      record: (step) => this.edits.record(step),
+      undo: () => void this.edits.undo(),
+      track: (work) => this.#track(work),
+    });
   }
 
   // ── Settings ────────────────────────────────────────────────────────────
@@ -230,6 +243,7 @@ export class AppController {
       this.recovery.leftover.peek() !== null ||
       this.edits.conflict.peek() !== null ||
       this.edits.confirmForever.peek() !== null ||
+      this.sidebar.confirmDelete.peek() !== null ||
       this.edits.trim.peek() !== null
     );
   }
@@ -246,6 +260,7 @@ export class AppController {
     });
     void this.recovery.check(library);
     void this.edits.opened(library);
+    this.sidebar.opened();
   }
 
   /** ⌘O in the desktop app: another memo folder. */
@@ -299,7 +314,8 @@ export class AppController {
     this.player.pause();
     const s = this.settings.peek();
     try {
-      this.#target = this.library.peek();
+      const library = this.library.peek();
+      this.#target = library && { library, folder: this.sidebar.recordFolder() };
       const { usedDefault } = await this.recorder.start({
         deviceId: s.inputDevice,
         echoCancellation: s.echoCancellation,
@@ -379,7 +395,7 @@ export class AppController {
   /** A chunk of the recording in progress: into the folder it was started in, before anything else (§5.4). */
   #spoolChunk(chunk: Blob, source: ChunkSource): void {
     if (this.#spool?.source !== source) {
-      const store = this.#target?.store;
+      const store = this.#target?.library.store;
       const spool = store
         ? new RecordingSpool(store, source, (e) =>
             this.say(`Recording goes on, but isn’t kept safe against a crash: ${message(e)}`, {
@@ -408,19 +424,22 @@ export class AppController {
   }
 
   /** Saves one recording; on failure keeps it with Try Again, so nothing recorded is lost. */
-  async #save(recording: Recording, reason?: string, target?: Library | null): Promise<boolean> {
+  async #save(recording: Recording, reason?: string, target?: Target | null): Promise<boolean> {
     const keep = () => {
       if (!this.unsaved.peek().includes(recording)) this.unsaved.value = [...this.unsaved.peek(), recording];
     };
     // Try Again saves into the folder open now; a fresh recording into the one it was started in.
-    const library = target ?? this.library.peek();
+    const library = target?.library ?? this.library.peek();
     if (!library) {
       keep();
       this.#sayUnsaved('no memo folder is open');
       return false;
     }
     try {
-      const key = await library.save(recording, this.timeZone ? { timeZone: this.timeZone } : {});
+      const key = await library.save(recording, {
+        folder: target?.folder ?? '',
+        ...(this.timeZone ? { timeZone: this.timeZone } : {}),
+      });
       this.unsaved.value = this.unsaved.peek().filter((r) => r !== recording);
       await this.#dropSpool(this.#spools.get(recording));
       this.#spools.delete(recording);
@@ -516,7 +535,7 @@ export class AppController {
 
   /** ↓ and ↑ in the list. */
   moveSelection(step: 1 | -1): void {
-    const memos = this.memos.peek();
+    const memos = this.sidebar.visible.peek();
     if (memos.length === 0) return;
     const at = memos.findIndex((m) => m.key === this.selected.peek());
     const next =
@@ -528,7 +547,7 @@ export class AppController {
   async playPause(): Promise<void> {
     if (this.recording.peek()) return this.stopRecording();
     if (!this.player.current.peek()) {
-      const key = this.selected.peek() ?? this.memos.peek()[0]?.key ?? null;
+      const key = this.selected.peek() ?? this.sidebar.visible.peek()[0]?.key ?? null;
       if (!key) return;
       await this.select(key);
     }

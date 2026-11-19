@@ -13,6 +13,7 @@ import {
 } from '@voxlet/ui';
 import type { AppController, FolderPrompt } from './controller.ts';
 import type { Conflict } from './edits.ts';
+import { DeleteFolderDialog, MoveDialog } from './FolderDialogs.tsx';
 import { shortcutGroups } from './shortcuts.ts';
 
 /** The open dialog, if any. One at a time; a question about the folder comes before any other. */
@@ -25,6 +26,8 @@ export function Dialogs({ app, catalog }: { readonly app: AppController; readonl
   if (conflict) return <ConflictDialog app={app} conflict={conflict} />;
   const forever = app.edits.confirmForever.value;
   if (forever) return <DeleteForeverDialog app={app} item={forever} />;
+  const deletion = app.sidebar.confirmDelete.value;
+  if (deletion) return <DeleteFolderDialog app={app} asked={deletion} />;
   switch (app.dialog.value) {
     case 'commands':
       return <CommandMenu app={app} catalog={catalog} />;
@@ -34,6 +37,8 @@ export function Dialogs({ app, catalog }: { readonly app: AppController; readonl
       return <SettingsDialog app={app} />;
     case 'trash':
       return <TrashDialog app={app} />;
+    case 'move':
+      return <MoveDialog app={app} />;
     case null:
       return null;
   }

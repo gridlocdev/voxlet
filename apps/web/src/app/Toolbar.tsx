@@ -21,6 +21,18 @@ export function Toolbar({ app, catalog }: { readonly app: AppController; readonl
   const library = app.library.value;
   return (
     <header class="vx-toolbar">
+      {library && (
+        <button
+          type="button"
+          class="vx-icon-button"
+          aria-label={app.settings.value.sidebar ? 'Hide Sidebar' : 'Show Sidebar'}
+          aria-pressed={app.settings.value.sidebar}
+          title={tip(catalog, 'view.sidebar', app.settings.value.sidebar ? 'Hide Sidebar' : 'Show Sidebar')}
+          onClick={() => catalog.run('view.sidebar')}
+        >
+          <Icon name="panel-left" />
+        </button>
+      )}
       <button
         type="button"
         class={`vx-record${recording ? ' vx-recording' : ''}`}

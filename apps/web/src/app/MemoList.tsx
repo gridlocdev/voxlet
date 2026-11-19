@@ -1,5 +1,6 @@
 import { formatDuration, formatListDate, type Memo } from '@voxlet/core';
 import type { AppController } from './controller.ts';
+import { MEMO_DRAG } from './SidebarPane.tsx';
 import { Waveform } from './Waveform.tsx';
 
 const PROBLEMS: Readonly<Record<Memo['status'], string | null>> = {
@@ -61,9 +62,18 @@ function TitleField({ app, title }: { readonly app: AppController; readonly titl
   );
 }
 
+/** What an empty list says: still reading, nothing matches the search, or nothing here yet. */
+function emptyText(app: AppController): string {
+  if (!app.library.value?.loaded.value) return 'Reading the folder…';
+  const query = app.sidebar.query.value.trim();
+  if (query) return `No recordings match “${query}”.`;
+  if (app.sidebar.view.value.kind !== 'all') return 'No recordings here. Press ⌘N to record one into it.';
+  return 'No recordings. Press ⌘N to record.';
+}
+
 /** The memo list (PRD §6.2): newest first, one focus stop, the selection moved by ↑ and ↓. */
 export function MemoList({ app }: { readonly app: AppController }) {
-  const memos = app.memos.value;
+  const memos = app.sidebar.visible.value;
   const selected = app.selected.value;
   const renaming = app.edits.renaming.value;
   const now = new Date(app.now.value);
@@ -71,7 +81,7 @@ export function MemoList({ app }: { readonly app: AppController }) {
   if (memos.length === 0)
     return (
       <main class="vx-list vx-list-empty">
-        <p>{app.library.value.loaded.value ? 'No recordings. Press ⌘N to record.' : 'Reading the folder…'}</p>
+        <p>{emptyText(app)}</p>
       </main>
     );
   return (
@@ -95,6 +105,8 @@ export function MemoList({ app }: { readonly app: AppController }) {
               class="vx-memo"
               onClick={() => void app.select(m.key)}
               onDblClick={() => void app.playPause()}
+              draggable={m.status === 'ok' && m.key !== renaming}
+              onDragStart={(e) => e.dataTransfer?.setData(MEMO_DRAG, m.key)}
             >
               <div class="vx-memo-text">
                 {m.key === renaming ? (

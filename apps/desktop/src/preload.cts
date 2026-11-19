@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('voxletNative', {
       ipcRenderer.invoke('voxlet:file', 'write', [path, bytes, opts]),
     move: (from: string, to: string) => ipcRenderer.invoke('voxlet:file', 'move', [from, to]),
     remove: (path: string) => ipcRenderer.invoke('voxlet:file', 'remove', [path]),
+    makeDir: (path: string) => ipcRenderer.invoke('voxlet:file', 'makeDir', [path]),
+    removeDir: (path: string) => ipcRenderer.invoke('voxlet:file', 'removeDir', [path]),
   },
   folder: {
     current: () => ipcRenderer.invoke('voxlet:folder-current'),

@@ -29,7 +29,7 @@ import {
 import { NotFoundError, decodeText, encodeText, joinPath, type MemoStore } from '../platform/store.ts';
 
 /** One file step and how to take it back. */
-interface Step {
+export interface Step {
   readonly run: () => Promise<unknown>;
   readonly undo: () => Promise<unknown>;
 }
@@ -54,7 +54,7 @@ export async function inOrder(steps: readonly Step[]): Promise<void> {
   }
 }
 
-const moveStep = (store: MemoStore, from: string, to: string): Step => ({
+export const moveStep = (store: MemoStore, from: string, to: string): Step => ({
   run: () => store.move(from, to),
   undo: () => store.move(to, from),
 });
@@ -87,7 +87,7 @@ export class MemoChanged extends Error {
  * Reads the memo's metadata as it is now. Throws MemoChanged when it differs from `known` (the text the folder
  * scan read), unless `force` (Keep Mine).
  */
-async function current(
+export async function current(
   store: MemoStore,
   memo: Memo,
   known: string | undefined,

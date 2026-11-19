@@ -19,6 +19,8 @@ export interface NativeFiles {
   write(path: string, bytes: Uint8Array, opts: WriteOptions): Promise<NativeResult<string>>;
   move(from: string, to: string): Promise<NativeResult<void>>;
   remove(path: string): Promise<NativeResult<void>>;
+  makeDir(path: string): Promise<NativeResult<void>>;
+  removeDir(path: string): Promise<NativeResult<void>>;
 }
 
 function unwrap<T>(result: NativeResult<T>, path: string): T {
@@ -67,5 +69,13 @@ export class NativeStore implements MemoStore {
 
   async remove(path: string): Promise<void> {
     unwrap(await this.#files.remove(path), path);
+  }
+
+  async makeDir(path: string): Promise<void> {
+    unwrap(await this.#files.makeDir(path), path);
+  }
+
+  async removeDir(path: string): Promise<void> {
+    unwrap(await this.#files.removeDir(path), path);
   }
 }

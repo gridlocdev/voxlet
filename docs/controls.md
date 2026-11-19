@@ -14,15 +14,17 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 
 ## The list
 
-| Action                         | macOS                           | Windows / Linux                     |
-| ------------------------------ | ------------------------------- | ----------------------------------- |
-| Select the memo below or above | **↓** or **↑**                  | **Down** or **Up**                  |
-| Select a memo                  | Click it                        | Click it                            |
-| Rename the selected memo       | **↩** or double-click the title | **Enter** or double-click the title |
-| Delete the selected memo       | **⌘⌫**                          | **Ctrl+Backspace**                  |
-| Trim the selected memo         | **⌘T**                          | **Ctrl+T**                          |
-| Undo                           | **⌘Z**                          | **Ctrl+Z**                          |
-| Redo                           | **⇧⌘Z**                         | **Ctrl+Shift+Z**                    |
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Select the memo below or above | **↓** or **↑** | **Down** or **Up** |
+| Select a memo | Click it | Click it |
+| Rename the selected memo | **↩** or double-click the title | **Enter** or double-click the title |
+| Delete the selected memo | **⌘⌫** | **Ctrl+Backspace** |
+| Trim the selected memo | **⌘T** | **Ctrl+T** |
+| Move the selected memo to a folder | **⇧⌘M** or drag it onto a folder in the sidebar | **Ctrl+Shift+M** or drag it onto a folder in the sidebar |
+| Search the list | **⌘F**, then **Esc** to clear | **Ctrl+F**, then **Esc** to clear |
+| Undo | **⌘Z** | **Ctrl+Z** |
+| Redo | **⇧⌘Z** | **Ctrl+Shift+Z** |
 
 ## Playback
 
@@ -37,11 +39,16 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 
 ## Folders and settings
 
-| Action                                 | macOS                       | Windows / Linux                 |
-| -------------------------------------- | --------------------------- | ------------------------------- |
-| Open another memo folder (desktop app) | **⌘O**                      | **Ctrl+O**                      |
-| Settings                               | **⌘,**                      | **Ctrl+,**                      |
-| Recently Deleted                       | ⌘K, then “Recently Deleted” | Ctrl+K, then “Recently Deleted” |
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Open another memo folder (desktop app) | **⌘O** | **Ctrl+O** |
+| Settings | **⌘,** | **Ctrl+,** |
+| Recently Deleted | Click it in the sidebar, or ⌘K, then “Recently Deleted” | Click it in the sidebar, or Ctrl+K, then “Recently Deleted” |
+| New folder | **⇧⌘N** | **Ctrl+Shift+N** |
+| Show a folder | Click it in the sidebar | Click it in the sidebar |
+| Rename the folder shown | Double-click it in the sidebar, or ⌘K, then “Rename Folder” | Double-click it in the sidebar, or Ctrl+K, then “Rename Folder” |
+| Delete the folder shown | ⌘K, then “Delete Folder” | Ctrl+K, then “Delete Folder” |
+| Show or hide the sidebar | **⇧⌘S** or the sidebar button | **Ctrl+Shift+S** or the sidebar button |
 
 ## Help
 

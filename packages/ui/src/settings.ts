@@ -19,6 +19,8 @@ export interface Settings {
   readonly echoCancellation: boolean;
   readonly noiseSuppression: boolean;
   readonly autoGain: boolean;
+  /** The sidebar of folders (§6.1). */
+  readonly sidebar: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   echoCancellation: false,
   noiseSuppression: false,
   autoGain: true,
+  sidebar: true,
 };
 
 /** The next speed up (`step` 1) or down (-1), stopping at the ends. */
@@ -67,6 +70,7 @@ export function parseSettings(raw: unknown): Settings {
     echoCancellation: pick(o.echoCancellation, bool, d.echoCancellation),
     noiseSuppression: pick(o.noiseSuppression, bool, d.noiseSuppression),
     autoGain: pick(o.autoGain, bool, d.autoGain),
+    sidebar: pick(o.sidebar, bool, d.sidebar),
   };
 }
 

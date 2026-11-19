@@ -83,6 +83,10 @@ export class FakeDir {
     return Promise.resolve();
   }
 
+  async *keys(): AsyncGenerator<string> {
+    for (const name of [...this.#children.keys()]) yield name;
+  }
+
   async *entries(): AsyncGenerator<[string, FakeFile | FakeDir]> {
     for (const c of [...this.#children.values()]) yield [c.name, c];
   }

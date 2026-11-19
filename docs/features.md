@@ -16,7 +16,11 @@ The selected memo loads into the player. **Space** plays and pauses, **←** and
 
 ## Editing memos
 
-**Enter**, or a double-click on a title, renames a memo in place; its files take the new name. **⌘⌫** moves it to Recently Deleted (in ⌘K), where it stays 30 days and can be recovered. **⌘T** trims a WebM memo: drag the start and end handles, play between them, then Trim; the old audio goes to Recently Deleted. **⌘Z** and **⇧⌘Z** undo and redo renames, deletes and trims. If another app changed a memo since Voxlet read it, Voxlet asks before writing: keep both, keep yours, or use theirs.
+**Enter**, or a double-click on a title, renames a memo in place; its files take the new name. **⌘⌫** moves it to Recently Deleted (in the sidebar), where it stays 30 days and can be recovered. **⌘T** trims a WebM memo: drag the start and end handles, play between them, then Trim; the old audio goes to Recently Deleted. **⌘Z** and **⇧⌘Z** undo and redo renames, deletes, trims, moves and folder changes. If another app changed a memo since Voxlet read it, Voxlet asks before writing: keep both, keep yours, or use theirs.
+
+## Folders and search
+
+The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders and Recently Deleted. **⇧⌘N** makes a folder and lets you name it; double-click a folder to rename it, or delete it from ⌘K (its memos go to Recently Deleted). **⇧⌘M**, or dragging a memo onto a folder, moves its files there. New recordings go into the folder shown. **⌘F** searches the list shown by title: every word must match, whatever the case or accents, and **Esc** clears it. Undo covers moves and folder changes.
 
 ## Command menu and shortcuts
 

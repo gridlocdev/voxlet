@@ -34,6 +34,8 @@ function nativeStore(): MemoStore {
     write: (p, bytes, opts) => folderResult(() => disk.write(p, bytes, opts)),
     move: (from, to) => folderResult(() => disk.move(from, to)),
     remove: (p) => folderResult(() => disk.remove(p)),
+    makeDir: (p) => folderResult(() => disk.makeDir(p)),
+    removeDir: (p) => folderResult(() => disk.removeDir(p)),
   };
   return new NativeStore(files, 'Memos', disk.root);
 }
@@ -129,5 +131,17 @@ describe.each(stores)('%s keeps the store contract', (_name, make) => {
     await expect(store.read('a.json')).rejects.toBeInstanceOf(NotFoundError);
     expect(await reason(store.move('b.json', '.voxlet/trash/a.json'))).toBe('exists');
     expect(await text('b.json')).toBe('b');
+  });
+
+  it('makes an empty folder, refuses a taken name, and removes it only when empty (§11)', async () => {
+    await store.makeDir('Work');
+    expect((await store.list('')).map((e) => [e.name, e.kind])).toEqual([['Work', 'dir']]);
+    expect(await reason(store.makeDir('Work'))).toBe('exists');
+    await store.write('Work/a.json', encodeText('a'));
+    await expect(store.removeDir('Work')).rejects.toThrow('“Work” isn’t empty.');
+    await store.remove('Work/a.json');
+    await store.removeDir('Work');
+    expect(await store.list('')).toEqual([]);
+    await expect(store.removeDir('Work')).rejects.toBeInstanceOf(NotFoundError);
   });
 });

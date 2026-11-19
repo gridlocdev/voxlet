@@ -3,6 +3,7 @@ import {
   NotFoundError,
   baseName,
   checkWrite,
+  notEmpty,
   encodeText,
   versionOf,
   type MemoStore,
@@ -21,6 +22,8 @@ export class MemoryStore implements MemoStore {
   readonly isPrivate = true;
   readonly failWrites = new Set<string>();
   readonly #files = new Map<string, { bytes: Uint8Array; modified: number }>();
+  /** Folders made with makeDir; the others exist while files are in them. */
+  readonly #dirs = new Set<string>();
   #clock = 1;
 
   constructor(name = 'Memos', files: Record<string, string> = {}) {
@@ -38,6 +41,11 @@ export class MemoryStore implements MemoStore {
       const slash = rest.indexOf('/');
       if (slash < 0) out.push({ path, name: rest, kind: 'file', size: f.bytes.length, modified: f.modified });
       else dirs.add(rest.slice(0, slash));
+    }
+    for (const d of this.#dirs) {
+      const prefix = dir ? `${dir}/` : '';
+      if (!d.startsWith(prefix)) continue;
+      dirs.add(d.slice(prefix.length).split('/')[0]!);
     }
     for (const name of dirs)
       out.push({ path: dir ? `${dir}/${name}` : name, name, kind: 'dir', size: 0, modified: 0 });
@@ -78,6 +86,31 @@ export class MemoryStore implements MemoStore {
 
   remove(path: string): Promise<void> {
     return this.#files.delete(path) ? Promise.resolve() : Promise.reject(new NotFoundError(path));
+  }
+
+  makeDir(path: string): Promise<void> {
+    if (this.#exists(path))
+      return Promise.reject(new ConflictError('exists', `“${baseName(path)}” already exists.`));
+    this.#dirs.add(path);
+    return Promise.resolve();
+  }
+
+  removeDir(path: string): Promise<void> {
+    if (!this.#exists(path) || this.#files.has(path)) return Promise.reject(new NotFoundError(path));
+    const prefix = `${path}/`;
+    const inside = [...this.#files.keys(), ...this.#dirs].some((p) => p.startsWith(prefix));
+    if (inside) return Promise.reject(notEmpty(path));
+    this.#dirs.delete(path);
+    return Promise.resolve();
+  }
+
+  #exists(path: string): boolean {
+    const prefix = `${path}/`;
+    return (
+      this.#files.has(path) ||
+      this.#dirs.has(path) ||
+      [...this.#files.keys(), ...this.#dirs].some((p) => p.startsWith(prefix))
+    );
   }
 
   /** Changes or deletes (`null`) a file as another program would. */

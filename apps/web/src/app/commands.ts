@@ -11,6 +11,7 @@ const DIALOG_COMMAND: Readonly<Record<DialogKind, string>> = {
   shortcuts: 'help.shortcuts',
   settings: 'app.settings',
   trash: 'file.trash',
+  move: 'edit.move',
 };
 
 /** What runs while the trim view is open (§7). */
@@ -23,6 +24,7 @@ const TRIM_COMMANDS = new Set([
 ]);
 
 export function buildCommands(app: AppController): CommandCatalog {
+  const inFolder = () => app.sidebar.view.value.kind === 'folder';
   const hasAudio = () => !!app.player.current.value || !!app.selectedMemo.value?.audioPath;
   const specs: CommandSpec[] = [
     {
@@ -81,9 +83,39 @@ export function buildCommands(app: AppController): CommandCatalog {
       run: () => app.toggle('trash'),
     },
     {
+      id: 'folder.new',
+      title: 'New Folder',
+      description: 'Make a folder in the memo folder and name it.',
+      group: 'File',
+      shortcuts: ['mod+shift+n'],
+      keywords: 'folder directory create add',
+      enabled: () => !!app.library.value,
+      run: () => app.sidebar.newFolder(),
+    },
+    {
+      id: 'folder.rename',
+      title: 'Rename Folder',
+      description: 'Rename the folder shown in the sidebar.',
+      group: 'File',
+      shortcuts: [],
+      keywords: 'folder name directory',
+      enabled: () => inFolder() && !app.recording.value,
+      run: () => app.sidebar.startRename(),
+    },
+    {
+      id: 'folder.delete',
+      title: 'Delete Folder…',
+      description: 'Move the folder’s recordings to Recently Deleted and remove the folder.',
+      group: 'File',
+      shortcuts: [],
+      keywords: 'folder remove trash directory',
+      enabled: () => inFolder() && !app.recording.value,
+      run: () => app.sidebar.askDelete(),
+    },
+    {
       id: 'edit.undo',
       title: 'Undo',
-      description: 'Take back the last rename or delete.',
+      description: 'Take back the last change: a rename, delete, trim, move or folder change.',
       group: 'Edit',
       shortcuts: ['mod+z'],
       keywords: 'revert back',
@@ -132,13 +164,37 @@ export function buildCommands(app: AppController): CommandCatalog {
       run: () => app.edits.delete(),
     },
     {
+      id: 'edit.move',
+      title: 'Move to Folder…',
+      description: 'Move the selected memo’s files into another folder, or out to Unfiled.',
+      group: 'Edit',
+      shortcuts: ['mod+shift+m'],
+      keywords: 'folder file organise organize',
+      enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
+      run: () => app.toggle('move'),
+    },
+    {
+      id: 'edit.find',
+      title: 'Find',
+      description: 'Search the recordings shown by title; every word must match.',
+      group: 'Edit',
+      shortcuts: ['mod+f'],
+      keywords: 'search filter look',
+      enabled: () => !!app.library.value,
+      run: () => {
+        const box = document.querySelector<HTMLInputElement>('.vx-search');
+        box?.focus();
+        box?.select();
+      },
+    },
+    {
       id: 'playback.toggle',
       title: 'Play / Pause',
       description: 'Play or pause the selected memo; while recording, stop and save.',
       group: 'Playback',
       shortcuts: ['space'],
       keywords: 'listen start',
-      enabled: () => app.recording.value || hasAudio() || app.memos.value.length > 0,
+      enabled: () => app.recording.value || hasAudio() || app.sidebar.visible.value.length > 0,
       run: () => app.playPause(),
     },
     {
@@ -182,13 +238,23 @@ export function buildCommands(app: AppController): CommandCatalog {
       run: () => app.changeSpeed(1),
     },
     {
+      id: 'view.sidebar',
+      title: 'Show Sidebar',
+      description: 'Show or hide the folders beside the list.',
+      group: 'View',
+      shortcuts: ['mod+shift+s'],
+      keywords: 'folders panel hide',
+      checked: () => app.settings.value.sidebar,
+      run: () => app.update({ sidebar: !app.settings.peek().sidebar }),
+    },
+    {
       id: 'list.next',
       title: 'Next Memo',
       description: 'Select the memo below.',
       group: 'View',
       shortcuts: ['down'],
       keysOnly: true,
-      enabled: () => app.memos.value.length > 0,
+      enabled: () => app.sidebar.visible.value.length > 0,
       run: () => app.moveSelection(1),
     },
     {
@@ -198,7 +264,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       group: 'View',
       shortcuts: ['up'],
       keysOnly: true,
-      enabled: () => app.memos.value.length > 0,
+      enabled: () => app.sidebar.visible.value.length > 0,
       run: () => app.moveSelection(-1),
     },
     {

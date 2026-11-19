@@ -45,7 +45,8 @@ export interface Conflict {
   readonly title: string;
 }
 
-interface Step {
+/** One undoable change (§13). */
+export interface Step {
   readonly label: string;
   readonly undo: () => Promise<void>;
   readonly redo: () => Promise<void>;
@@ -392,6 +393,11 @@ export class Edits {
 
   // ── Undo (§13) ──────────────────────────────────────────────────────────
 
+  /** A change made elsewhere in the window (folders, moves) goes on the same undo stack. */
+  record(step: Step): void {
+    this.#push(step);
+  }
+
   #push(step: Step): void {
     this.#undo = [...this.#undo, step].slice(-UNDO_LIMIT);
     this.#redo = [];
@@ -438,6 +444,6 @@ export class Edits {
   }
 }
 
-function message(e: unknown): string {
+export function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }

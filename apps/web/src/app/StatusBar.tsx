@@ -5,7 +5,7 @@ import type { AppController } from './controller.ts';
 export function StatusBar({ app }: { readonly app: AppController }) {
   const notice = app.notice.value;
   const store = app.library.value?.store;
-  const count = app.memos.value.length;
+  const count = app.sidebar.visible.value.length;
   return (
     <footer class="vx-status">
       <div class={`vx-notice${notice?.tone === 'error' ? ' vx-notice-error' : ''}`}>

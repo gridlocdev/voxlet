@@ -4,7 +4,7 @@
  * refused. Versions are the SHA-256 of the bytes. Saves are atomic and hold the file's lock file while they
  * check the version and write.
  */
-import { lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rename, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { TEMP_FILE, realFile, syncFolder, versionOf, writeAtomic } from './atomic.ts';
 import { FolderError, type FolderErrorCode } from './errors.ts';
@@ -131,6 +131,32 @@ export class FolderStore {
       throw new FolderError('not-found', `“${path.posix.basename(rel)}” isn’t in the folder any more.`);
     await rm(file);
     await syncFolder(path.dirname(file));
+  }
+
+  /** Makes a folder; a taken name is `exists`. */
+  async makeDir(rel: string): Promise<void> {
+    const dir = this.resolve(rel);
+    await this.#requireRoot();
+    await mkdir(path.dirname(dir), { recursive: true });
+    await mkdir(dir).catch((e: unknown) => {
+      if (isCode(e, 'EEXIST'))
+        throw new FolderError('exists', `“${path.posix.basename(rel)}” already exists.`);
+      throw e;
+    });
+    await syncFolder(path.dirname(dir));
+  }
+
+  /** Deletes an empty folder. */
+  async removeDir(rel: string): Promise<void> {
+    const dir = this.resolve(rel);
+    await rmdir(dir).catch((e: unknown) => {
+      if (isCode(e, 'ENOENT'))
+        throw new FolderError('not-found', `“${path.posix.basename(rel)}” isn’t in the folder any more.`);
+      if (isCode(e, 'ENOTEMPTY') || isCode(e, 'EEXIST'))
+        throw new Error(`“${path.posix.basename(rel)}” isn’t empty.`);
+      throw e;
+    });
+    await syncFolder(path.dirname(dir));
   }
 
   async #bytes(rel: string): Promise<Uint8Array | null> {

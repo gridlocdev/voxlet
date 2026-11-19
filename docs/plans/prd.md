@@ -116,6 +116,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - Sidebar (hideable, ⌘⇧S): **All Recordings**, **Unfiled**, the folders by name, **Recently Deleted**. Main pane: the search box, then the memo list. Below it, the player for the selected memo.
 - Toolbar: record button, sidebar toggle, search. Status bar: notices (§13), the folder name, the sync state on desktop (§12).
+- 1.0 status: the sidebar, its toggle and the search box are built. Recently Deleted in the sidebar opens the Recently Deleted window rather than showing the trash in the list. The search box sits at the top of the main pane, not in the toolbar.
 
 ### §6.2 Memo list
 
@@ -169,6 +170,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - **New Folder** (⌘⇧N) in the sidebar creates a subfolder, named in place ("New Folder", numbered). **Rename Folder** renames the directory. **Delete Folder** moves its memos to the trash (asks first: "Delete <folder> and its N recordings?"), then removes the empty directory.
 - **Move to Folder…** (⌘⇧M, the context menu, or dragging a row onto a sidebar folder) moves the memo's files, renaming with ` 2` if the base is taken there.
+- 1.0 status: built, each with Undo (§13). A move writes the new metadata before removing the old, and puts every file back if a step fails. Rename Folder moves the folder's files into a new directory (a case-only rename goes through `.voxlet/renaming`) and refuses a folder with subfolders in it. Delete Folder keeps the folder when files other than memos (or `.DS_Store`, `Thumbs.db`, `desktop.ini`) are left, and says so. Row context menus aren't built yet, so Move to Folder… is in ⌘K, the Edit menu and ⌘⇧M. A move refused because the memo changed elsewhere (§10) says so and reads the folder again instead of opening the conflict dialog.
 
 ## §12 Sync (desktop ↔ NAS)
 
@@ -205,6 +207,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ## §16 Search
 
 - The search box (⌘F) filters the current list by title and transcript text, case- and accent-insensitive, all words must match. Escape clears it. Matches in the transcript are highlighted under the player.
+- 1.0 status: built for titles. Transcript text and its highlights wait on transcripts (§15, slice 9); the matcher already takes more than one text.
 
 ## §17 Commands and shortcuts
 

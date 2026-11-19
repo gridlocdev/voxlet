@@ -51,7 +51,14 @@ export interface MemoStore {
   move(from: string, to: string): Promise<void>;
   /** Deletes a file. */
   remove(path: string): Promise<void>;
+  /** Makes a folder (§11). Throws ConflictError('exists') if a file or folder has that name. */
+  makeDir(path: string): Promise<void>;
+  /** Deletes an empty folder (§11). Throws NotFoundError if it's gone, and an Error if anything is in it. */
+  removeDir(path: string): Promise<void>;
 }
+
+/** The error for removing a folder that still has something in it. */
+export const notEmpty = (path: string): Error => new Error(`“${baseName(path)}” isn’t empty.`);
 
 export type ConflictReason = 'changed' | 'deleted' | 'exists';
 

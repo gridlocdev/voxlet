@@ -30,7 +30,8 @@ import {
   type TrimOptions,
   type Untrim,
 } from './changes.ts';
-import { ConflictError, decodeText, encodeText, type MemoStore } from '../platform/store.ts';
+import { makeFolder, moveMemo, removeFolder, renameFolder, type MoveOptions } from './folders.ts';
+import { ConflictError, NotFoundError, decodeText, encodeText, type MemoStore } from '../platform/store.ts';
 
 /** How many times saving picks another name when one appears under it meanwhile. */
 const NAME_TRIES = 5;
@@ -220,6 +221,64 @@ export class Library {
 
   async untrim(memo: Memo, untrim: Untrim, now: Date): Promise<void> {
     await untrimMemo(this.store, memo, untrim, now);
+    await this.refresh();
+  }
+
+  /** Moves a memo into `folder` (§11), `''` for Unfiled; throws MemoChanged when it changed elsewhere. */
+  async move(memo: Memo, folder: string, options: MoveOptions): Promise<void> {
+    if (await moveMemo(this.store, memo, folder, this.#known(memo), options)) await this.refresh();
+  }
+
+  /** New Folder (§11); returns its name. */
+  async makeFolder(name?: string): Promise<string> {
+    const made = await makeFolder(this.store, name);
+    await this.refresh();
+    return made;
+  }
+
+  /** Rename Folder (§11); returns the name it has now. */
+  async renameFolder(from: string, typed: string): Promise<string> {
+    const name = await renameFolder(this.store, from, typed);
+    if (name !== from) await this.refresh();
+    return name;
+  }
+
+  /**
+   * Delete Folder (§11): its memos go to the trash, then the folder goes if nothing else is in it. Says which
+   * memos went and whether the folder did.
+   */
+  async deleteFolder(folder: string, now: Date): Promise<{ items: TrashItem[]; removed: boolean }> {
+    const items: TrashItem[] = [];
+    try {
+      for (const memo of this.memos.peek().filter((m) => m.folder === folder))
+        items.push(await trashMemo(this.store, memo, now));
+      return { items, removed: await removeFolder(this.store, folder) };
+    } finally {
+      await this.refresh();
+    }
+  }
+
+  /** Undoes Delete Folder: the folder again, and its memos back from the trash. */
+  async restoreFolder(folder: string, items: readonly TrashItem[]): Promise<void> {
+    try {
+      await this.store.makeDir(folder);
+    } catch (e) {
+      if (!(e instanceof ConflictError)) throw e;
+    }
+    try {
+      for (const item of items) await recoverMemo(this.store, item);
+    } finally {
+      await this.refresh();
+    }
+  }
+
+  /** Removes an empty folder: Undo of New Folder. */
+  async removeEmptyFolder(folder: string): Promise<void> {
+    try {
+      await this.store.removeDir(folder);
+    } catch (e) {
+      if (!(e instanceof NotFoundError)) throw e;
+    }
     await this.refresh();
   }
 }

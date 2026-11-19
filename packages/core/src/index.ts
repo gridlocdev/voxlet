@@ -76,3 +76,12 @@ export {
   type TrashInfo,
   type TrashItem,
 } from './changes.ts';
+export {
+  DEFAULT_FOLDER,
+  folderName,
+  freeFolderName,
+  planMove,
+  type FileMove,
+  type MovePlan,
+} from './folders.ts';
+export { foldText, matchesWords, searchWords } from './search.ts';

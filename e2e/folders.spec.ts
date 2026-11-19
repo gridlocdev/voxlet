@@ -1,0 +1,97 @@
+// Folders in the sidebar and search over the list in the browser build (PRD §6.1, §11, §16), on fixture memos.
+import type { Page } from '@playwright/test';
+import { expect, openApp, putMemos, runCommand, test, watchErrors } from './fixtures.ts';
+
+const MEMOS = [
+  { title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 2 },
+  { title: 'Song idea', created: '2026-11-02T21:05:00Z', seconds: 2 },
+  { title: 'Café plans', created: '2026-10-30T08:00:00Z', seconds: 2 },
+];
+const rows = (page: Page) => page.getByRole('listbox', { name: 'Recordings' }).getByRole('option');
+const memo = (page: Page, name: RegExp) => rows(page).filter({ hasText: name });
+const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Folders' });
+const place = (page: Page, name: string | RegExp) => sidebar(page).getByRole('button', { name });
+
+test.describe('Folders and search', () => {
+  test('⇧⌘N makes a folder named in place; ⇧⌘M and dragging move memos into it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyN');
+    const field = page.getByRole('textbox', { name: 'Folder name' });
+    await expect(field).toBeFocused();
+    await field.fill('Work');
+    await page.keyboard.press('Enter');
+    await expect(place(page, /^Work/)).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('.vx-list-empty')).toContainText('No recordings here');
+
+    await place(page, /^All Recordings/).click();
+    await memo(page, /Groceries/).click();
+    await page.keyboard.press('ControlOrMeta+Shift+KeyM');
+    const picker = page.getByRole('combobox', { name: 'Move to folder…' });
+    await expect(picker).toBeFocused();
+    await page.keyboard.type('wor');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.vx-status')).toContainText('Moved “Groceries” to “Work”.');
+
+    await memo(page, /Song idea/).dragTo(place(page, /^Work/));
+    await expect(page.locator('.vx-status')).toContainText('Moved “Song idea” to “Work”.');
+    await place(page, /^Work/).click();
+    await expect(rows(page)).toHaveCount(2);
+    await place(page, /^Unfiled/).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(memo(page, /Café plans/)).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+KeyZ');
+    await expect(rows(page)).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('Delete Folder asks, sends its memos to Recently Deleted, and Undo brings it back', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyN');
+    await page.getByRole('textbox', { name: 'Folder name' }).fill('Work');
+    await page.keyboard.press('Enter');
+    await place(page, /^All Recordings/).click();
+    await memo(page, /Groceries/).dragTo(place(page, /^Work/));
+    await expect(page.locator('.vx-status')).toContainText('Moved “Groceries”');
+    await place(page, /^Work/).click();
+
+    await runCommand(page, 'Delete Folder');
+    const ask = page.getByRole('dialog', { name: 'Delete “Work” and its 1 recording?' });
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Delete' }).click();
+    await expect(place(page, /^Work/)).toHaveCount(0);
+    await expect(page.locator('.vx-status')).toContainText('Deleted “Work”.');
+    await expect(rows(page)).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(place(page, /^Work/)).toHaveAttribute('aria-current', 'true');
+    await expect(memo(page, /Groceries/)).toBeVisible();
+  });
+
+  test('⌘F searches the list by every word, without case or accents; Escape clears it', async ({ page }) => {
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ControlOrMeta+KeyF');
+    const search = page.getByRole('searchbox', { name: 'Search recordings' });
+    await expect(search).toBeFocused();
+    await page.keyboard.type('CAFE');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(memo(page, /Café plans/)).toBeVisible();
+    await search.fill('idea zebra');
+    await expect(page.locator('.vx-list-empty')).toContainText('No recordings match “idea zebra”.');
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(rows(page)).toHaveCount(3);
+    await expect(page.locator('.vx-memos')).toBeFocused();
+
+    await page.keyboard.press('ControlOrMeta+Shift+KeyS');
+    await expect(sidebar(page)).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyS');
+    await expect(sidebar(page)).toBeVisible();
+  });
+});

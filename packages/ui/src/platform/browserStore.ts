@@ -4,6 +4,7 @@ import {
   NotFoundError,
   baseName,
   checkWrite,
+  notEmpty,
   parentOf,
   versionOf,
   type MemoStore,
@@ -131,6 +132,25 @@ export class BrowserStore implements MemoStore {
   }
 
   async remove(path: string): Promise<void> {
+    const parent = await this.#dir(parentOf(path), false);
+    await parent.removeEntry(baseName(path)).catch(() => {
+      throw new NotFoundError(path);
+    });
+  }
+
+  async makeDir(path: string): Promise<void> {
+    const parent = await this.#dir(parentOf(path), true);
+    const name = baseName(path);
+    const taken =
+      (await parent.getDirectoryHandle(name).catch(() => null)) ??
+      (await parent.getFileHandle(name).catch(() => null));
+    if (taken) throw new ConflictError('exists', `“${name}” already exists.`);
+    await parent.getDirectoryHandle(name, { create: true });
+  }
+
+  async removeDir(path: string): Promise<void> {
+    const dir = await this.#dir(path, false);
+    for await (const _ of dir.keys()) throw notEmpty(path);
     const parent = await this.#dir(parentOf(path), false);
     await parent.removeEntry(baseName(path)).catch(() => {
       throw new NotFoundError(path);
