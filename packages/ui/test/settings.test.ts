@@ -47,4 +47,19 @@ describe('settings (PRD §14)', () => {
   it('treats nothing focused as the list', () => {
     expect(keyFocus(null)).toBe('list');
   });
+
+  /** An element that matches the selectors listed, as `closest` and `matches` see them. */
+  const element = (...selectors: string[]) =>
+    ({
+      ownerDocument: { body: null },
+      matches: (s: string) => selectors.includes(s),
+      closest: (s: string) => (selectors.some((m) => s.split(', ').includes(m)) ? {} : null),
+    }) as unknown as Element;
+
+  it('leaves Space and the arrows to the player on the scrubber and on a clicked button', () => {
+    expect(keyFocus(element('input[type=range]', 'input'))).toBe('list');
+    expect(keyFocus(element('button'))).toBe('list');
+    expect(keyFocus(element('button', ':focus-visible'))).toBe('control');
+    expect(keyFocus(element('input'))).toBe('text');
+  });
 });

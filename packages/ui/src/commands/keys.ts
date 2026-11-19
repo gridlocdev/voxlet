@@ -4,9 +4,22 @@ import type { CommandCatalog, KeyFocus } from './command.ts';
 /** Where keyboard focus is, for deciding which keys are commands. */
 export function keyFocus(el: Element | null): KeyFocus {
   if (!el || el === el.ownerDocument?.body) return 'list';
+  // The scrubber takes no typing: Space and the arrows stay the player's commands.
+  if (el.matches('input[type=range]')) return 'list';
   if (el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return 'text';
-  if (el.closest('button, a, [role=button], [role=menuitem], [role=option]')) return 'control';
+  // A button keeps focus after a click, but Space should still play: only a button reached by keyboard takes it.
+  if (el.closest('button, a, [role=button], [role=menuitem], [role=option]'))
+    return focusVisible(el) ? 'control' : 'list';
   return 'list';
+}
+
+function focusVisible(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    // An engine without :focus-visible: treat focus as the keyboard's, as before.
+    return true;
+  }
 }
 
 /**
