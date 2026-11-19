@@ -23,7 +23,8 @@ export interface NativeFiles {
   removeDir(path: string): Promise<NativeResult<void>>;
 }
 
-function unwrap<T>(result: NativeResult<T>, path: string): T {
+/** The value of a folder call's answer, or the store error it stands for. */
+export function unwrap<T>(result: NativeResult<T>, path: string): T {
   if (result.ok) return result.value;
   switch (result.code) {
     case 'changed':

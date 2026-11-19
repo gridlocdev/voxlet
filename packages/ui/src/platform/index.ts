@@ -18,3 +18,12 @@ export {
 export { MemoryStore } from './memoryStore.ts';
 export { BrowserStore, persistStorage, privateFolder } from './browserStore.ts';
 export { NativeStore, type NativeFiles, type NativeResult } from './nativeStore.ts';
+export {
+  NasAuthError,
+  NasStore,
+  nasInfo,
+  saveNasToken,
+  savedNasToken,
+  servedByNas,
+  type NasInfo,
+} from './nasStore.ts';

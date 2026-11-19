@@ -26,6 +26,7 @@ const LAYERS: Record<string, readonly string[]> = {
   'packages/ui': ['packages/core'],
   'apps/web': ['packages/ui', 'packages/core'],
   'apps/desktop': ['packages/core', 'packages/node-files'],
+  'apps/server': ['packages/core', 'packages/node-files', 'packages/ui'],
 };
 
 /**
@@ -58,7 +59,7 @@ const RENDERER = ['packages/ui', 'apps/web'];
  * when they arrive. The test fails on an entry that doesn't exist, so a stale entry can't allow nothing.
  */
 const CONFINED: { rule: Rule; allowed: readonly string[] }[] = [
-  { rule: 'fetch', allowed: [] },
+  { rule: 'fetch', allowed: ['packages/ui/src/platform/'] },
   { rule: 'storage', allowed: ['packages/ui/src/settings.ts', 'packages/ui/src/platform/'] },
   { rule: 'key-listener', allowed: ['packages/ui/src/commands/'] },
   { rule: 'timer', allowed: ['packages/ui/src/schedule.ts'] },

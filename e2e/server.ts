@@ -11,6 +11,8 @@ export const ROOT = fileURLToPath(new URL('..', import.meta.url));
  */
 export const PORT = 8813;
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
+/** The NAS server the NAS scenarios start, one port up. */
+export const NAS_PORT = PORT + 1;
 /** The page's clock in every scenario and in the driver, so "Today" and the fixtures' dates never move. */
 export const NOW = new Date('2026-11-17T14:00:00Z');
 

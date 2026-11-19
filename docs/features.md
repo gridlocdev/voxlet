@@ -26,6 +26,10 @@ The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders a
 
 **⌘K** finds and runs any command by name. **⌘/** shows every shortcut. **⌘,** opens Settings: the theme, the microphone and its processing.
 
+## NAS server
+
+Run Voxlet on a NAS (Docker, or `node` on any machine) and open it from any browser on your network: it shows, plays, records, renames, trims and files the memos in the NAS's folder. The page asks for the server's token once. Recording from another machine needs HTTPS; see [the NAS guide](guides/nas.md).
+
 ## Desktop app
 
 The desktop app keeps memos in a folder you choose (Documents/Voxlet by default) and asks macOS for the microphone the first time you record.

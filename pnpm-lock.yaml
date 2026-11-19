@@ -51,6 +51,28 @@ importers:
         specifier: 8.3.5
         version: 8.3.5(@types/node@24.19.2)(jiti@2.7.0)
 
+  apps/server:
+    dependencies:
+      '@preact/signals':
+        specifier: 2.11.4
+        version: 2.11.4(preact@11.1.1)
+      '@voxlet/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@voxlet/node-files':
+        specifier: workspace:*
+        version: link:../../packages/node-files
+      '@voxlet/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      '@voxlet/web':
+        specifier: workspace:*
+        version: link:../web
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@24.19.2)(jiti@2.7.0)
+
   apps/web:
     dependencies:
       '@preact/signals':

@@ -1,0 +1,26 @@
+{
+  "name": "@voxlet/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Voxlet NAS server: the web client and a file API over one memo folder.",
+  "main": "out/main.js",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node out/main.js"
+  },
+  "dependencies": {
+    "@voxlet/core": "workspace:*",
+    "@voxlet/node-files": "workspace:*",
+    "@voxlet/ui": "workspace:*",
+    "@preact/signals": "2.11.4"
+  },
+  "devDependencies": {
+    "@voxlet/web": "workspace:*",
+    "vite": "8.3.5"
+  }
+}

@@ -6,18 +6,24 @@ import {
   BrowserStore,
   Library,
   MemoryStore,
+  NasStore,
   NativeStore,
   browserInputs,
   every,
   listenForKeys,
   localSettings,
   persistStorage,
+  nasInfo,
   privateFolder,
+  saveNasToken,
+  savedNasToken,
+  servedByNas,
   type MemoStore,
 } from '@voxlet/ui';
 import { App } from './app/App.tsx';
 import { buildCommands } from './app/commands.ts';
 import { AppController, type FolderChooser } from './app/controller.ts';
+import { TokenPrompt } from './app/TokenPrompt.tsx';
 import { nativeBridge, type NativeFolder, type VoxletNative } from './app/native.ts';
 import { menuSender, nativeMenu, watchMenuInputs } from './app/nativeMenu.ts';
 import pkg from '../package.json';
@@ -56,6 +62,27 @@ async function startBrowser(app: AppController): Promise<void> {
   await openStore(app, new BrowserStore(folder, true));
 }
 
+/**
+ * The page the NAS server served: its folder, through the server's API (PRD §19). A server with a token asks for
+ * it first, and the browser keeps it; one the server refuses is forgotten, so a reload asks again.
+ */
+async function nasToken(): Promise<{ name: string; token: string | null }> {
+  const info = await nasInfo();
+  if (!info.auth) return { name: info.name, token: null };
+  const kept = savedNasToken();
+  if (kept !== null) return { name: info.name, token: kept };
+  const token = await new Promise<string>((resolve) =>
+    render(<TokenPrompt name={info.name} onToken={resolve} />, root),
+  );
+  render(null, root);
+  saveNasToken(token);
+  return { name: info.name, token };
+}
+
+function startNas(app: AppController, server: { name: string; token: string | null }): Promise<void> {
+  return openStore(app, new NasStore(server.name, server.token));
+}
+
 interface DesktopFolders extends FolderChooser {
   /** Opens the folder used last, or asks for one. */
   start(): Promise<void>;
@@ -82,7 +109,7 @@ function desktopFolders(bridge: VoxletNative, app: () => AppController): Desktop
   };
 }
 
-function start(): void {
+function start(nas: { name: string; token: string | null } | null): void {
   let app: AppController | null = null;
   const folders = native ? desktopFolders(native, () => app!) : null;
   app = new AppController({
@@ -126,7 +153,7 @@ function start(): void {
   });
 
   listenForKeys(window, catalog, () => shown.blocked());
-  const opening = folders ? folders.start() : startBrowser(app);
+  const opening = folders ? folders.start() : nas ? startNas(app, nas) : startBrowser(app);
   opening.catch((e: unknown) => {
     console.error(e);
     shown.say(`Couldn’t open the memos: ${e instanceof Error ? e.message : String(e)}`, { tone: 'error' });
@@ -168,9 +195,21 @@ function start(): void {
   }
 }
 
-try {
-  start();
-} catch (e: unknown) {
+const failed = (e: unknown) => {
   console.error(e);
   root.textContent = `Voxlet couldn't start: ${e instanceof Error ? e.message : String(e)}`;
-}
+};
+if (!native && servedByNas())
+  nasToken().then((nas) => {
+    try {
+      start(nas);
+    } catch (e: unknown) {
+      failed(e);
+    }
+  }, failed);
+else
+  try {
+    start(null);
+  } catch (e: unknown) {
+    failed(e);
+  }

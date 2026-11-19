@@ -14,6 +14,16 @@ default:
 run-web:
     pnpm --filter @voxlet/web dev
 
+# The NAS server over a folder, serving the built client (http://localhost:8812). Set VOXLET_TOKEN to reach it from other machines.
+[group('run')]
+run-server dir: build-web build-server
+    VOXLET_HOST="${VOXLET_HOST:-127.0.0.1}" node apps/server/out/main.js --dir "{{ dir }}"
+
+# The Docker image for a NAS (`--build-arg WHISPER=1` adds local transcription).
+[group('build')]
+docker-build *args:
+    docker build -t voxlet {{ args }} .
+
 # Desktop app in dev mode (builds the web client first).
 [group('run')]
 run-desktop: build-web
@@ -41,6 +51,11 @@ build:
 [group('build')]
 build-web:
     pnpm --filter @voxlet/web build
+
+# Build the NAS server into apps/server/out.
+[group('build')]
+build-server:
+    pnpm --filter @voxlet/server build
 
 # Build the desktop app's main process and copy the web client into apps/desktop/out.
 [group('build')]
@@ -142,7 +157,7 @@ arch-baseline:
 # Browser scenarios against the built client, with a fake microphone playing a generated tone.
 [group('quality')]
 [positional-arguments]
-e2e *args: build-web
+e2e *args: build-web build-server
     pnpm exec playwright test -c e2e/playwright.config.ts --project=web "$@"
 
 # Accept the current screenshots as the new baseline (macOS; look at the diff in .e2e-results first).
@@ -173,7 +188,7 @@ setup:
 # Remove build output.
 [group('housekeeping')]
 clean:
-    rm -rf apps/web/dist apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/voxlet-dev .headless-data .e2e-results .e2e-report .types-e2e .types-test
+    rm -rf apps/web/dist apps/server/out apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/voxlet-dev .headless-data .e2e-results .e2e-report .types-e2e .types-test
     find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 
 # Remove build output and every node_modules (run `just setup` after).

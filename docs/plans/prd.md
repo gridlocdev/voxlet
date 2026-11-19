@@ -248,6 +248,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - `GET /api/info`, `GET /api/manifest`, `GET /api/memos` (metadata list), `GET /api/files/<path>` (supports `Range` requests so audio seeks), `PUT /api/files/<path>` with `If-Match`, `POST /api/memos/<id>/rename|move|trash|recover`, `POST /api/memos/<id>/transcribe`, `GET /api/jobs/<id>`.
 - Every path is confined to the root (symlinks included). `Host` is checked against localhost, IP addresses and `VOXLET_HOSTS`. When `VOXLET_TOKEN` is set, every `/api` request needs `Authorization: Bearer <token>`.
 - Uploads are capped at 1 GB per file. Docker image as the siblings (`Dockerfile`, `compose.example.yaml`), with the `WHISPER` build arg of §15.
+- 1.0 status: built, with the Docker image and `docs/guides/nas.md`. The page reaches the folder through file endpoints besides the ones above: `GET /api/list?dir=`, `DELETE /api/files/<path>`, `PUT` and `DELETE /api/dirs/<path>`, and `POST /api/move`, with `If-None-Match: *` on `PUT` to create. The page knows it is on the server from a `<meta name="voxlet-server">` the server adds to the page, and keeps the token in the browser's local storage. `POST /api/memos/<id>/transcribe` answers 501 and `GET /api/jobs/<id>` 404 until transcription (§15, slice 9); the `WHISPER` build arg comes with it.
 
 ## §20 CLI
 

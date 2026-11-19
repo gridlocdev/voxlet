@@ -1,0 +1,19 @@
+# Copy to compose.yaml on the NAS and set the memo folder's path.
+services:
+  voxlet:
+    build: .
+    # image: voxlet:latest
+    ports:
+      - '8812:8812'
+    environment:
+      # Shared secret the browser asks for once. Required: the server won't start on the network without it.
+      VOXLET_TOKEN: change-me-to-a-long-random-secret
+      # Only if your NAS reverse proxy already asks for a login, drop the token and set:
+      # VOXLET_NO_AUTH: '1'
+      # Only IP addresses and localhost are answered. Add the names you browse to:
+      # VOXLET_HOSTS: 'nas.lan,voxlet.home.arpa'
+    volumes:
+      - /volume1/memos:/data
+    # The container runs as the image's `node` user (uid 1000); match your share's owner:
+    # user: '1026:100'
+    restart: unless-stopped
