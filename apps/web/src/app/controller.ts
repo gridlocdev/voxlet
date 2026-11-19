@@ -13,6 +13,7 @@ import {
   stepSpeed,
   type InputDevice,
   type Library,
+  type Recording,
   type Settings,
   type SettingsStorage,
   type Theme,
@@ -99,6 +100,8 @@ export class AppController {
   readonly selected = signal<string | null>(null);
   /** The microphones Settings offers, read each time it opens. */
   readonly inputs = signal<readonly InputDevice[]>([]);
+  /** Recordings whose save failed, kept until a save works (PRD §5.4). Never dropped. */
+  readonly unsaved = signal<readonly Recording[]>([]);
   /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
   readonly now: Signal<number>;
 
@@ -120,6 +123,10 @@ export class AppController {
   #clearNotice: (() => void) | null = null;
   /** Bumped on each selection, so a slow read for an older one doesn't load over a newer one. */
   #loading = 0;
+  /** The stop and save under way, from stop() until the files are written or the recording is kept unsaved. */
+  #stopping: Promise<void> | null = null;
+  /** Every stop and save under way; closing waits for all of them. */
+  readonly #pending = new Set<Promise<void>>();
 
   constructor(options: ControllerOptions) {
     this.version = options.version;
@@ -263,8 +270,29 @@ export class AppController {
     }
   }
 
-  /** Stops and saves; `reason` says why when the user didn't stop it (§5.1, §5.4). */
-  async stopRecording(reason?: string): Promise<void> {
+  /**
+   * Stops and saves; `reason` says why when the user didn't stop it (§5.1, §5.4). While a stop is already under
+   * way this waits for it, so a second ⌘N, Space or close never loses the first.
+   */
+  stopRecording(reason?: string): Promise<void> {
+    const state = this.recorder.state.peek();
+    if (state !== 'recording' && state !== 'paused') return this.#stopping ?? Promise.resolve();
+    const stopping = this.#track(this.#stopAndSave(reason));
+    this.#stopping = stopping;
+    void stopping.then(() => {
+      if (this.#stopping === stopping) this.#stopping = null;
+    });
+    return stopping;
+  }
+
+  /** Counts `work` as under way until it settles. It never rejects: failures become notices. */
+  #track(work: Promise<void>): Promise<void> {
+    this.#pending.add(work);
+    void work.then(() => this.#pending.delete(work));
+    return work;
+  }
+
+  async #stopAndSave(reason?: string): Promise<void> {
     let recording;
     try {
       recording = await this.recorder.stop();
@@ -276,20 +304,57 @@ export class AppController {
       this.say('Recording too short.');
       return;
     }
+    await this.#save(recording, reason);
+  }
+
+  /** Saves one recording; on failure keeps it with Try Again, so nothing recorded is lost. */
+  async #save(recording: Recording, reason?: string): Promise<boolean> {
+    const keep = () => {
+      if (!this.unsaved.peek().includes(recording)) this.unsaved.value = [...this.unsaved.peek(), recording];
+    };
     const library = this.library.peek();
     if (!library) {
-      this.say('The recording couldn’t be saved: no memo folder is open.', { tone: 'error' });
-      return;
+      keep();
+      this.#sayUnsaved('no memo folder is open');
+      return false;
     }
     try {
       const key = await library.save(recording, this.timeZone ? { timeZone: this.timeZone } : {});
+      this.unsaved.value = this.unsaved.peek().filter((r) => r !== recording);
       await this.select(key);
       const title = library.find(key)?.title ?? 'the recording';
       if (reason) this.say(reason, { sticky: true });
       else this.say(`Saved “${title}”.`);
+      return true;
     } catch (e) {
-      this.say(`The recording couldn’t be saved: ${message(e)}`, { tone: 'error' });
+      keep();
+      this.#sayUnsaved(message(e));
+      return false;
     }
+  }
+
+  #sayUnsaved(why: string): void {
+    this.say(`The recording couldn’t be saved: ${why}`, {
+      tone: 'error',
+      action: { label: 'Try Again', run: () => void this.saveUnsaved() },
+    });
+  }
+
+  /** Try Again: saves every recording kept after a failed save, oldest first. Waits for a save under way. */
+  saveUnsaved(): Promise<void> {
+    const before = [...this.#pending];
+    return this.#track(
+      (async () => {
+        await Promise.all(before);
+        for (const recording of this.unsaved.peek()) if (!(await this.#save(recording))) return;
+      })(),
+    );
+  }
+
+  /** Waits for a stop or save under way; true when nothing recorded is left unsaved (closing may go on). */
+  async whenSaved(): Promise<boolean> {
+    while (this.#pending.size > 0) await Promise.all([...this.#pending]);
+    return this.unsaved.peek().length === 0;
   }
 
   // ── The list and the player (PRD §6) ────────────────────────────────────

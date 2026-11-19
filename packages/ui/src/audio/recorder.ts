@@ -159,6 +159,8 @@ export class Recorder {
 
   readonly #host: RecorderHost;
   #session: Session | null = null;
+  /** The stop in progress: a second stop() waits for it instead of losing it. */
+  #stopping: Promise<Recording | null> | null = null;
 
   constructor(host: RecorderHost = browserRecorderHost()) {
     this.#host = host;
@@ -254,10 +256,19 @@ export class Recorder {
    * Stops and gives back the recording, or null when it was too short to keep (§5.1). Throws RecordingError when
    * the browser gave back no usable audio.
    */
-  async stop(): Promise<Recording | null> {
+  stop(): Promise<Recording | null> {
+    if (this.#stopping) return this.#stopping;
     const s = this.#session;
     const state = this.state.peek();
-    if (!s || (state !== 'recording' && state !== 'paused')) return null;
+    if (!s || (state !== 'recording' && state !== 'paused')) return Promise.resolve(null);
+    const stopping = this.#finish(s).finally(() => {
+      if (this.#stopping === stopping) this.#stopping = null;
+    });
+    this.#stopping = stopping;
+    return stopping;
+  }
+
+  async #finish(s: Session): Promise<Recording | null> {
     this.state.value = 'finishing';
     const measured = s.banked + (s.since === null ? 0 : this.#host.now() - s.since);
     try {

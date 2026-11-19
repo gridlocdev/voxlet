@@ -25,6 +25,39 @@ describe('recording (PRD §5)', () => {
     expect(paths[0]).toMatch(/\.json$/);
   });
 
+  it('keeps a recording whose save failed, and Try Again saves it', async () => {
+    const t = await makeApp();
+    const write = vi.spyOn(t.store, 'write').mockRejectedValueOnce(new Error('The disk is full.'));
+    await record(t, 2000);
+    expect(t.app.memos.value).toEqual([]);
+    expect(t.app.unsaved.value).toHaveLength(1);
+    expect(t.app.notice.value).toMatchObject({
+      text: 'The recording couldn’t be saved: The disk is full.',
+      tone: 'error',
+      action: { label: 'Try Again' },
+    });
+    expect(await t.app.whenSaved()).toBe(false);
+    write.mockRestore();
+    t.app.notice.value!.action!.run();
+    await t.app.saveUnsaved(); // a second Try Again waits for the first instead of saving twice
+    expect(t.app.unsaved.value).toEqual([]);
+    expect(t.app.memos.value.map((m) => m.title)).toEqual(['New Recording']);
+    expect(await t.app.whenSaved()).toBe(true);
+  });
+
+  it('a second stop while the first is saving waits for it, and saves once', async () => {
+    const t = await makeApp();
+    await t.app.toggleRecording();
+    t.mic.advance(2000);
+    const first = t.app.toggleRecording();
+    const second = t.app.playPause();
+    const closing = t.app.whenSaved();
+    await Promise.all([first, second]);
+    expect(await closing).toBe(true);
+    expect(t.app.memos.value).toHaveLength(1);
+    expect(t.app.notice.value?.text).toBe('Saved “New Recording”.');
+  });
+
   it('numbers later recordings and lists the newest first', async () => {
     const t = await makeApp();
     await record(t, 1000);
