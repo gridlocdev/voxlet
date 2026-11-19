@@ -20,6 +20,7 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 | Select a memo                  | Click it                        | Click it                            |
 | Rename the selected memo       | **↩** or double-click the title | **Enter** or double-click the title |
 | Delete the selected memo       | **⌘⌫**                          | **Ctrl+Backspace**                  |
+| Trim the selected memo         | **⌘T**                          | **Ctrl+T**                          |
 | Undo                           | **⌘Z**                          | **Ctrl+Z**                          |
 | Redo                           | **⇧⌘Z**                         | **Ctrl+Shift+Z**                    |
 

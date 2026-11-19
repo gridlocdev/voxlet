@@ -88,6 +88,22 @@ describe('Player (PRD §6.3)', () => {
     expect(player.playing.value).toBe(false);
   });
 
+  it('keeps playback between the trim handles (§7)', async () => {
+    const { audio, player } = setup();
+    player.load('m1', new Uint8Array([1]), 'audio/webm', 60_000);
+    player.limit({ startMs: 10_000, endMs: 20_000 });
+    await player.play();
+    expect(audio.currentTime).toBe(10);
+    audio.currentTime = 20.1;
+    frames.shift()!(0);
+    expect(player.playing.value).toBe(false);
+    expect(player.positionMs.value).toBe(10_000);
+    player.limit(null);
+    player.seek(30_000);
+    await player.play();
+    expect(player.positionMs.value).toBe(30_000);
+  });
+
   it('skips 15 s and stays inside the memo', () => {
     const { audio, player } = setup();
     player.load('m1', new Uint8Array([1]), 'audio/webm', 20_000);

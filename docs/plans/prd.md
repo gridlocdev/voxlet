@@ -140,6 +140,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - The previous audio goes to the trash first (§9) as `<base> (before trim <YYYY-MM-DD-HHmmss>).webm`, then the trimmed audio replaces it, then `durationMs` and `peaks` update. A trimmed memo with a transcript keeps it, with "The transcript is from before the trim." under it until transcribed again.
 - Undo (⌘Z) restores the previous audio from the trash.
 - A range shorter than 0.5 s can't be saved (the Trim button is disabled).
+- 1.0 status: trim, its trash copy and undo are built in the app. The new `peaks` are resampled from the stored ones, not decoded again. The "transcript is from before the trim" note waits on transcripts (§15, slice 9), and the CLI command on slice 10.
 
 ## §8 Rename and details
 

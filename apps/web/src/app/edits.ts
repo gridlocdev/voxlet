@@ -3,8 +3,8 @@
  * the conflict dialog, and undo and redo.
  */
 import { signal } from '@preact/signals';
-import type { Memo, MemoMetadata, TrashItem } from '@voxlet/core';
-import { MemoChanged, differences, type Library } from '@voxlet/ui';
+import { TRIM_MIN_MS, type Memo, type MemoMetadata, type TrashItem } from '@voxlet/core';
+import { MemoChanged, differences, type Library, type Untrim } from '@voxlet/ui';
 import type { Notice } from './controller.ts';
 
 /** Undo steps kept (§13). */
@@ -18,8 +18,20 @@ export interface EditsHost {
   say(text: string, options?: Omit<Notice, 'text'>): void;
   selected(): string | null;
   select(key: string | null): Promise<void>;
+  /** The selected memo's length as the player knows it, or 0. */
+  durationMs(): number;
+  /** Keeps playback between two points (the trim view), or anywhere again with null. */
+  limitPlayback(range: { startMs: number; endMs: number } | null): void;
   /** Counts work as under way, so closing waits for it. */
   track(work: Promise<void>): Promise<void>;
+}
+
+/** The trim view (§7): the memo and the range kept. */
+export interface TrimRange {
+  readonly key: string;
+  readonly durationMs: number;
+  readonly startMs: number;
+  readonly endMs: number;
 }
 
 /** The conflict dialog (§10): this window's change, and what is on disk now. */
@@ -47,6 +59,7 @@ export class Edits {
   readonly trash = signal<readonly TrashItem[]>([]);
   /** Delete Now asks first. */
   readonly confirmForever = signal<TrashItem | null>(null);
+  readonly trim = signal<TrimRange | null>(null);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
 
@@ -65,6 +78,7 @@ export class Edits {
     this.#steps();
     this.renaming.value = null;
     this.conflict.value = null;
+    this.#setTrim(null);
     return this.#host.track(
       library
         .purgeTrash(new Date(this.#host.now()))
@@ -277,6 +291,103 @@ export class Edits {
         await this.loadTrash();
       })(),
     );
+  }
+
+  // ── Trim (§7) ───────────────────────────────────────────────────────────
+
+  /** ⌘T: the trim view over the player, keeping the whole memo to start with. ⌘T again closes it. */
+  startTrim(): void {
+    if (this.trim.peek()) return this.cancelTrim();
+    const key = this.#host.selected();
+    const memo = key ? this.#host.library()?.find(key) : undefined;
+    if (!memo || memo.status !== 'ok') return;
+    if (!memo.audioPath?.toLowerCase().endsWith('.webm')) {
+      this.#host.say('Trim works on WebM memos.');
+      return;
+    }
+    const durationMs = this.#host.durationMs() || memo.durationMs;
+    if (durationMs < TRIM_MIN_MS) {
+      this.#host.say('This memo is too short to trim.');
+      return;
+    }
+    this.#setTrim({ key: memo.key, durationMs, startMs: 0, endMs: durationMs });
+  }
+
+  /** Moves a handle; the other one stays at least half a second away. */
+  setTrim(edge: 'start' | 'end', ms: number): void {
+    const t = this.trim.peek();
+    if (!t) return;
+    this.#setTrim(
+      edge === 'start'
+        ? { ...t, startMs: Math.max(0, Math.min(ms, t.endMs - TRIM_MIN_MS)) }
+        : { ...t, endMs: Math.min(t.durationMs, Math.max(ms, t.startMs + TRIM_MIN_MS)) },
+    );
+  }
+
+  cancelTrim(): void {
+    this.#setTrim(null);
+  }
+
+  /** The trim view's range, which playback stays inside while it is open. */
+  #setTrim(range: TrimRange | null): void {
+    this.trim.value = range;
+    this.#host.limitPlayback(range);
+  }
+
+  /** Trim: keeps the range; the audio from before goes to the trash. */
+  saveTrim(): Promise<void> {
+    const t = this.trim.peek();
+    this.#setTrim(null);
+    const memo = t ? this.#host.library()?.find(t.key) : undefined;
+    if (!t || !memo) return Promise.resolve();
+    return this.#host.track(
+      (async () => {
+        let untrim = await this.#trim(memo.key, t.startMs, t.endMs, true);
+        if (!untrim) return;
+        this.#push({
+          label: 'Trim',
+          undo: async () => {
+            const now = this.#memo(memo.key);
+            await this.#host.library()!.untrim(now, untrim!, new Date(this.#host.now()));
+            await this.#host.select(memo.key);
+          },
+          redo: async () => {
+            untrim = await this.#trim(memo.key, t.startMs, t.endMs, false);
+            if (!untrim) throw new Error('it was not trimmed');
+          },
+        });
+        this.#host.say(`Trimmed “${memo.title}”.`, {
+          action: { label: 'Undo', run: () => void this.undo() },
+        });
+      })(),
+    );
+  }
+
+  async #trim(key: string, startMs: number, endMs: number, say: boolean): Promise<Untrim | null> {
+    const library = this.#host.library();
+    const memo = library?.find(key);
+    if (!library || !memo) return null;
+    try {
+      const untrim = await library.trim(memo, startMs, endMs, {
+        now: new Date(this.#host.now()),
+        ...(this.#host.timeZone ? { timeZone: this.#host.timeZone } : {}),
+      });
+      await this.#host.select(key);
+      return untrim;
+    } catch (e) {
+      if (e instanceof MemoChanged) {
+        this.#host.say(`“${memo.title}” changed somewhere else. Trim it again.`, { tone: 'error' });
+        await library.refresh();
+      } else if (say) this.#host.say(`Couldn’t trim “${memo.title}”: ${message(e)}`, { tone: 'error' });
+      else throw e;
+      return null;
+    }
+  }
+
+  #memo(key: string): Memo {
+    const memo = this.#host.library()?.find(key);
+    if (!memo) throw new Error('the memo is gone');
+    return memo;
   }
 
   // ── Undo (§13) ──────────────────────────────────────────────────────────

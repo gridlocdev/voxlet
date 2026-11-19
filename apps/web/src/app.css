@@ -333,3 +333,55 @@
   flex-direction: column;
   min-width: 0;
 }
+
+/* The trim view (PRD §7): two handles over the waveform, the parts cut away dimmed. */
+.vx-trim-area .vx-trim-out {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--vx-window) 70%, transparent);
+  pointer-events: none;
+}
+.vx-trim-out-start {
+  left: 0;
+  border-right: 2px solid var(--vx-accent);
+}
+.vx-trim-out-end {
+  right: 0;
+  border-left: 2px solid var(--vx-accent);
+}
+.vx-scrubber input.vx-trim-handle {
+  opacity: 1;
+  background: transparent;
+  pointer-events: none;
+  appearance: none;
+}
+.vx-trim-handle::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.vx-trim-handle::-webkit-slider-thumb {
+  width: 12px;
+  height: 40px;
+  border-radius: 3px;
+  background: var(--vx-accent);
+  pointer-events: auto;
+  cursor: ew-resize;
+  appearance: none;
+}
+.vx-trim-handle::-moz-range-thumb {
+  width: 12px;
+  height: 40px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--vx-accent);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.vx-trim-handle:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--vx-text);
+}
+.vx-trim-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

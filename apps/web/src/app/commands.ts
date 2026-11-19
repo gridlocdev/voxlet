@@ -13,6 +13,15 @@ const DIALOG_COMMAND: Readonly<Record<DialogKind, string>> = {
   trash: 'file.trash',
 };
 
+/** What runs while the trim view is open (§7). */
+const TRIM_COMMANDS = new Set([
+  'edit.trim',
+  'playback.toggle',
+  'playback.back',
+  'playback.forward',
+  'help.commands',
+]);
+
 export function buildCommands(app: AppController): CommandCatalog {
   const hasAudio = () => !!app.player.current.value || !!app.selectedMemo.value?.audioPath;
   const specs: CommandSpec[] = [
@@ -100,6 +109,17 @@ export function buildCommands(app: AppController): CommandCatalog {
       keywords: 'title name',
       enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
       run: () => app.edits.startRename(),
+    },
+    {
+      id: 'edit.trim',
+      title: 'Trim…',
+      description: 'Keep the part of the selected memo between two handles; Undo puts the rest back.',
+      group: 'Edit',
+      shortcuts: ['mod+t'],
+      keywords: 'cut shorten crop',
+      enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
+      checked: () => !!app.edits.trim.value,
+      run: () => app.edits.startTrim(),
     },
     {
       id: 'edit.delete',
@@ -206,6 +226,8 @@ export function buildCommands(app: AppController): CommandCatalog {
   // With a dialog open only that dialog's own command runs, so its shortcut closes it.
   catalog.gate = (c) => {
     if (app.folderPrompt.peek() || app.recovery.leftover.peek()) return false;
+    // The trim view: play within it, or close it again.
+    if (app.edits.trim.peek() && app.dialog.peek() === null) return TRIM_COMMANDS.has(c.id);
     const open = app.dialog.peek();
     return open === null || DIALOG_COMMAND[open] === c.id;
   };

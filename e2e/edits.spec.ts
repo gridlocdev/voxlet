@@ -1,6 +1,6 @@
 // Rename in place, delete with Undo, and Recently Deleted in the browser build (PRD §8, §9, §13), on fixture memos.
 import type { Page } from '@playwright/test';
-import { expect, openApp, putMemos, test } from './fixtures.ts';
+import { expect, openApp, putMemos, test, watchErrors } from './fixtures.ts';
 
 const MEMOS = [
   { title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 4 },
@@ -53,5 +53,51 @@ test.describe('Editing memos', () => {
     await expect(dialog).toContainText('Nothing deleted');
     await page.keyboard.press('Escape');
     await expect(memo(page, /Groceries/)).toBeVisible();
+  });
+
+  test('⌘T trims a recording between the handles; ⌘Z puts the audio back', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await page.keyboard.press('ControlOrMeta+KeyN');
+    await expect(page.locator('.vx-rec-time')).toHaveText('0:03', { timeout: 6000 });
+    await page.keyboard.press('ControlOrMeta+KeyN');
+    await expect(page.locator('.vx-status')).toContainText('Saved “New Recording”.');
+    const length = page.locator('.vx-memo-duration');
+    await expect(length).toHaveText('0:03');
+
+    await page.keyboard.press('ControlOrMeta+KeyT');
+    const view = page.getByRole('region', { name: 'Trim' });
+    await expect(view).toBeVisible();
+    await expect(view.getByRole('slider', { name: 'Start' })).toBeFocused();
+    await view.getByRole('slider', { name: 'Start' }).fill('1500');
+    await view.getByRole('button', { name: 'Trim' }).click();
+    await expect(page.locator('.vx-status')).toContainText('Trimmed “New Recording”.');
+    await expect(view).toHaveCount(0);
+    await expect(length).not.toHaveText('0:03');
+    const trash = await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await (
+        await (await root.getDirectoryHandle('memos')).getDirectoryHandle('.voxlet')
+      ).getDirectoryHandle('trash');
+      const names: string[] = [];
+      for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) names.push(name);
+      return names;
+    });
+    expect(trash.some((n) => /^.* New Recording \(before trim \d{4}-\d\d-\d\d-\d{6}\)\.webm$/.test(n))).toBe(
+      true,
+    );
+
+    await page.keyboard.press('ControlOrMeta+KeyZ');
+    await expect(length).toHaveText('0:03');
+    expect(errors).toEqual([]);
+  });
+
+  test('other formats say Trim works on WebM memos', async ({ page }) => {
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ControlOrMeta+KeyT');
+    await expect(page.locator('.vx-status')).toContainText('Trim works on WebM memos.');
+    await expect(page.getByRole('region', { name: 'Trim' })).toHaveCount(0);
   });
 });

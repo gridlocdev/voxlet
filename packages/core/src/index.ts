@@ -50,6 +50,7 @@ export {
   type WebmFinish,
   type WebmRead,
 } from './webm/webm.ts';
+export { TRIM_MIN_MS, beforeTrimBase, trimPeaks, trimWebm, type TrimResult } from './webm/trim.ts';
 export {
   Ids as EbmlIds,
   element as ebmlElement,

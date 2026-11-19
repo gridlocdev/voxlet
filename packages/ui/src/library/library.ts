@@ -24,7 +24,11 @@ import {
   recoverMemo,
   renameMemo,
   trashMemo,
+  trimMemo,
+  untrimMemo,
   type RenameOptions,
+  type TrimOptions,
+  type Untrim,
 } from './changes.ts';
 import { ConflictError, decodeText, encodeText, type MemoStore } from '../platform/store.ts';
 
@@ -205,5 +209,17 @@ export class Library {
   /** Empties trash older than 30 days (§9). */
   purgeTrash(now: Date): Promise<number> {
     return emptyOldTrash(this.store, now);
+  }
+
+  /** Trims a memo's audio (§7); what Undo needs comes back. */
+  async trim(memo: Memo, startMs: number, endMs: number, options: TrimOptions): Promise<Untrim> {
+    const untrim = await trimMemo(this.store, memo, startMs, endMs, this.#known(memo), options);
+    await this.refresh();
+    return untrim;
+  }
+
+  async untrim(memo: Memo, untrim: Untrim, now: Date): Promise<void> {
+    await untrimMemo(this.store, memo, untrim, now);
+    await this.refresh();
   }
 }

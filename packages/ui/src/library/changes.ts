@@ -5,6 +5,9 @@
  */
 import {
   TRASH_DIR,
+  beforeTrimBase,
+  trimPeaks,
+  trimWebm,
   expiredTrash,
   localStamp,
   planMends,
@@ -244,6 +247,102 @@ export async function emptyOldTrash(store: MemoStore, now: Date): Promise<number
   const old = expiredTrash(await listTrash(store, now), now);
   for (const item of old) await deleteForever(store, item);
   return old.length;
+}
+
+export interface TrimOptions {
+  readonly now: Date;
+  readonly timeZone?: string;
+}
+
+/** What Undo needs to put a trimmed memo back (§7). */
+export interface Untrim {
+  /** The audio before the trim, in the trash. */
+  readonly item: TrashItem;
+  readonly durationMs: number;
+  readonly peaks: string;
+}
+
+/**
+ * Trims a WebM memo to `startMs`…`endMs` (§7): a copy of the audio goes to the trash first, then the trimmed
+ * audio replaces it, then the details take the new length and waveform. Throws MemoChanged when the memo changed
+ * somewhere else.
+ */
+export async function trimMemo(
+  store: MemoStore,
+  memo: Memo,
+  startMs: number,
+  endMs: number,
+  known: string | undefined,
+  options: TrimOptions,
+): Promise<Untrim> {
+  if (memo.status !== 'ok' || !memo.meta || !memo.audioPath)
+    throw new Error(`“${memo.title}” can’t be trimmed.`);
+  const meta = memo.meta;
+  const metaPath = memo.metaPath!;
+  const audioPath = memo.audioPath;
+  const { version: metaVersion, bytes: metaBytes } = await current(store, memo, known, false);
+  const audio = await store.read(audioPath);
+  const trimmed = trimWebm(audio.bytes, startMs, endMs);
+  if (!trimmed.ok) throw new Error(trimmed.reason);
+  const { base } = splitPath(audioPath);
+  const before = beforeTrimBase(base, localStamp(options.now, options.timeZone), options.now.getUTCSeconds());
+  const trashBase = trashBaseFor(before, trashBases((await store.list(TRASH_DIR)).map((e) => e.name)));
+  const info: TrashInfo = { folder: memo.folder, base: before, deletedAt: options.now.toISOString() };
+  const infoPath = joinPath(TRASH_DIR, trashInfoName(trashBase));
+  const copyPath = joinPath(TRASH_DIR, `${trashBase}${audioPath.slice(audioPath.lastIndexOf('.'))}`);
+  const next = {
+    ...meta,
+    durationMs: trimmed.durationMs,
+    peaks: trimPeaks(meta.peaks, meta.durationMs, startMs, endMs),
+    modified: options.now.toISOString(),
+  };
+  await inOrder([
+    {
+      run: () => store.write(infoPath, encodeText(writeTrashInfo(info))),
+      undo: () => store.remove(infoPath),
+    },
+    { run: () => store.write(copyPath, audio.bytes, { create: true }), undo: () => store.remove(copyPath) },
+    {
+      run: () => store.write(audioPath, trimmed.bytes, { expected: audio.version }),
+      undo: () => store.write(audioPath, audio.bytes),
+    },
+    {
+      run: () => store.write(metaPath, encodeText(writeMetadata(next)), { expected: metaVersion }),
+      undo: () => store.write(metaPath, metaBytes),
+    },
+  ]);
+  return {
+    item: { ...info, trashBase, title: `${meta.title} (before trim)`, paths: [copyPath], infoPath },
+    durationMs: meta.durationMs,
+    peaks: meta.peaks,
+  };
+}
+
+/** Undo of a trim (§7): the audio from before comes back from the trash, with its length and waveform. */
+export async function untrimMemo(store: MemoStore, memo: Memo, untrim: Untrim, now: Date): Promise<void> {
+  if (!memo.meta || !memo.metaPath || !memo.audioPath) throw new Error(`“${memo.title}” has no audio file.`);
+  const audioPath = memo.audioPath;
+  const metaPath = memo.metaPath;
+  const previous = (await store.read(untrim.item.paths[0]!)).bytes;
+  const audio = await store.read(audioPath);
+  const meta = await store.read(metaPath);
+  const restored = {
+    ...memo.meta,
+    durationMs: untrim.durationMs,
+    peaks: untrim.peaks,
+    modified: now.toISOString(),
+  };
+  await inOrder([
+    {
+      run: () => store.write(audioPath, previous, { expected: audio.version }),
+      undo: () => store.write(audioPath, audio.bytes),
+    },
+    {
+      run: () => store.write(metaPath, encodeText(writeMetadata(restored)), { expected: meta.version }),
+      undo: () => store.write(metaPath, meta.bytes),
+    },
+  ]);
+  await deleteForever(store, untrim.item);
 }
 
 /** Mends renames a crash cut short (§8.2); true when any was mended. */

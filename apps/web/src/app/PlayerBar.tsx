@@ -2,6 +2,7 @@ import { formatDuration } from '@voxlet/core';
 import { Icon, SPEEDS, type CommandCatalog, type Speed } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import { tip } from './Toolbar.tsx';
+import { TrimView } from './TrimView.tsx';
 import { Waveform } from './Waveform.tsx';
 
 /** The player for the selected memo (PRD §6.3): play, ±15 s, the scrubber over the waveform, times and speed. */
@@ -16,6 +17,8 @@ export function PlayerBar({
   const player = app.player;
   const loaded = !!player.current.value;
   if (!memo) return <section class="vx-player vx-player-empty" aria-label="Player" />;
+  const trim = app.edits.trim.value;
+  if (trim && trim.key === memo.key) return <TrimView app={app} memo={memo} range={trim} />;
   const duration = player.durationMs.value || memo.durationMs;
   const position = player.positionMs.value;
   const playing = player.playing.value;

@@ -55,6 +55,7 @@ export class Player {
   #url: string | null = null;
   #stopFrames: (() => void) | null = null;
   #speed: Speed = 1;
+  #range: { readonly startMs: number; readonly endMs: number } | null = null;
 
   constructor(host: PlayerHost = browserPlayerHost()) {
     this.#host = host;
@@ -118,6 +119,9 @@ export class Player {
     // Played to the end: start again from the top.
     const length = this.durationMs.peek();
     if (length > 0 && this.positionMs.peek() >= length - 10) audio.currentTime = 0;
+    const range = this.#range;
+    const at = this.positionMs.peek();
+    if (range && (at < range.startMs || at >= range.endMs - 10)) this.seek(range.startMs);
     try {
       await audio.play();
     } catch (e) {
@@ -151,6 +155,18 @@ export class Player {
     this.seek(this.positionMs.peek() + deltaMs);
   }
 
+  /**
+   * Keeps playback between two points (the trim view, PRD §7): play starts at the start one, and playing stops and
+   * goes back to it at the end one. Null plays the whole memo again.
+   */
+  limit(range: { readonly startMs: number; readonly endMs: number } | null): void {
+    this.#range = range;
+    if (range && this.playing.peek() && this.positionMs.peek() >= range.endMs) {
+      this.pause();
+      this.seek(range.startMs);
+    }
+  }
+
   setSpeed(speed: Speed): void {
     this.#speed = speed;
     this.#host.audio.playbackRate = speed;
@@ -166,6 +182,11 @@ export class Player {
         const at = this.#host.audio.currentTime * 1000;
         const length = this.durationMs.peek();
         this.positionMs.value = length > 0 ? Math.min(length, at) : at;
+        const range = this.#range;
+        if (range && at >= range.endMs) {
+          this.pause();
+          this.seek(range.startMs);
+        }
       });
   }
 }

@@ -180,6 +180,8 @@ export class AppController {
       say: (text, options) => this.say(text, options),
       selected: () => this.selected.peek(),
       select: (key) => this.select(key),
+      durationMs: () => this.player.durationMs.peek(),
+      limitPlayback: (range) => this.player.limit(range),
       track: (work) => this.#track(work),
     });
   }
@@ -227,7 +229,8 @@ export class AppController {
       this.folderPrompt.peek() !== null ||
       this.recovery.leftover.peek() !== null ||
       this.edits.conflict.peek() !== null ||
-      this.edits.confirmForever.peek() !== null
+      this.edits.confirmForever.peek() !== null ||
+      this.edits.trim.peek() !== null
     );
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TRASH_DIR, writeMetadata } from '@voxlet/core';
+import { webmFixture } from './webmFixture.ts';
 import { Library, MemoChanged, MemoryStore, differences, type Recording } from '../src/index.ts';
 
 const NOW = new Date('2026-11-19T15:00:00Z');
@@ -143,5 +144,57 @@ describe('trash (PRD §9)', () => {
     expect(await library.purgeTrash(NOW)).toBe(1);
     expect(store.paths()).toEqual([]);
     await expect(library.deleteForever(item)).resolves.toBeUndefined();
+  });
+});
+
+describe('trim (PRD §7)', () => {
+  async function webmMemo() {
+    const store = new MemoryStore();
+    const library = new Library(store);
+    const key = await library.save(
+      {
+        bytes: webmFixture(500),
+        mime: 'audio/webm;codecs=opus',
+        startedAt: new Date('2026-11-19T14:32:01Z'),
+        durationMs: 10_000,
+        peaks: '',
+      },
+      { timeZone: 'UTC', random: 1 },
+    );
+    return { store, library, memo: () => library.find(key)! };
+  }
+
+  it('keeps a copy in the trash, writes the trimmed audio and its length, and Undo puts it back', async () => {
+    const { store, library, memo } = await webmMemo();
+    const original = store.paths().find((p) => p.endsWith('.webm'))!;
+    const before = (await store.read(original)).bytes;
+    const untrim = await library.trim(memo(), 1000, 3000, OPTS);
+    expect(memo().durationMs).toBe(2000);
+    expect(memo().meta!.durationMs).toBe(2000);
+    expect(untrim.item.paths).toEqual([
+      `${TRASH_DIR}/2026-11-19 1432 New Recording (before trim 2026-11-19-150000).webm`,
+    ]);
+    expect((await store.read(untrim.item.paths[0]!)).bytes).toEqual(before);
+    expect((await library.trashed(NOW)).map((i) => i.title)).toEqual([
+      'New Recording (before trim 2026-11-19-150000)',
+    ]);
+    await library.untrim(memo(), untrim, NOW);
+    expect((await store.read(original)).bytes).toEqual(before);
+    expect(memo().durationMs).toBe(10_000);
+    expect(await library.trashed(NOW)).toEqual([]);
+  });
+
+  it('changes nothing when it can’t trim', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { store, library, memo } = await webmMemo();
+    const before = store.paths();
+    await expect(library.trim(memo(), 1000, 1200, OPTS)).rejects.toThrow('half a second');
+    store.failWrites.add(memo().metaPath!);
+    await expect(library.trim(memo(), 1000, 3000, OPTS)).rejects.toThrow('disk is full');
+    expect(store.paths()).toEqual(before);
+    expect(memo().durationMs).toBe(10_000);
+    const m4a = await oneMemo();
+    await expect(m4a.library.trim(m4a.memo(), 0, 1000, OPTS)).rejects.toThrow('Trim works on WebM memos.');
+    vi.restoreAllMocks();
   });
 });
