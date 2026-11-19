@@ -16,10 +16,20 @@ import {
   shell,
   systemPreferences,
 } from 'electron';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Channels, type NativeMenuItem } from './bridge.ts';
 import { Folders } from './folders.ts';
+import {
+  HEADLESS_PREFIX,
+  HeadlessLog,
+  PID_FILE,
+  headlessPaths,
+  isHeadless,
+  staleProfiles,
+} from './headless.ts';
 import { editMenuTemplate, toTemplate, withStandardMenus } from './menu.ts';
 import { appFile, dataPaths, isAppUrl } from './paths.ts';
 import { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';
@@ -35,11 +45,63 @@ const MIN_SIZE = { width: 640, height: 440 };
  * lights lines up with its buttons (PRD §6.1).
  */
 const unified = process.platform === 'darwin';
-/** VOXLET_HEADLESS=1: render offscreen and never show a window or Dock icon (automated checks). */
-const headless = process.env.VOXLET_HEADLESS === '1';
-if (headless) app.dock?.hide();
+/**
+ * `--headless` or VOXLET_HEADLESS=1 (automated checks): render offscreen and put nothing on the screen or the
+ * speakers. Native prompts are recorded on `globalThis.voxletHeadless` instead of shown.
+ */
+const headless = isHeadless(process.argv, process.env);
+const headlessLog = headless ? new HeadlessLog() : null;
+if (headless) {
+  app.dock?.hide();
+  (globalThis as { voxletHeadless?: HeadlessLog }).voxletHeadless = headlessLog!;
+}
 
-const paths = dataPaths(process.env);
+/** Whether a process is still running. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Removes the throwaway profiles that ended runs left behind. */
+function sweepProfiles(): void {
+  const profiles = readdirSync(tmpdir())
+    .filter((name) => name.startsWith(HEADLESS_PREFIX))
+    .map((name) => {
+      let pid: number | null = null;
+      try {
+        pid = Number(readFileSync(path.join(tmpdir(), name, PID_FILE), 'utf8')) || null;
+      } catch (e) {
+        console.warn(`Couldn’t read the owner of ${name}:`, e);
+      }
+      return { name, pid };
+    });
+  for (const name of staleProfiles(profiles, alive))
+    rmSync(path.join(tmpdir(), name), { recursive: true, force: true });
+}
+
+/** A throwaway profile, marked with this run's process id so a later run can sweep it. */
+function makeProfile(): string {
+  sweepProfiles();
+  const dir = mkdtempSync(path.join(tmpdir(), HEADLESS_PREFIX));
+  writeFileSync(path.join(dir, PID_FILE), String(process.pid));
+  return dir;
+}
+
+const paths = headless
+  ? headlessPaths(dataPaths(process.env), makeProfile)
+  : { ...dataPaths(process.env), temp: null };
+// Most of a throwaway profile goes when the run ends; the next headless run sweeps the rest.
+if (paths.temp) {
+  const temp = paths.temp;
+  app.on('will-quit', () => {
+    for (const name of readdirSync(temp))
+      if (name !== PID_FILE) rmSync(path.join(temp, name), { recursive: true, force: true });
+  });
+}
 if (paths.userData) app.setPath('userData', paths.userData);
 if (paths.documents) app.setPath('documents', paths.documents);
 const windowFile = path.join(app.getPath('userData'), 'window-state.json');
@@ -104,7 +166,8 @@ function createWindow(): BrowserWindow {
       ],
     },
   });
-  if (!headless)
+  if (headless) w.webContents.setAudioMuted(true);
+  else
     w.once('ready-to-show', () => {
       if (placed.maximized) w.maximize();
       w.show();
@@ -153,11 +216,14 @@ function createWindow(): BrowserWindow {
       replace: (word) => w.webContents.replaceMisspelling(word),
       learn: (word) => w.webContents.session.addWordToSpellCheckerDictionary(word),
     });
-    if (template) Menu.buildFromTemplate(template).popup({ window: w });
+    if (!template) return;
+    if (headlessLog)
+      headlessLog.note('context-menu', template.map((t) => t.label ?? t.role ?? '-').join(', '));
+    else Menu.buildFromTemplate(template).popup({ window: w });
   });
 
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url);
+    if (/^(https?|mailto):/i.test(url)) openExternal(url);
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (e, url) => {
@@ -178,9 +244,18 @@ function showWindow(): void {
   win.focus();
 }
 
-/** Asks macOS for the microphone the first time; true when Voxlet may record (PRD §5.2). */
+/** Opens a link or a System Settings pane in another app; headless, only records it. */
+function openExternal(url: string): void {
+  if (headlessLog) headlessLog.note('open-external', url);
+  else void shell.openExternal(url);
+}
+
+/** Asks macOS for the microphone the first time; true when Voxlet may record (PRD §5.2). Headless, never asks. */
 async function askForMic(): Promise<boolean> {
-  if (headless) return false;
+  if (headlessLog) {
+    headlessLog.note('microphone-prompt', 'refused without asking');
+    return false;
+  }
   const status =
     process.platform === 'darwin'
       ? (systemPreferences.getMediaAccessStatus('microphone') as MicStatus)
@@ -204,6 +279,10 @@ function registerIpc(): void {
   // Both answer the folder now open, or null when the user cancelled.
   ipcMain.handle(Channels.folderChoose, async (e) => {
     if (!trusted(e) || !win) return null;
+    if (headlessLog) {
+      headlessLog.note('folder-dialog', 'Open Memo Folder');
+      return headlessLog.chooseFolder ? folders.open(headlessLog.chooseFolder) : null;
+    }
     const picked = await dialog.showOpenDialog(win, {
       title: 'Open Memo Folder',
       buttonLabel: 'Open',
@@ -214,7 +293,7 @@ function registerIpc(): void {
   });
   ipcMain.handle(Channels.micAsk, (e) => (trusted(e) ? askForMic() : false));
   ipcMain.on(Channels.micSettings, (e) => {
-    if (trusted(e) && process.platform === 'darwin') void shell.openExternal(MIC_PRIVACY_URL);
+    if (trusted(e) && process.platform === 'darwin') openExternal(MIC_PRIVACY_URL);
   });
   ipcMain.handle(Channels.folderUseDefault, (e) =>
     trusted(e) ? folders.open(path.join(app.getPath('documents'), 'Voxlet')) : null,

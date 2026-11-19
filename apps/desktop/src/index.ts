@@ -11,3 +11,13 @@ export {
 } from './windowState.ts';
 export { Folders, loadFolderChoice, saveFolderChoice, type FolderInfo } from './folders.ts';
 export { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';
+export {
+  HEADLESS_PREFIX,
+  HeadlessLog,
+  PID_FILE,
+  headlessPaths,
+  isHeadless,
+  staleProfiles,
+  type Suppressed,
+  type SuppressedKind,
+} from './headless.ts';

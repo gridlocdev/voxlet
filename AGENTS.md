@@ -36,7 +36,7 @@ Read these before you change anything:
 - **Dependencies.** Preact and `@preact/signals` at run time. Ask before adding any package, and pin exact versions.
 - **Exceptions need the owner's OK.** Never add to `test/architecture-baseline.json`. An `eslint-disable`, a `@ts-expect-error` or an ignored error goes in `test/architecture-exceptions.json` only after the owner agrees.
 - **The microphone.** Never record from the real microphone without asking. Tests and the driver use a fake microphone that plays a generated tone.
-- **Check UI headlessly.** Use `just drive`, `just e2e` or `just run-desktop-headless`. Don't open a window on the owner's screen. Use fixture data only.
+- **Check UI headlessly.** Nothing may appear on the owner's screen: no window, dialog, popup menu, permission prompt, sound or other app. Use `just drive`, `just e2e` or `just e2e-desktop` (headless Chromium and Playwright), never `open` or a visible browser. The desktop app takes `--headless` (or `VOXLET_HEADLESS=1`): no window or Dock icon, muted, a throwaway profile, and every native prompt recorded on the main process's `globalThis.voxletHeadless` instead of shown (`apps/desktop/src/headless.ts`). A new native dialog, menu or `shell` call goes through it too. Close every Electron process a test starts and check that none are left, as `closeApp` in `e2e/desktop.spec.ts` does. Use fixture data only.
 - A behaviour change comes with a test. A bug fix leaves a test that would have caught it.
 - Markdown: one line per paragraph, no hard wraps.
 

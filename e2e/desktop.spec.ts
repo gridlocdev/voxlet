@@ -1,15 +1,40 @@
 // Desktop smoke test: the built Electron app starts headless (no window, Dock icon or system dialog) on a throwaway
 // profile, asks for a memo folder once and lists the memos in it. `just e2e-desktop` builds it first. Headless,
 // the app never asks macOS for the microphone, so this can't record from a real one.
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { _electron as electron } from '@playwright/test';
+import { _electron as electron, type ElectronApplication } from '@playwright/test';
 import { memoJson, toneWav } from './audio.ts';
 import { expect, test, waitForApp, watchErrors } from './fixtures.ts';
 
 const DESKTOP = fileURLToPath(new URL('../apps/desktop', import.meta.url));
+
+/** The processes whose command line mentions `marker` (every Electron helper carries the profile path). */
+function processesWith(marker: string): string[] {
+  try {
+    return execFileSync('pgrep', ['-f', marker], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  } catch {
+    return []; // pgrep exits 1 when nothing matches
+  }
+}
+
+/** Closes the app, kills it if it hangs, and checks that none of its processes are left. */
+async function closeApp(app: ElectronApplication, profile: string): Promise<void> {
+  const main = app.process();
+  await Promise.race([app.close(), new Promise((r) => setTimeout(r, 10_000))]);
+  if (main.exitCode === null && main.signalCode === null) main.kill('SIGKILL');
+  for (const pid of processesWith(profile)) process.kill(Number(pid), 'SIGKILL');
+  await expect.poll(() => processesWith(profile), { message: 'no Electron process is left' }).toEqual([]);
+}
+
+/** What the headless app recorded instead of showing. */
+const suppressed = (app: ElectronApplication) =>
+  app.evaluate(
+    () => (globalThis as { voxletHeadless?: { suppressed: unknown[] } }).voxletHeadless?.suppressed,
+  );
 
 test.describe('Desktop app', () => {
   test('starts headless, asks for a folder once and lists the memos in it', async () => {
@@ -47,7 +72,7 @@ test.describe('Desktop app', () => {
         await expect(window.getByRole('button', { name: 'Open Privacy Settings' })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {
-        await app.close();
+        await closeApp(app, profile);
       }
 
       // A memo made elsewhere (another Mac, the NAS) appears; the folder is remembered.
@@ -78,10 +103,63 @@ test.describe('Desktop app', () => {
         await expect(window.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {
-        await again.close();
+        await closeApp(again, profile);
       }
     } finally {
       rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('--headless alone: a throwaway profile, muted, and no system dialog, menu or other app', async () => {
+    const app = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'] });
+    const profile = await app.evaluate(({ app }) => app.getPath('userData'));
+    try {
+      expect(path.basename(profile), 'a throwaway profile').toMatch(/^voxlet-headless-/);
+      expect(await app.evaluate(({ app }) => app.getPath('documents'))).toBe(path.join(profile, 'Documents'));
+      const window = await app.firstWindow();
+      const errors = watchErrors(window);
+      expect(
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().every((w) => w.webContents.isAudioMuted()),
+        ),
+        'muted',
+      ).toBe(true);
+
+      // Open Memo Folder answers from the test, without the system's folder dialog.
+      const folder = path.join(profile, 'Picked');
+      mkdirSync(folder);
+      await app.evaluate((_e, f) => {
+        (globalThis as { voxletHeadless?: { chooseFolder: string | null } }).voxletHeadless!.chooseFolder = f;
+      }, folder);
+      await window.getByRole('button', { name: 'Choose Folder…' }).click();
+      await waitForApp(window);
+      await expect(window.locator('.vx-status .vx-where')).toHaveText('Picked');
+
+      // The microphone is refused without asking macOS, and Open Privacy Settings opens nothing.
+      await window.keyboard.press('ControlOrMeta+KeyN');
+      await window.getByRole('button', { name: 'Open Privacy Settings' }).click();
+      await expect
+        .poll(() => suppressed(app))
+        .toEqual([
+          { kind: 'folder-dialog', detail: 'Open Memo Folder' },
+          { kind: 'microphone-prompt', detail: 'refused without asking' },
+          { kind: 'open-external', detail: expect.stringContaining('x-apple.systempreferences:') as unknown },
+        ]);
+      expect(errors).toEqual([]);
+    } finally {
+      await closeApp(app, profile);
+    }
+    // Chromium writes a few files while it shuts down; the next headless run sweeps what is left.
+    expect(existsSync(path.join(profile, 'voxlet-headless.pid')), 'the profile is marked for the sweep').toBe(
+      true,
+    );
+    const next = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'] });
+    const nextProfile = await next.evaluate(({ app }) => app.getPath('userData'));
+    try {
+      expect(existsSync(profile), 'the last run’s profile is swept').toBe(false);
+    } finally {
+      await closeApp(next, nextProfile);
+      rmSync(nextProfile, { recursive: true, force: true });
     }
   });
 });
