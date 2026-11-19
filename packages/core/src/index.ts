@@ -58,3 +58,20 @@ export {
   uintBytes,
 } from './webm/ebml.ts';
 export { newMemoFiles, takenBases, type NewMemo, type NewMemoFiles } from './memoFiles.ts';
+export {
+  TRASH_DAYS,
+  TRASH_DIR,
+  expiredTrash,
+  planMends,
+  planRename,
+  readTrash,
+  trashBaseFor,
+  trashBases,
+  trashInfoName,
+  writeTrashInfo,
+  type Mend,
+  type Move,
+  type RenamePlan,
+  type TrashInfo,
+  type TrashItem,
+} from './changes.ts';

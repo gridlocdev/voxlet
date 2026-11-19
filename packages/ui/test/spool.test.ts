@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { TRASH_DIR } from '@voxlet/core';
 import {
   MemoryStore,
   PART_CHUNKS,
   RecordingSpool,
   SPOOL_DIR,
-  TRASH_DIR,
   findLeftovers,
   removeLeftover,
   trashLeftover,
@@ -93,11 +93,11 @@ describe('findLeftovers (PRD §5.4)', () => {
       [`${SPOOL_DIR}/abc.0000.part`]: 'audio',
     });
     const [leftover] = await findLeftovers(store, LATER);
-    await trashLeftover(store, leftover!, new Date(LATER));
+    await trashLeftover(store, leftover!, new Date(LATER), 'UTC');
     expect(await paths(store, SPOOL_DIR)).toEqual([]);
     expect(await paths(store, TRASH_DIR)).toEqual([
-      'Unfinished recording abc.deleted.json',
-      'Unfinished recording abc.m4a',
+      '2026-11-17 0930 Unfinished recording.deleted.json',
+      '2026-11-17 0930 Unfinished recording.m4a',
     ]);
     await expect(removeLeftover(store, leftover!)).rejects.toThrow();
   });

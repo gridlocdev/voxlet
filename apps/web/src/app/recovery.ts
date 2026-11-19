@@ -80,7 +80,7 @@ export class Recovery {
   discard(): Promise<void> {
     return this.#answer(async (library, leftover) => {
       try {
-        await trashLeftover(library.store, leftover, new Date(this.#host.now()));
+        await trashLeftover(library.store, leftover, new Date(this.#host.now()), this.#host.timeZone);
         this.#host.say('Moved the unfinished recording to the trash.');
       } catch (e) {
         this.#host.say(`Couldn’t move the unfinished recording to the trash: ${message(e)}`, {

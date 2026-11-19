@@ -95,12 +95,12 @@ export {
 } from './audio/recorder.ts';
 export { Player, SKIP_MS, browserPlayerHost, type AudioOutput, type PlayerHost } from './audio/player.ts';
 export { Library, type SaveOptions } from './library/library.ts';
+export { MemoChanged, differences, inOrder, type RenameOptions } from './library/changes.ts';
 export {
   LIVE_MS,
   PART_CHUNKS,
   RecordingSpool,
   SPOOL_DIR,
-  TRASH_DIR,
   findLeftovers,
   removeLeftover,
   trashLeftover,

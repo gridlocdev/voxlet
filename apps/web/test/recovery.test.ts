@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Library, SPOOL_DIR, TRASH_DIR } from '@voxlet/ui';
+import { TRASH_DIR } from '@voxlet/core';
+import { Library, SPOOL_DIR } from '@voxlet/ui';
 import { makeApp } from './helpers.ts';
 
 afterEach(() => vi.unstubAllGlobals());

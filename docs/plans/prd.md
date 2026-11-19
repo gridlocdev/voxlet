@@ -151,11 +151,14 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - The new base name keeps the date and time and takes the new title (§3.1). Holding the memo's lock (§3.3), Voxlet renames the audio and the `.txt`, then writes the `.json` under its new name with the new `audio` and title, then removes the old `.json`. Scans skip a memo whose lock is held, and adopt nothing until the lock is gone, so a half-done rename never shows as two memos. After a crash mid-rename, the next scan finds a `.json` that names a missing audio file. If exactly one audio file in the same folder has the same date-time prefix and no other `.json` names it, the scan points the `.json` at that file and renames the `.json` and `.txt` to match.
 - A rename that fails partway is rolled back; the notice says "Couldn't rename <title>."
+- 1.0 status: renames run their steps in order and undo the done ones on failure, and the crash mend runs on the first scan. Memo locks (§3.3) are not built yet, so another app renaming the same memo at the same moment is caught only by the version check (§10).
 
 ## §9 Delete and trash
 
 - **Delete** (⌘⌫) moves the memo's files to `.voxlet/trash/` with a `.deleted.json` beside them (original folder, deleted-at). Notice "Deleted <title>." with **Undo**.
 - **Recently Deleted** lists trashed memos with **Recover** and **Delete Now** (asks first: "Delete <title> forever? This can't be undone."). Items older than 30 days are removed on start.
+- A recovered memo goes back to its folder under its old base name, or `<base> (2)` when that is taken again. Two trashed memos with the same base are kept apart the same way inside the trash.
+- Until the sidebar (§11) lands, Recently Deleted is a dialog opened from ⌘K and the menu bar.
 
 ## §10 Conflicts
 

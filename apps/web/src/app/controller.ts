@@ -21,8 +21,9 @@ import {
   type Theme,
 } from '@voxlet/ui';
 import { Recovery } from './recovery.ts';
+import { Edits } from './edits.ts';
 
-export type DialogKind = 'commands' | 'shortcuts' | 'settings';
+export type DialogKind = 'commands' | 'shortcuts' | 'settings' | 'trash';
 
 export interface Notice {
   readonly text: string;
@@ -107,6 +108,8 @@ export class AppController {
   readonly unsaved = signal<readonly Recording[]>([]);
   /** Recordings the app stopped before saving, found in the folder: the recovery dialog asks about them (§5.4). */
   readonly recovery: Recovery;
+  /** Rename, delete, trash, conflicts and undo (§8 to §10, §13). */
+  readonly edits: Edits;
   /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
   readonly now: Signal<number>;
 
@@ -170,6 +173,15 @@ export class AppController {
       select: (key) => this.select(key),
       track: (work) => this.#track(work),
     });
+    this.edits = new Edits({
+      library: () => this.library.peek(),
+      now: () => this.#now(),
+      timeZone: this.timeZone,
+      say: (text, options) => this.say(text, options),
+      selected: () => this.selected.peek(),
+      select: (key) => this.select(key),
+      track: (work) => this.#track(work),
+    });
   }
 
   // ── Settings ────────────────────────────────────────────────────────────
@@ -201,6 +213,7 @@ export class AppController {
     const next = this.dialog.peek() === kind ? null : kind;
     this.dialog.value = next;
     if (next === 'settings') void this.#listInputs().then((list) => (this.inputs.value = list));
+    if (next === 'trash') void this.#track(this.edits.loadTrash());
   }
 
   close(): void {
@@ -212,7 +225,9 @@ export class AppController {
     return (
       this.dialog.peek() !== null ||
       this.folderPrompt.peek() !== null ||
-      this.recovery.leftover.peek() !== null
+      this.recovery.leftover.peek() !== null ||
+      this.edits.conflict.peek() !== null ||
+      this.edits.confirmForever.peek() !== null
     );
   }
 
@@ -227,6 +242,7 @@ export class AppController {
       this.selected.value = null;
     });
     void this.recovery.check(library);
+    void this.edits.opened(library);
   }
 
   /** ⌘O in the desktop app: another memo folder. */

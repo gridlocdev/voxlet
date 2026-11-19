@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { formatDuration, formatListDate } from '@voxlet/core';
+import { formatDuration, formatListDate, type TrashItem } from '@voxlet/core';
 import {
   Dialog,
   ListPopup,
@@ -12,6 +12,7 @@ import {
   type Theme,
 } from '@voxlet/ui';
 import type { AppController, FolderPrompt } from './controller.ts';
+import type { Conflict } from './edits.ts';
 import { shortcutGroups } from './shortcuts.ts';
 
 /** The open dialog, if any. One at a time; a question about the folder comes before any other. */
@@ -20,6 +21,10 @@ export function Dialogs({ app, catalog }: { readonly app: AppController; readonl
   if (prompt) return <FolderPromptDialog app={app} prompt={prompt} />;
   const leftover = app.recovery.leftover.value;
   if (leftover) return <RecoveryDialog app={app} leftover={leftover} />;
+  const conflict = app.edits.conflict.value;
+  if (conflict) return <ConflictDialog app={app} conflict={conflict} />;
+  const forever = app.edits.confirmForever.value;
+  if (forever) return <DeleteForeverDialog app={app} item={forever} />;
   switch (app.dialog.value) {
     case 'commands':
       return <CommandMenu app={app} catalog={catalog} />;
@@ -27,6 +32,8 @@ export function Dialogs({ app, catalog }: { readonly app: AppController; readonl
       return <ShortcutsDialog app={app} catalog={catalog} />;
     case 'settings':
       return <SettingsDialog app={app} />;
+    case 'trash':
+      return <TrashDialog app={app} />;
     case null:
       return null;
   }
@@ -93,6 +100,107 @@ function RecoveryDialog({ app, leftover }: { readonly app: AppController; readon
         {durationMs > 0 ? `, ${formatDuration(durationMs)} long` : ''}. Save it as a memo, or move it to the
         trash.
       </p>
+    </Dialog>
+  );
+}
+
+/** A change this window made meets a change made elsewhere (PRD §10). Nothing is written until the user picks. */
+function ConflictDialog({ app, conflict }: { readonly app: AppController; readonly conflict: Conflict }) {
+  const edits = app.edits;
+  return (
+    <Dialog
+      title={`“${conflict.memo.title}” changed somewhere else`}
+      onClose={() => void edits.useTheirs()}
+      onSubmit={() => void edits.keepBoth()}
+      actions={
+        <>
+          <button type="button" class="vx-button" onClick={() => void edits.useTheirs()}>
+            Use Theirs
+          </button>
+          {conflict.theirs && (
+            <button type="button" class="vx-button" onClick={() => void edits.keepMine()}>
+              Keep Mine
+            </button>
+          )}
+          <button type="submit" class="vx-button vx-button-primary" data-autofocus>
+            Keep Both
+          </button>
+        </>
+      }
+    >
+      <p>
+        Another app or window changed this memo ({conflict.what.join(', ')}) since Voxlet read it. Keep Both
+        saves your version as “{conflict.title} copy”.
+      </p>
+    </Dialog>
+  );
+}
+
+/** Recently Deleted (PRD §9): Recover, or Delete Now after asking. */
+function TrashDialog({ app }: { readonly app: AppController }) {
+  const items = app.edits.trash.value;
+  const now = new Date(app.now.value);
+  return (
+    <Dialog
+      title="Recently Deleted"
+      class="vx-trash"
+      onClose={() => app.close()}
+      actions={
+        <button type="button" class="vx-button vx-button-primary" onClick={() => app.close()}>
+          Done
+        </button>
+      }
+    >
+      {items.length === 0 ? (
+        <p>Nothing deleted. Deleted memos stay here for 30 days.</p>
+      ) : (
+        <ul class="vx-trash-list" aria-label="Deleted recordings">
+          {items.map((item) => (
+            <li key={item.trashBase} class="vx-trash-item">
+              <span class="vx-trash-text">
+                <span class="vx-memo-title">{item.title}</span>
+                <span class="vx-memo-meta">
+                  Deleted {formatListDate(new Date(item.deletedAt), now, app.locale, app.timeZone)}
+                  {item.folder ? ` from ${item.folder}` : ''}
+                </span>
+              </span>
+              <button type="button" class="vx-button" onClick={() => void app.edits.recover(item)}>
+                Recover
+              </button>
+              <button type="button" class="vx-button" onClick={() => (app.edits.confirmForever.value = item)}>
+                Delete Now
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  );
+}
+
+function DeleteForeverDialog({ app, item }: { readonly app: AppController; readonly item: TrashItem }) {
+  return (
+    <Dialog
+      title={`Delete “${item.title}” forever?`}
+      onClose={() => (app.edits.confirmForever.value = null)}
+      onSubmit={() => void app.edits.deleteForever()}
+      actions={
+        <>
+          <button
+            type="button"
+            class="vx-button"
+            data-autofocus
+            onClick={() => (app.edits.confirmForever.value = null)}
+          >
+            Cancel
+          </button>
+          <button type="submit" class="vx-button vx-button-danger">
+            Delete
+          </button>
+        </>
+      }
+    >
+      <p>This can’t be undone.</p>
     </Dialog>
   );
 }

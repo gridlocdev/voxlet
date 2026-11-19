@@ -6,12 +6,22 @@
  * `.voxlet/recording/<id>.json` holds the start time and type; `<id>.0000.part`, `<id>.0001.part`… hold the audio
  * in order. Joined, the parts are the recording as MediaRecorder gave it.
  */
-import { PRIVATE_DIR, extensionForMime, finishWebm } from '@voxlet/core';
+import {
+  PRIVATE_DIR,
+  TRASH_DIR,
+  extensionForMime,
+  finishWebm,
+  localStamp,
+  stampText,
+  trashBaseFor,
+  trashBases,
+  trashInfoName,
+  writeTrashInfo,
+} from '@voxlet/core';
 import type { Recording } from '../audio/recorder.ts';
 import { decodeText, encodeText, joinPath, type Entry, type MemoStore } from '../platform/store.ts';
 
 export const SPOOL_DIR = `${PRIVATE_DIR}/recording`;
-export const TRASH_DIR = `${PRIVATE_DIR}/trash`;
 /** One part holds this many one-second chunks: a minute of audio, about 360 KB. */
 export const PART_CHUNKS = 60;
 /** A spool written to this recently may belong to a recording still going in another window: it isn't a leftover. */
@@ -169,16 +179,18 @@ export function removeLeftover(store: MemoStore, leftover: Leftover): Promise<vo
 }
 
 /** Discard (§5.4): the audio goes to the trash, not away, and the spool is removed. */
-export async function trashLeftover(store: MemoStore, leftover: Leftover, now: Date): Promise<void> {
+export async function trashLeftover(
+  store: MemoStore,
+  leftover: Leftover,
+  now: Date,
+  timeZone?: string,
+): Promise<void> {
   const { recording } = leftover;
-  const ext = extensionForMime(recording.mime);
-  const name = `Unfinished recording ${leftover.id}`;
-  await store.write(joinPath(TRASH_DIR, `${name}.${ext}`), recording.bytes);
-  const deleted = { folder: '', deletedAt: now.toISOString() };
-  await store.write(
-    joinPath(TRASH_DIR, `${name}.deleted.json`),
-    encodeText(JSON.stringify(deleted, null, 2)),
-  );
+  const base = `${stampText(localStamp(recording.startedAt, timeZone))} Unfinished recording`;
+  const trashBase = trashBaseFor(base, trashBases((await store.list(TRASH_DIR)).map((e) => e.name)));
+  const info = { folder: '', base, deletedAt: now.toISOString() };
+  await store.write(joinPath(TRASH_DIR, trashInfoName(trashBase)), encodeText(writeTrashInfo(info)));
+  await store.write(joinPath(TRASH_DIR, `${trashBase}.${extensionForMime(recording.mime)}`), recording.bytes);
   await removeLeftover(store, leftover);
 }
 

@@ -14,6 +14,10 @@ Every memo in the folder, newest first, with its title, date, length and wavefor
 
 The selected memo loads into the player. **Space** plays and pauses, **←** and **→** skip 15 seconds, and **[** and **]** change the speed from 0.5× to 2×. The waveform is the scrubber.
 
+## Editing memos
+
+**Enter**, or a double-click on a title, renames a memo in place; its files take the new name. **⌘⌫** moves it to Recently Deleted (in ⌘K), where it stays 30 days and can be recovered. **⌘Z** and **⇧⌘Z** undo and redo renames and deletes. If another app changed a memo since Voxlet read it, Voxlet asks before writing: keep both, keep yours, or use theirs.
+
 ## Command menu and shortcuts
 
 **⌘K** finds and runs any command by name. **⌘/** shows every shortcut. **⌘,** opens Settings: the theme, the microphone and its processing.

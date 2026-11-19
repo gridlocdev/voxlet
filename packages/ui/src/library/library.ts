@@ -13,8 +13,19 @@ import {
   takenBases,
   type FolderFile,
   type Memo,
+  type TrashItem,
 } from '@voxlet/core';
 import type { Recording } from '../audio/recorder.ts';
+import {
+  deleteForever,
+  emptyOldTrash,
+  listTrash,
+  mendRenames,
+  recoverMemo,
+  renameMemo,
+  trashMemo,
+  type RenameOptions,
+} from './changes.ts';
 import { ConflictError, decodeText, encodeText, type MemoStore } from '../platform/store.ts';
 
 /** How many times saving picks another name when one appears under it meanwhile. */
@@ -27,6 +38,8 @@ export interface SaveOptions {
   readonly timeZone?: string;
   /** 0 to 0xffffff, for the memo's id; random when left out. */
   readonly random?: number;
+  /** The new memo's title; the next free “New Recording” when left out. */
+  readonly title?: string;
 }
 
 function randomId(): number {
@@ -43,6 +56,8 @@ export class Library {
   /** Metadata text by path, with the modified time it was read at: unchanged files aren't read again. */
   readonly #metadata = new Map<string, { modified: number; text: string }>();
   #scan = 0;
+  /** Crash-cut renames are mended once per window (§8.2). */
+  #mended = false;
 
   constructor(store: MemoStore) {
     this.store = store;
@@ -82,9 +97,15 @@ export class Library {
       }),
     );
     if (scan !== this.#scan) return;
+    const memos = buildMemos(files, texts);
+    if (!this.#mended) {
+      this.#mended = true;
+      if (await mendRenames(this.store, memos)) return this.refresh();
+      if (scan !== this.#scan) return;
+    }
     for (const path of this.#metadata.keys()) if (!texts.has(path)) this.#metadata.delete(path);
     batch(() => {
-      this.memos.value = buildMemos(files, texts);
+      this.memos.value = memos;
       this.folders.value = dirs;
       this.loaded.value = true;
     });
@@ -106,7 +127,7 @@ export class Library {
    */
   async save(recording: Recording, options: SaveOptions = {}): Promise<string> {
     const folder = options.folder ?? '';
-    const title = newTitle(this.memos.peek().map((m) => m.title));
+    const title = options.title ?? newTitle(this.memos.peek().map((m) => m.title));
     for (let attempt = 0; ; attempt++) {
       const paths = (await this.store.list(folder)).map((e) => e.path);
       const files = newMemoFiles(
@@ -145,5 +166,44 @@ export class Library {
       }
       return key;
     }
+  }
+
+  /** The metadata text this window last read for `memo`, to tell whether it changed elsewhere (§10). */
+  #known(memo: Memo): string | undefined {
+    return memo.metaPath ? this.#metadata.get(memo.metaPath)?.text : undefined;
+  }
+
+  /** Renames a memo (§8.2); throws MemoChanged when it changed somewhere else. Returns its key. */
+  async rename(memo: Memo, title: string, options: RenameOptions): Promise<string> {
+    if (await renameMemo(this.store, memo, title, this.#known(memo), options)) await this.refresh();
+    return memo.key;
+  }
+
+  /** Moves a memo to the trash (§9). */
+  async trash(memo: Memo, now: Date): Promise<TrashItem> {
+    const item = await trashMemo(this.store, memo, now);
+    await this.refresh();
+    return item;
+  }
+
+  /** What is in the trash, newest first. */
+  trashed(now: Date): Promise<TrashItem[]> {
+    return listTrash(this.store, now);
+  }
+
+  /** Puts a trashed memo back (§9); returns its key. */
+  async recover(item: TrashItem): Promise<string> {
+    const key = await recoverMemo(this.store, item);
+    await this.refresh();
+    return key;
+  }
+
+  deleteForever(item: TrashItem): Promise<void> {
+    return deleteForever(this.store, item);
+  }
+
+  /** Empties trash older than 30 days (§9). */
+  purgeTrash(now: Date): Promise<number> {
+    return emptyOldTrash(this.store, now);
   }
 }

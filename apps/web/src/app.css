@@ -298,3 +298,38 @@
     transition: none;
   }
 }
+
+/* The title edited in place (PRD §8.1). */
+.vx-memo-rename {
+  min-width: 0;
+  margin: -2px -4px;
+  padding: 1px 3px;
+  border: 1px solid var(--vx-accent);
+  border-radius: 4px;
+  background: var(--vx-raised);
+  color: var(--vx-text);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* Recently Deleted (PRD §9). */
+.vx-trash-list {
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.vx-trash-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--vx-line-soft);
+}
+.vx-trash-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}

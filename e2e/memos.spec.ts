@@ -21,7 +21,8 @@ test.describe('Recording', () => {
     const row = page.getByRole('option', { name: /New Recording/ });
     await expect(row).toHaveAttribute('aria-selected', 'true');
 
-    const names = await privateNames(page);
+    // `.voxlet` holds the app's own files (the recording's crash spool, the trash).
+    const names = (await privateNames(page)).filter((n) => n !== '.voxlet');
     expect(names).toHaveLength(2);
     expect(names[0]).toMatch(/^\d{4}-\d\d-\d\d \d{4} New Recording\.json$/);
     expect(names[1]).toMatch(/^\d{4}-\d\d-\d\d \d{4} New Recording\.webm$/);

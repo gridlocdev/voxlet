@@ -14,10 +14,14 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 
 ## The list
 
-| Action                         | macOS          | Windows / Linux    |
-| ------------------------------ | -------------- | ------------------ |
-| Select the memo below or above | **↓** or **↑** | **Down** or **Up** |
-| Select a memo                  | Click it       | Click it           |
+| Action                         | macOS                           | Windows / Linux                     |
+| ------------------------------ | ------------------------------- | ----------------------------------- |
+| Select the memo below or above | **↓** or **↑**                  | **Down** or **Up**                  |
+| Select a memo                  | Click it                        | Click it                            |
+| Rename the selected memo       | **↩** or double-click the title | **Enter** or double-click the title |
+| Delete the selected memo       | **⌘⌫**                          | **Ctrl+Backspace**                  |
+| Undo                           | **⌘Z**                          | **Ctrl+Z**                          |
+| Redo                           | **⇧⌘Z**                         | **Ctrl+Shift+Z**                    |
 
 ## Playback
 
@@ -32,10 +36,11 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 
 ## Folders and settings
 
-| Action                                 | macOS  | Windows / Linux |
-| -------------------------------------- | ------ | --------------- |
-| Open another memo folder (desktop app) | **⌘O** | **Ctrl+O**      |
-| Settings                               | **⌘,** | **Ctrl+,**      |
+| Action                                 | macOS                       | Windows / Linux                 |
+| -------------------------------------- | --------------------------- | ------------------------------- |
+| Open another memo folder (desktop app) | **⌘O**                      | **Ctrl+O**                      |
+| Settings                               | **⌘,**                      | **Ctrl+,**                      |
+| Recently Deleted                       | ⌘K, then “Recently Deleted” | Ctrl+K, then “Recently Deleted” |
 
 ## Help
 
