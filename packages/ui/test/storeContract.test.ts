@@ -1,6 +1,6 @@
 // One contract for every MemoStore: the folder session relies on these answers whatever the folder is
 // backed by.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -25,7 +25,9 @@ let folders = 0;
 
 /** The desktop app's store: the page's NativeStore over the main process's FolderStore, as the bridge joins them. */
 function nativeStore(): MemoStore {
-  const disk = new FolderStore(path.join(temp, `folder ${++folders}`));
+  const root = path.join(temp, `folder ${++folders}`);
+  mkdirSync(root);
+  const disk = new FolderStore(root);
   const files: NativeFiles = {
     list: (dir) => folderResult(() => disk.list(dir)),
     read: (p) => folderResult(() => disk.read(p)),

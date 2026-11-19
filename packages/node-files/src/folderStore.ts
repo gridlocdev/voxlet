@@ -47,8 +47,19 @@ export class FolderStore {
     return path.join(this.root, ...parts);
   }
 
+  /**
+   * The memo folder itself must be there. A missing one is never made again or listed as empty: on an unplugged
+   * drive that would hide every memo, or save into an empty folder where the drive mounts.
+   */
+  async #requireRoot(): Promise<void> {
+    const s = await lstat(this.root).catch(() => null);
+    if (!s?.isDirectory() && !(s?.isSymbolicLink() ?? false))
+      throw new FolderError('missing', `The memo folder “${this.name}” isn’t there. Is its drive connected?`);
+  }
+
   async list(dir: string): Promise<FolderEntry[]> {
     const abs = this.resolve(dir);
+    await this.#requireRoot();
     const names = await readdir(abs).catch((e: unknown) => {
       if (isCode(e, 'ENOENT') || isCode(e, 'ENOTDIR')) return [];
       throw e;
@@ -74,6 +85,7 @@ export class FolderStore {
 
   /** Saves atomically. Without options it overwrites; see FolderWriteOptions. Returns the new version. */
   async write(rel: string, bytes: Uint8Array, opts: FolderWriteOptions = {}): Promise<string> {
+    await this.#requireRoot();
     const file = await realFile(this.resolve(rel));
     const name = path.posix.basename(rel);
     const dir = path.dirname(file);
@@ -100,6 +112,7 @@ export class FolderStore {
     if (from === to) return;
     const src = this.resolve(from);
     const dest = this.resolve(to);
+    await this.#requireRoot();
     if (!(await lstat(src).catch(() => null)))
       throw new FolderError('not-found', `“${path.posix.basename(from)}” isn’t in the folder any more.`);
     await mkdir(path.dirname(dest), { recursive: true });

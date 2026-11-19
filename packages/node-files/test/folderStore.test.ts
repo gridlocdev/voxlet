@@ -22,6 +22,15 @@ const code = (p: Promise<unknown>) =>
   );
 
 describe('the folder store', () => {
+  it('refuses to list, save into or make again a memo folder that is gone', async () => {
+    const gone = new FolderStore(path.join(dir, 'Unplugged'));
+    expect(await code(gone.list(''))).toBe('missing');
+    expect(await code(gone.write('a.webm', bytes('x'), { create: true }))).toBe('missing');
+    expect(await code(gone.move('a.webm', 'b.webm'))).toBe('missing');
+    expect(await lstat(path.join(dir, 'Unplugged')).catch(() => null)).toBeNull();
+    expect(await store.list('No Such Subfolder')).toEqual([]);
+  });
+
   it('refuses paths that leave the folder', async () => {
     for (const p of ['../x.json', 'a/../../x.json', '/etc/passwd', 'a\\..\\x.json', './x.json'])
       expect(await code(store.read(p)), p).toBe('outside');
