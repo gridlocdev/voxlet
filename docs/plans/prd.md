@@ -102,13 +102,13 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 ### §5.3 Input device
 
-- Settings lists inputs by label (`enumerateDevices`); default is the system default. A chosen device that's gone falls back to the default with "Using the default microphone; <label> isn't connected."
+- Settings lists inputs by label (`enumerateDevices`); default is the system default. A chosen device that's gone falls back to the default with "Using the default microphone; <label> isn't connected." Settings keeps the label beside the device id, and still lists a chosen device that isn't connected.
 
 ### §5.4 Crash safety
 
-- `MediaRecorder` delivers a chunk every second. Each chunk is appended to `.voxlet/recording/<id>.webm` (desktop and NAS) or to the same path in the browser's private folder (browser-only) as it arrives, with `<id>.json` holding the start time and target folder.
-- On start, a leftover in-progress recording opens the recovery dialog, "A recording didn't finish", with its start time and length: **Save It** (default; fixes the duration as in §4 and saves it as a normal memo) or **Discard** (moves it to the trash).
-- Sleep or a lost microphone (the track ends) stops the recording and saves what was captured, with "Recording stopped: the microphone was disconnected."
+- `MediaRecorder` delivers a chunk every second. Each chunk is written into the memo folder as it arrives (desktop and NAS; the browser's private folder when browser-only): `.voxlet/recording/<id>.json` holds the start time and type, and the audio goes into `<id>.0000.part`, `<id>.0001.part`… of a minute each, the part being filled written again with each chunk. Joined in order, the parts are the recording. The spool is removed once the memo is saved, and kept while a failed save waits for Try Again. If a write fails, recording goes on and the notice says it isn't kept safe against a crash.
+- On start, a leftover in-progress recording (one not written to in the last 10 seconds, so not another window's) opens the recovery dialog, "A recording didn't finish", with its start time and length: **Save It** (default; fixes the duration as in §4 and saves it as a memo) or **Discard** (moves its audio to `.voxlet/trash/` as "Unfinished recording <id>"). Escape asks again on the next start.
+- A lost microphone (the track ends) stops the recording and saves what was captured, with "Recording stopped: the microphone was disconnected." On desktop, sleep does the same, with "Recording stopped: the computer went to sleep."
 
 ## §6 List and playback
 

@@ -10,6 +10,7 @@ import {
   Menu,
   nativeTheme,
   net,
+  powerMonitor,
   protocol,
   screen,
   session,
@@ -336,6 +337,8 @@ else {
     lastWindow = await loadSavedWindow(windowFile);
     win = createWindow();
     app.on('activate', showWindow);
+    // Sleep stops a recording and saves what was captured (PRD §5.4).
+    powerMonitor.on('suspend', () => win?.webContents.send(Channels.suspend));
   });
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin' || quitting || headless) app.quit();

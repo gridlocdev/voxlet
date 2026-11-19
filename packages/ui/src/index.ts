@@ -87,6 +87,7 @@ export {
   browserRecorderHost,
   micErrorMessage,
   pickRecordingType,
+  type ChunkSource,
   type MicOptions,
   type Recording,
   type RecorderHost,
@@ -94,3 +95,14 @@ export {
 } from './audio/recorder.ts';
 export { Player, SKIP_MS, browserPlayerHost, type AudioOutput, type PlayerHost } from './audio/player.ts';
 export { Library, type SaveOptions } from './library/library.ts';
+export {
+  LIVE_MS,
+  PART_CHUNKS,
+  RecordingSpool,
+  SPOOL_DIR,
+  TRASH_DIR,
+  findLeftovers,
+  removeLeftover,
+  trashLeftover,
+  type Leftover,
+} from './library/spool.ts';

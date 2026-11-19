@@ -108,6 +108,9 @@ function start(): void {
     );
   });
 
+  // Sleep stops a recording and saves what was captured (§5.4).
+  native?.onSuspend(() => void shown.suspend());
+
   // The theme lives on <html>, so dialogs and the body follow it too (PRD §21).
   effect(() => {
     const { theme } = shown.settings.value;

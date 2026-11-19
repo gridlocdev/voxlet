@@ -13,6 +13,8 @@ export interface Settings {
   readonly speed: Speed;
   /** The microphone's device id; null is the system default (§5.3). */
   readonly inputDevice: string | null;
+  /** That microphone's name when it was chosen, for saying which one isn't connected. */
+  readonly inputLabel: string | null;
   /** The browser's echo cancellation, noise suppression and automatic gain (§4). */
   readonly echoCancellation: boolean;
   readonly noiseSuppression: boolean;
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   speed: 1,
   inputDevice: null,
+  inputLabel: null,
   echoCancellation: false,
   noiseSuppression: false,
   autoGain: true,
@@ -55,6 +58,11 @@ export function parseSettings(raw: unknown): Settings {
       o.inputDevice,
       (v): v is string | null => v === null || (typeof v === 'string' && v !== ''),
       d.inputDevice,
+    ),
+    inputLabel: pick(
+      o.inputLabel,
+      (v): v is string | null => v === null || typeof v === 'string',
+      d.inputLabel,
     ),
     echoCancellation: pick(o.echoCancellation, bool, d.echoCancellation),
     noiseSuppression: pick(o.noiseSuppression, bool, d.noiseSuppression),

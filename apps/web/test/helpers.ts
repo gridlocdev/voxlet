@@ -74,6 +74,11 @@ export class FakeMediaRecorder extends EventTarget {
   resume(): void {
     this.state = 'recording';
   }
+  /** Hands over a chunk while recording, as MediaRecorder does every second. */
+  chunk(bytes: Uint8Array): void {
+    const data = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'audio/mp4' });
+    this.dispatchEvent(Object.assign(new Event('dataavailable'), { data }));
+  }
   stop(): void {
     this.state = 'inactive';
     const data = new Blob([this.bytes() as Uint8Array<ArrayBuffer>], { type: 'audio/mp4' });
@@ -92,28 +97,40 @@ export interface FakeMic {
   advance(ms: number): void;
   /** Throws this from getUserMedia, like a refused permission. */
   refuse: Error | null;
+  /** Microphones that aren't connected: asking for one by id fails as getUserMedia does. */
+  unplugged: string[];
   readonly track: FakeTrack;
+  /** The MediaRecorder made last. */
+  readonly recorder: FakeMediaRecorder | null;
 }
 
 export function fakeMic(bytes: () => Uint8Array = () => new Uint8Array([1, 2, 3, 4])): FakeMic {
   let clock = 0;
   const track = new FakeTrack();
+  let made: FakeMediaRecorder | null = null;
   const mic: FakeMic = {
     refuse: null,
+    unplugged: [],
     track,
+    get recorder() {
+      return made;
+    },
     advance: (ms) => {
       clock += ms;
     },
     host: {
-      getUserMedia: () => {
+      getUserMedia: (c) => {
         if (mic.refuse) return Promise.reject(mic.refuse);
+        const asked = (c.audio as MediaTrackConstraints).deviceId as { exact: string } | undefined;
+        if (asked && mic.unplugged.includes(asked.exact))
+          return Promise.reject(new DOMException('No such device', 'OverconstrainedError'));
         return Promise.resolve({
           getAudioTracks: () => [track],
           getTracks: () => [track],
         } as unknown as MediaStream);
       },
       isTypeSupported: (t) => t === 'audio/mp4',
-      makeRecorder: () => new FakeMediaRecorder(bytes) as unknown as MediaRecorder,
+      makeRecorder: () => (made = new FakeMediaRecorder(bytes)) as unknown as MediaRecorder,
       makeContext: () =>
         ({
           createAnalyser: () => ({ fftSize: 1024, getFloatTimeDomainData: () => undefined }),

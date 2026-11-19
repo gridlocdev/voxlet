@@ -32,6 +32,8 @@ export interface VoxletNative {
     /** Opens Documents/Voxlet, making it. */
     useDefault(): Promise<NativeFolder | null>;
   };
+  /** The computer is going to sleep. */
+  onSuspend(fn: () => void): void;
   /** The window entered or left full screen. */
   onFullScreen(fn: (full: boolean) => void): void;
   /** The system's microphone permission (PRD §5.2). */

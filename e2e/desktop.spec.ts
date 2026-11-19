@@ -2,7 +2,16 @@
 // profile, asks for a memo folder once and lists the memos in it. `just e2e-desktop` builds it first. Headless,
 // the app never asks macOS for the microphone, so this can't record from a real one.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,6 +113,31 @@ test.describe('Desktop app', () => {
         expect(errors).toEqual([]);
       } finally {
         await closeApp(again, profile);
+      }
+
+      // The app stopped while recording (PRD §5.4): the next start offers what was written.
+      const spool = path.join(folder, '.voxlet', 'recording');
+      mkdirSync(spool, { recursive: true });
+      const json = path.join(spool, 'abc.json');
+      const part = path.join(spool, 'abc.0000.part');
+      writeFileSync(json, JSON.stringify({ startedAt: '2026-11-16T10:15:00.000Z', mime: 'audio/wav' }));
+      writeFileSync(part, toneWav(2));
+      const hourAgo = new Date(Date.now() - 3_600_000);
+      for (const file of [json, part]) utimesSync(file, hourAgo, hourAgo);
+      const third = await launch();
+      try {
+        const window = await third.firstWindow();
+        const errors = watchErrors(window);
+        const ask = window.getByRole('dialog', { name: 'A recording didn’t finish' });
+        await expect(ask).toBeVisible();
+        await ask.getByRole('button', { name: 'Save It' }).click();
+        await expect(ask).toBeHidden();
+        await expect(window.getByRole('option', { name: /New Recording|Standup notes/ })).toHaveCount(2);
+        await expect(window.locator('.vx-status')).toContainText('Saved “New Recording”.');
+        expect(readdirSync(spool)).toEqual([]);
+        expect(errors).toEqual([]);
+      } finally {
+        await closeApp(third, profile);
       }
     } finally {
       rmSync(temp, { recursive: true, force: true });

@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('voxletNative', {
     choose: () => ipcRenderer.invoke('voxlet:folder-choose'),
     useDefault: () => ipcRenderer.invoke('voxlet:folder-use-default'),
   },
+  onSuspend: (fn: () => void) => ipcRenderer.on('voxlet:suspend', () => fn()),
   onFullScreen: (fn: (full: boolean) => void) =>
     ipcRenderer.on('voxlet:full-screen', (_e, full: boolean) => fn(full)),
   mic: {

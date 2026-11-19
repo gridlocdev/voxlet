@@ -154,7 +154,7 @@ export function buildCommands(app: AppController): CommandCatalog {
   const catalog = new CommandCatalog(specs);
   // With a dialog open only that dialog's own command runs, so its shortcut closes it.
   catalog.gate = (c) => {
-    if (app.folderPrompt.peek()) return false;
+    if (app.folderPrompt.peek() || app.recovery.leftover.peek()) return false;
     const open = app.dialog.peek();
     return open === null || DIALOG_COMMAND[open] === c.id;
   };

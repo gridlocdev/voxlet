@@ -46,6 +46,12 @@ export interface Recording {
   readonly peaks: string;
 }
 
+/** The recording a chunk belongs to; the same object for every chunk of one recording. */
+export interface ChunkSource {
+  readonly startedAt: Date;
+  readonly mime: string;
+}
+
 /** Why recording couldn't start or finish, in words for the status bar (§5.2). */
 export class RecordingError extends Error {
   constructor(message: string) {
@@ -70,6 +76,12 @@ export function micErrorMessage(e: unknown): string {
     default:
       return `Couldn’t start recording: ${e instanceof Error ? e.message : String(e)}`;
   }
+}
+
+/** getUserMedia's way of saying the asked-for device isn't there. */
+function isMissingDevice(e: unknown): boolean {
+  const name = e instanceof Error || e instanceof DOMException ? e.name : '';
+  return name === 'NotFoundError' || name === 'OverconstrainedError';
 }
 
 /** The loudest sample in a block, 0 to 1. */
@@ -164,6 +176,8 @@ export class Recorder {
   readonly level = signal(0);
   /** Called when the 4-hour limit or a lost microphone ends a recording; the window saves it. */
   onForcedStop: ((reason: string) => void) | null = null;
+  /** Hears each chunk as MediaRecorder hands it over, so the window can keep it safe (§5.4). */
+  onChunk: ((chunk: Blob, recording: ChunkSource) => void) | null = null;
 
   readonly #host: RecorderHost;
   #session: Session | null = null;
@@ -179,22 +193,35 @@ export class Recorder {
     return pickRecordingType((t) => this.#host.isTypeSupported(t)) !== null;
   }
 
-  async start(mic: MicOptions): Promise<void> {
-    if (this.state.peek() !== 'idle') return;
+  /**
+   * Starts recording. The chosen microphone, when it isn't connected, gives way to the system default (§5.3):
+   * `usedDefault` says so.
+   */
+  async start(mic: MicOptions): Promise<{ readonly usedDefault: boolean }> {
+    if (this.state.peek() !== 'idle') return { usedDefault: false };
     const mime = pickRecordingType((t) => this.#host.isTypeSupported(t));
     if (!mime) throw new RecordingError('This browser can’t record audio.');
     this.state.value = 'starting';
-    let stream: MediaStream;
-    try {
-      stream = await this.#host.getUserMedia({
+    const open = (deviceId: string | null) =>
+      this.#host.getUserMedia({
         audio: {
-          ...(mic.deviceId ? { deviceId: { exact: mic.deviceId } } : {}),
+          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
           channelCount: 1,
           echoCancellation: mic.echoCancellation,
           noiseSuppression: mic.noiseSuppression,
           autoGainControl: mic.autoGain,
         },
       });
+    let stream: MediaStream;
+    let usedDefault = false;
+    try {
+      try {
+        stream = await open(mic.deviceId);
+      } catch (e) {
+        if (!mic.deviceId || !isMissingDevice(e)) throw e;
+        stream = await open(null);
+        usedDefault = true;
+      }
     } catch (e) {
       this.state.value = 'idle';
       throw new RecordingError(micErrorMessage(e));
@@ -211,8 +238,15 @@ export class Recorder {
         audioBitsPerSecond: BITS_PER_SECOND,
       });
       const chunks: Blob[] = [];
+      const source: ChunkSource = { startedAt: new Date(), mime };
       recorder.addEventListener('dataavailable', (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
+        if (e.data.size === 0) return;
+        chunks.push(e.data);
+        try {
+          this.onChunk?.(e.data, source);
+        } catch (err) {
+          console.warn('Couldn’t keep a chunk of the recording safe:', err);
+        }
       });
       const stopped = new Promise<void>((resolve) => {
         recorder.addEventListener('stop', () => resolve(), { once: true });
@@ -224,7 +258,7 @@ export class Recorder {
         context,
         analyser,
         chunks,
-        startedAt: new Date(),
+        startedAt: source.startedAt,
         mime,
         banked: 0,
         since: this.#host.now(),
@@ -261,6 +295,7 @@ export class Recorder {
       this.elapsedMs.value = 0;
       this.state.value = 'recording';
     });
+    return { usedDefault };
   }
 
   pause(): void {

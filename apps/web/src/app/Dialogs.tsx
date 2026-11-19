@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
+import { formatDuration, formatListDate } from '@voxlet/core';
 import {
   Dialog,
   ListPopup,
@@ -6,6 +7,7 @@ import {
   filterEntries,
   isMac,
   type CommandCatalog,
+  type Leftover,
   type MenuEntry,
   type Theme,
 } from '@voxlet/ui';
@@ -16,6 +18,8 @@ import { shortcutGroups } from './shortcuts.ts';
 export function Dialogs({ app, catalog }: { readonly app: AppController; readonly catalog: CommandCatalog }) {
   const prompt = app.folderPrompt.value;
   if (prompt) return <FolderPromptDialog app={app} prompt={prompt} />;
+  const leftover = app.recovery.leftover.value;
+  if (leftover) return <RecoveryDialog app={app} leftover={leftover} />;
   switch (app.dialog.value) {
     case 'commands':
       return <CommandMenu app={app} catalog={catalog} />;
@@ -60,6 +64,35 @@ function FolderPromptDialog({ app, prompt }: { readonly app: AppController; read
           and backups can read them. Voxlet makes the Voxlet folder in Documents if you use it.
         </p>
       )}
+    </Dialog>
+  );
+}
+
+/** A recording the app stopped before saving (PRD §5.4). Escape asks again on the next start. */
+function RecoveryDialog({ app, leftover }: { readonly app: AppController; readonly leftover: Leftover }) {
+  const { startedAt, durationMs } = leftover.recording;
+  const when = formatListDate(startedAt, new Date(app.now.value), app.locale, app.timeZone);
+  return (
+    <Dialog
+      title="A recording didn’t finish"
+      onClose={() => app.recovery.later()}
+      onSubmit={() => void app.recovery.save()}
+      actions={
+        <>
+          <button type="button" class="vx-button" onClick={() => void app.recovery.discard()}>
+            Discard
+          </button>
+          <button type="submit" class="vx-button vx-button-primary" data-autofocus>
+            Save It
+          </button>
+        </>
+      }
+    >
+      <p>
+        Voxlet stopped before saving the recording started {when}
+        {durationMs > 0 ? `, ${formatDuration(durationMs)} long` : ''}. Save it as a memo, or move it to the
+        trash.
+      </p>
     </Dialog>
   );
 }
@@ -214,17 +247,14 @@ function SettingsDialog({ app }: { readonly app: AppController }) {
       </div>
       <label class="vx-field">
         <span>Microphone</span>
-        <select
-          value={s.inputDevice ?? ''}
-          onChange={(e) => app.update({ inputDevice: e.currentTarget.value || null })}
-        >
+        <select value={s.inputDevice ?? ''} onChange={(e) => app.chooseInput(e.currentTarget.value || null)}>
           <option value="">System default</option>
           {inputs.map((d) => (
             <option key={d.id} value={d.id}>
               {d.label}
             </option>
           ))}
-          {missing && <option value={s.inputDevice!}>Not connected</option>}
+          {missing && <option value={s.inputDevice!}>{s.inputLabel ?? 'Microphone'} (not connected)</option>}
         </select>
       </label>
       <label class="vx-field">

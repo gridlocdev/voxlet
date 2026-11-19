@@ -3,7 +3,7 @@
 Each slice leaves `just check` green and the app working.
 
 - [x] **1. Skeleton + record, list, play** (§3.1, §3.2, §3.3, §4, §5.1, §5.2, §6.1 to §6.3, §17 partial, §18). Workspace, `packages/core` (memo model, base names, metadata read/write, WebM duration and cues fix), `packages/ui` (store interface, `MemoryStore`, `BrowserStore` on the browser’s private folder (OPFS), contract test, catalog, ⌘K, ⌘/), `packages/node-files` (folder store), `apps/web`, `apps/desktop` (folder store over the bridge, microphone permission, headless mode). Tests on generated WebM. Playwright with a fake microphone fed from a generated WAV.
-- [ ] **2. Crash-safe recording** (§5.3, §5.4): chunk spooling, recovery dialog, input device, mic loss. Waits on 1.
+- [x] **2. Crash-safe recording** (§5.3, §5.4): chunk spooling, recovery dialog, input device, mic loss. Waits on 1.
 - [ ] **3. Rename, delete, trash, undo, conflicts** (§8, §9, §10, §13). Waits on 1.
 - [ ] **4. Trim** (§7): lossless WebM block trim in core, trim view. Waits on 3.
 - [ ] **5. Folders and search** (§11, §16). Waits on 3.

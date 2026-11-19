@@ -8,9 +8,11 @@ import {
   Player,
   Recorder,
   RecordingError,
+  RecordingSpool,
   SKIP_MS,
   after,
   stepSpeed,
+  type ChunkSource,
   type InputDevice,
   type Library,
   type Recording,
@@ -18,6 +20,7 @@ import {
   type SettingsStorage,
   type Theme,
 } from '@voxlet/ui';
+import { Recovery } from './recovery.ts';
 
 export type DialogKind = 'commands' | 'shortcuts' | 'settings';
 
@@ -102,6 +105,8 @@ export class AppController {
   readonly inputs = signal<readonly InputDevice[]>([]);
   /** Recordings whose save failed, kept until a save works (PRD §5.4). Never dropped. */
   readonly unsaved = signal<readonly Recording[]>([]);
+  /** Recordings the app stopped before saving, found in the folder: the recovery dialog asks about them (§5.4). */
+  readonly recovery: Recovery;
   /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
   readonly now: Signal<number>;
 
@@ -129,6 +134,10 @@ export class AppController {
   #target: Library | null = null;
   /** Every stop and save under way; closing waits for all of them. */
   readonly #pending = new Set<Promise<void>>();
+  /** The recording in progress, written into its folder as it arrives (§5.4), and the recording it belongs to. */
+  #spool: { readonly source: ChunkSource; readonly spool: RecordingSpool | null } | null = null;
+  /** The spools of recordings kept after a failed save: they go once the recording is saved. */
+  readonly #spools = new Map<Recording, RecordingSpool>();
 
   constructor(options: ControllerOptions) {
     this.version = options.version;
@@ -147,6 +156,20 @@ export class AppController {
     this.now = signal(this.#now());
     this.player.setSpeed(this.settings.peek().speed);
     this.recorder.onForcedStop = (reason) => void this.stopRecording(reason);
+    this.recorder.onChunk = (chunk, source) => this.#spoolChunk(chunk, source);
+    this.recovery = new Recovery({
+      library: () => this.library.peek(),
+      ownSpools: () => {
+        const own = new Set([...this.#spools.values()].map((s) => s.id));
+        if (this.#spool?.spool) own.add(this.#spool.spool.id);
+        return own;
+      },
+      now: () => this.#now(),
+      timeZone: this.timeZone,
+      say: (text, options) => this.say(text, options),
+      select: (key) => this.select(key),
+      track: (work) => this.#track(work),
+    });
   }
 
   // ── Settings ────────────────────────────────────────────────────────────
@@ -159,6 +182,12 @@ export class AppController {
 
   setTheme(theme: Theme): void {
     this.update({ theme });
+  }
+
+  /** Settings → Microphone: null is the system default (§5.3). */
+  chooseInput(id: string | null): void {
+    const label = id ? (this.inputs.peek().find((d) => d.id === id)?.label ?? null) : null;
+    this.update({ inputDevice: id, inputLabel: label });
   }
 
   // ── Dialogs ─────────────────────────────────────────────────────────────
@@ -180,7 +209,11 @@ export class AppController {
 
   /** A dialog is open, so plain keys and most commands wait. */
   blocked(): boolean {
-    return this.dialog.peek() !== null || this.folderPrompt.peek() !== null;
+    return (
+      this.dialog.peek() !== null ||
+      this.folderPrompt.peek() !== null ||
+      this.recovery.leftover.peek() !== null
+    );
   }
 
   // ── The folder ──────────────────────────────────────────────────────────
@@ -193,6 +226,7 @@ export class AppController {
       this.folderPrompt.value = null;
       this.selected.value = null;
     });
+    void this.recovery.check(library);
   }
 
   /** ⌘O in the desktop app: another memo folder. */
@@ -247,13 +281,15 @@ export class AppController {
     const s = this.settings.peek();
     try {
       this.#target = this.library.peek();
-      await this.recorder.start({
+      const { usedDefault } = await this.recorder.start({
         deviceId: s.inputDevice,
         echoCancellation: s.echoCancellation,
         noiseSuppression: s.noiseSuppression,
         autoGain: s.autoGain,
       });
-      this.announcement.value = 'Recording.';
+      if (usedDefault)
+        this.say(`Using the default microphone; ${s.inputLabel ?? 'the chosen microphone'} isn’t connected.`);
+      else this.announcement.value = 'Recording.';
     } catch (e) {
       this.say(e instanceof RecordingError ? e.message : `Couldn’t start recording: ${message(e)}`, {
         tone: 'error',
@@ -288,6 +324,11 @@ export class AppController {
     return stopping;
   }
 
+  /** The computer is going to sleep: stop and save what was captured (§5.4). */
+  suspend(): Promise<void> {
+    return this.stopRecording('Recording stopped: the computer went to sleep.');
+  }
+
   /** Counts `work` as under way until it settles. It never rejects: failures become notices. */
   #track(work: Promise<void>): Promise<void> {
     this.#pending.add(work);
@@ -303,13 +344,48 @@ export class AppController {
       recording = await this.recorder.stop();
     } catch (e) {
       this.say(message(e), { tone: 'error' });
+      await this.#dropSpool(this.#takeSpool());
       return;
     }
+    const spool = this.#takeSpool();
     if (!recording) {
       this.say('Recording too short.');
+      await this.#dropSpool(spool);
       return;
     }
+    if (spool) this.#spools.set(recording, spool);
     await this.#save(recording, reason, target);
+  }
+
+  /** A chunk of the recording in progress: into the folder it was started in, before anything else (§5.4). */
+  #spoolChunk(chunk: Blob, source: ChunkSource): void {
+    if (this.#spool?.source !== source) {
+      const store = this.#target?.store;
+      const spool = store
+        ? new RecordingSpool(store, source, (e) =>
+            this.say(`Recording goes on, but isn’t kept safe against a crash: ${message(e)}`, {
+              tone: 'error',
+            }),
+          )
+        : null;
+      this.#spool = { source, spool };
+    }
+    this.#spool.spool?.add(chunk);
+  }
+
+  /** The finished recording's spool; the next recording starts its own. */
+  #takeSpool(): RecordingSpool | null {
+    const spool = this.#spool?.spool ?? null;
+    this.#spool = null;
+    return spool;
+  }
+
+  async #dropSpool(spool: RecordingSpool | null | undefined): Promise<void> {
+    try {
+      await spool?.discard();
+    } catch (e) {
+      console.warn('Couldn’t remove a finished recording’s spool:', e);
+    }
   }
 
   /** Saves one recording; on failure keeps it with Try Again, so nothing recorded is lost. */
@@ -327,6 +403,8 @@ export class AppController {
     try {
       const key = await library.save(recording, this.timeZone ? { timeZone: this.timeZone } : {});
       this.unsaved.value = this.unsaved.peek().filter((r) => r !== recording);
+      await this.#dropSpool(this.#spools.get(recording));
+      this.#spools.delete(recording);
       if (library !== this.library.peek()) {
         this.say(`Saved into “${library.store.name}”.`);
         return true;

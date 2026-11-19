@@ -8,6 +8,7 @@ export const Channels = {
   command: 'voxlet:command',
   closeRequested: 'voxlet:close-requested',
   fullScreen: 'voxlet:full-screen',
+  suspend: 'voxlet:suspend',
   file: 'voxlet:file',
   folderCurrent: 'voxlet:folder-current',
   folderChoose: 'voxlet:folder-choose',
