@@ -109,6 +109,12 @@ export class BrowserStore implements MemoStore {
             `Couldn’t write “${baseName(path)}” or clean up after it.`,
           );
         });
+        // A new file was made empty before the write: an empty file left behind would list as a memo and take
+        // the name from the next try.
+        if (!handle)
+          await dir.removeEntry(baseName(path)).catch((removeError: unknown) => {
+            throw new AggregateError([e, removeError], `Couldn’t write “${baseName(path)}” or remove it.`);
+          });
         throw e;
       }
       return versionOf(bytes);
