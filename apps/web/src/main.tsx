@@ -1,0 +1,163 @@
+import { effect } from '@preact/signals';
+import { render } from 'preact';
+import '@voxlet/ui/styles.css';
+import './app.css';
+import {
+  BrowserStore,
+  Library,
+  MemoryStore,
+  NativeStore,
+  browserInputs,
+  every,
+  listenForKeys,
+  localSettings,
+  persistStorage,
+  privateFolder,
+  type MemoStore,
+} from '@voxlet/ui';
+import { App } from './app/App.tsx';
+import { buildCommands } from './app/commands.ts';
+import { AppController, type FolderChooser } from './app/controller.ts';
+import { nativeBridge, type NativeFolder, type VoxletNative } from './app/native.ts';
+import { menuSender, nativeMenu, watchMenuInputs } from './app/nativeMenu.ts';
+import pkg from '../package.json';
+
+/** How often the clock checks for midnight, for "Today" in the list. */
+const CLOCK_MS = 30_000;
+/** How often a window in front looks for memos added elsewhere (PRD §3.4). */
+const REFRESH_MS = 15_000;
+
+const root = document.getElementById('app')!;
+const native = nativeBridge();
+
+/** Why this page can't record: browsers allow the microphone only on https: or localhost (PRD §5.2). */
+function cantRecord(): string | null {
+  if (native || globalThis.isSecureContext) return null;
+  return 'Recording needs HTTPS. Put the NAS server behind a reverse proxy with a certificate (see docs/guides/nas.md).';
+}
+
+async function openStore(app: AppController, store: MemoStore): Promise<void> {
+  const library = new Library(store);
+  app.attach(library);
+  await app.refresh();
+}
+
+/** The browser's private folder, or memory when the browser keeps no site storage (PRD §18). */
+async function startBrowser(app: AppController): Promise<void> {
+  const folder = await privateFolder();
+  if (!folder) {
+    await openStore(app, new MemoryStore('This window'));
+    app.say('This browser doesn’t let Voxlet keep anything, so memos last only while this window is open.', {
+      tone: 'error',
+    });
+    return;
+  }
+  void persistStorage();
+  await openStore(app, new BrowserStore(folder, true));
+}
+
+interface DesktopFolders extends FolderChooser {
+  /** Opens the folder used last, or asks for one. */
+  start(): Promise<void>;
+}
+
+/** The desktop app: a folder on disk the user chose, asked for on first start (PRD §18). */
+function desktopFolders(bridge: VoxletNative, app: () => AppController): DesktopFolders {
+  const open = async (info: NativeFolder | null) => {
+    if (!info) return;
+    if (info.missing) {
+      app().folderPrompt.value = { missing: info.path };
+      return;
+    }
+    await openStore(app(), new NativeStore(bridge.files, info.name, info.path));
+  };
+  return {
+    start: async () => {
+      const info = await bridge.folder.current();
+      if (info) await open(info);
+      else app().folderPrompt.value = { missing: null };
+    },
+    choose: async () => open(await bridge.folder.choose()),
+    useDefault: async () => open(await bridge.folder.useDefault()),
+  };
+}
+
+function start(): void {
+  let app: AppController | null = null;
+  const folders = native ? desktopFolders(native, () => app!) : null;
+  app = new AppController({
+    settings: localSettings(),
+    version: native?.version ?? pkg.version,
+    cantRecord: cantRecord(),
+    listInputs: browserInputs,
+    ...(folders ? { folders } : {}),
+    ...(native ? { mic: native.mic } : {}),
+  });
+  const catalog = buildCommands(app);
+  render(<App app={app} catalog={catalog} />, root);
+  const shown = app;
+
+  // The theme lives on <html>, so dialogs and the body follow it too (PRD §21).
+  effect(() => {
+    const { theme } = shown.settings.value;
+    const html = document.documentElement;
+    if (theme === 'auto') delete html.dataset.theme;
+    else html.dataset.theme = theme;
+  });
+  effect(() => {
+    const state = shown.recorder.state.value;
+    const name = shown.library.value?.store.name;
+    const recording = state === 'recording' || state === 'paused' ? '● ' : '';
+    document.title = `${recording}${name ? `${name} – ` : ''}Voxlet`;
+  });
+
+  listenForKeys(window, catalog, () => shown.blocked());
+  const opening = folders ? folders.start() : startBrowser(app);
+  opening.catch((e: unknown) => {
+    console.error(e);
+    shown.say(`Couldn’t open the memos: ${e instanceof Error ? e.message : String(e)}`, { tone: 'error' });
+  });
+  // Memos added by another window, app or sync show up while this window is in front (§3.4).
+  every(REFRESH_MS, () => {
+    if (document.hasFocus() && !shown.recording.peek()) void shown.refresh();
+  });
+  addEventListener('focus', () => {
+    shown.tick();
+    void shown.refresh();
+  });
+  every(CLOCK_MS, () => shown.tick());
+  if (import.meta.env.DEV) Object.assign(globalThis, { voxlet: { app, catalog } });
+
+  if (native) {
+    const html = document.documentElement.classList;
+    html.toggle('vx-unified', native.chrome === 'unified');
+    native.onFullScreen((full) => html.toggle('vx-fullscreen', full));
+    native.onCommand((id) => {
+      // Menu accelerators reach the app before the page; in a text field the field keeps its own keys.
+      const inText = !!document.activeElement?.closest('input:not([type=range]), textarea, select');
+      if (inText && !catalog.get(id)?.global) return;
+      catalog.run(id);
+    });
+    // Closing while recording saves what was recorded first (§5.4).
+    native.onCloseRequested(() => {
+      const saving = shown.recording.peek() ? shown.stopRecording() : Promise.resolve();
+      void saving
+        .catch((e: unknown) => console.error('Could not save the recording:', e))
+        .finally(() => native.closeReady());
+    });
+    const menu = menuSender((items) => native.setMenu(items));
+    addEventListener('focus', () => {
+      menu.forget();
+      menu.send(nativeMenu(catalog));
+    });
+    watchMenuInputs(app, () => menu.send(nativeMenu(catalog)));
+    menu.send(nativeMenu(catalog));
+  }
+}
+
+try {
+  start();
+} catch (e: unknown) {
+  console.error(e);
+  root.textContent = `Voxlet couldn't start: ${e instanceof Error ? e.message : String(e)}`;
+}

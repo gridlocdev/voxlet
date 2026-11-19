@@ -1,0 +1,259 @@
+# Voxlet — product requirements
+
+Voxlet records voice memos for one person and keeps them as plain audio files in a folder, with a small metadata file beside each one. It runs as a desktop app (Electron), in the browser, from a self-hosted NAS server, and as a `voxlet` command line, all on the same engine. The desktop app keeps its own folder and syncs it with the NAS server. Transcription is optional and runs locally through whisper.cpp. Code cites this document as `PRD §n`.
+
+## §1 Goals
+
+1. Start recording in one keystroke or click, from a cold start, and never lose a recording, even if the app crashes or the machine sleeps mid-memo.
+2. Find a memo fast: a list newest first, folders, and search over titles and transcripts.
+3. Play, scrub, speed up and skip silence; trim the start and end; rename.
+4. Keep memos as ordinary files any player opens, with metadata in readable JSON beside them.
+5. Sync the desktop folder with the NAS without silently overwriting anything.
+6. Transcribe locally on request. No audio ever leaves the user's machines.
+
+## §2 Non-goals for 1.0
+
+- Accounts, sharing, multiple users on one server.
+- Editing inside a memo (cutting out the middle, replacing a range, enhance-recording noise removal). Trim keeps one range (§7).
+- Cloud transcription, translation, summaries.
+- iOS app (a later release, on the Capacitor pattern the sibling apps use).
+- Nested folders: one level only (§3.1).
+- Recording from more than one input at once, stereo recording, input gain control.
+
+## §3 Data
+
+### §3.1 The memo folder
+
+- The user picks one folder (the root). Memos live directly in the root (shown in the sidebar as **Unfiled**) or in one level of subfolders (each is a Voxlet folder). Deeper subfolders and folders whose names start with `.` are ignored.
+- A memo is a group of files sharing one base name:
+  - `<base>.webm`: the audio (§4). Also accepted on reading: `.m4a`, `.ogg`, `.mp3`, `.wav` (Safari recordings and imports).
+  - `<base>.json`: the metadata (§3.2). Required for Voxlet to list the memo; an audio file without one gets one on the next scan (§3.4).
+  - `<base>.txt`: the transcript, UTF-8 plain text, one paragraph per segment. Absent until transcribed.
+- The base name is `<YYYY-MM-DD HHmm> <title>`, the date and time the recording started, in local time, then the title. Characters not allowed in file names (`/ \ : * ? " < > |` and control characters) become `-`; the title part is cut to 80 characters; ` 2`, ` 3`… are added when the base is taken in that folder.
+- A new memo's title is `New Recording`, numbered like Voice Memos when that title is in use (`New Recording 2`).
+- Renaming a memo renames its files together (§8.2). Moving it to a folder moves them together (§11).
+- `.voxlet/` in the root holds `settings.json` (§14), `trash/` (§9), `sync.json` (desktop only, §12) and `recording/` (in-progress recordings, §5.4).
+
+### §3.2 The metadata file
+
+```json
+{
+  "voxlet": 1,
+  "id": "m_20261119T143201Z_a3f9c2",
+  "title": "Grocery list",
+  "created": "2026-11-19T14:32:01.512Z",
+  "durationMs": 48210,
+  "audio": "2026-11-19 1432 Grocery list.webm",
+  "mime": "audio/webm;codecs=opus",
+  "peaks": "base64…",
+  "transcript": {
+    "engine": "whisper.cpp",
+    "model": "ggml-large-v3-turbo",
+    "language": "en",
+    "at": "2026-11-19T14:40:00.000Z"
+  },
+  "modified": "2026-11-19T14:40:00.000Z"
+}
+```
+
+- `id` never changes; it identifies the memo across renames, moves and devices (§12). Made from the start time (UTC) and 6 random hex digits.
+- `audio` names the audio file in the same folder; a rename updates it.
+- `peaks`: 400 unsigned bytes, base64, the peak level of each 1/400 of the memo, for the list's waveform and the scrubber (§6.3), computed when recording stops and after a trim.
+- `transcript` is present only when `<base>.txt` exists and Voxlet wrote it.
+- Unknown keys are kept and written back. A `.json` that isn't valid JSON or has no `id` is never written; the memo shows greyed with "Can't read <file>", plays if the audio is there, and can't be renamed, trimmed or moved.
+- Written with 2-space indentation and a trailing newline.
+
+### §3.3 Versions and atomic writes
+
+- Every read returns a version per file: SHA-256 of its bytes. Every write sends the version last read; a different version on disk fails with a conflict (§10).
+- Writes go to a temp file beside the target, are flushed and renamed over it. A memo's files change in a fixed order so a crash leaves a listable memo: audio first, then `.txt`, then `.json` last (the `.json` names the audio it belongs to).
+- Desktop, NAS server and CLI hold `.<base>.lock` beside the memo while checking versions and writing; a lock older than 10 s is taken over.
+
+### §3.4 Scanning
+
+- On start, on window focus and every 15 s while in front, the folder is scanned. New memos appear; memos removed elsewhere disappear with "<title> was removed from the folder." Changed metadata or transcripts are taken as they are when nothing is unsaved for that memo.
+- An audio file with no `.json` gets one: title from the file name (minus a leading `YYYY-MM-DD HHmm `), `created` from the leading date or else the file's modified time, duration and peaks from decoding it. This is how memos copied in from elsewhere (or exported from Voice Memos as `.m4a`) are adopted.
+- A `.json` whose audio is missing shows greyed with "Audio missing"; it can be deleted.
+
+## §4 Audio format
+
+- Recorded as Opus in WebM, mono, 48 kHz, 48 kbit/s (`audio/webm;codecs=opus`, about 0.35 MB per minute), through `MediaRecorder` in Chromium and Electron.
+- Chromium writes WebM with no duration and no cues. When recording stops, the engine rewrites the Segment `Info` with the real `Duration` and adds a `Cues` element, so every player shows the length and can seek. Pure TypeScript EBML code in `packages/core`, tested on generated files.
+- Where `MediaRecorder` can't record WebM Opus (older Safari), Voxlet records `audio/mp4` (AAC) and saves `.m4a`. These memos play, rename, move, sync and transcribe, but **Trim** is disabled with "Trim works on WebM memos." (§7).
+- Microphone input uses `echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: true` (Settings can turn each on, §14).
+
+## §5 Recording
+
+### §5.1 Starting and stopping
+
+- **New Recording** (⌘N, the red button in the toolbar, `R` when the list has focus) starts at once into the selected folder, or Unfiled when **All Recordings** is selected. A memo row appears at the top with a live waveform and a running time.
+- **Stop** (⌘N again, the button, or Space while recording) ends it and saves. **Pause**/**Resume** (⌘⇧P) pause it; the time stops.
+- Only one recording at a time per window. Starting while playing stops playback.
+- A recording that ends shorter than 0.5 s is discarded with "Recording too short."
+- Maximum length 4 hours; at 4 hours it stops and saves with "Stopped at the 4-hour limit."
+
+### §5.2 Microphone permission
+
+- Browser and NAS: `getUserMedia({ audio })`. Browsers only allow it on `https:` or `localhost`. A NAS page served over plain `http:` from another host shows the record button disabled with "Recording needs HTTPS. Put the NAS server behind a reverse proxy with a certificate (see docs/guides/nas.md)."; listing and playback still work.
+- Denied in the browser: notice "Voxlet can't use the microphone. Allow it in the browser's site settings."
+- Desktop (macOS): the app's `Info.plist` carries `NSMicrophoneUsageDescription` ("Voxlet records voice memos from your microphone."), and signed builds carry the `com.apple.security.device.audio-input` entitlement. The first **New Recording** calls `systemPreferences.askForMediaAccess('microphone')` from the main process. Denied or restricted: notice "Voxlet can't use the microphone." with **Open Privacy Settings** (opens `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`).
+- Desktop permission handler: the renderer's session grants `media` only for audio, only to the app's own origin; every other permission request is denied.
+- Windows and Linux: Chromium's own prompt rules; no extra step.
+
+### §5.3 Input device
+
+- Settings lists inputs by label (`enumerateDevices`); default is the system default. A chosen device that's gone falls back to the default with "Using the default microphone; <label> isn't connected."
+
+### §5.4 Crash safety
+
+- `MediaRecorder` delivers a chunk every second. Each chunk is appended to `.voxlet/recording/<id>.webm` (desktop and NAS) or to the same path in the browser's private folder (browser-only) as it arrives, with `<id>.json` holding the start time and target folder.
+- On start, a leftover in-progress recording opens the recovery dialog, "A recording didn't finish", with its start time and length: **Save It** (default; fixes the duration as in §4 and saves it as a normal memo) or **Discard** (moves it to the trash).
+- Sleep or a lost microphone (the track ends) stops the recording and saves what was captured, with "Recording stopped: the microphone was disconnected."
+
+## §6 List and playback
+
+### §6.1 Window
+
+- Sidebar (hideable, ⌘⇧S): **All Recordings**, **Unfiled**, the folders by name, **Recently Deleted**. Main pane: the search box, then the memo list. Below it, the player for the selected memo.
+- Toolbar: record button, sidebar toggle, search. Status bar: notices (§13), the folder name, the sync state on desktop (§12).
+
+### §6.2 Memo list
+
+- Newest first by `created`. Each row: title, date (`Today 14:32`, `Yesterday`, weekday within 7 days, else `19 Nov 2026`), duration (`m:ss` or `h:mm:ss`), a small waveform from `peaks`, and a mark when a transcript exists.
+- Empty: "No recordings. Press ⌘N to record." (no welcome card).
+- Arrow keys move the selection; Enter renames; Space plays or pauses.
+
+### §6.3 Player
+
+- Play/pause (Space), the scrubber over the waveform (click or drag to seek), elapsed and remaining time, back 15 s (←), forward 15 s (→), speed (0.5, 0.75, 1, 1.25, 1.5, 2; `[` and `]`), **Skip Silence** toggle (§6.4).
+- Playback position isn't saved; selecting a memo starts at 0.
+- The transcript, when there is one, shows under the player as plain text.
+
+### §6.4 Skip silence
+
+- While on, stretches quieter than −45 dBFS for longer than 0.7 s are skipped, keeping 0.2 s at each edge. Found by the engine from decoded samples (`silentRanges`), computed once per memo when it is first played with the toggle on. The setting is per device (§14).
+
+## §7 Trim
+
+- **Trim…** (⌘T) opens the trim view over the player: the waveform with two handles, start and end, playable between them. **Trim** saves, **Cancel** (Escape) leaves.
+- The engine trims WebM losslessly: it keeps the Opus blocks whose timestamps fall in the range (Opus frames are 20 ms, each decodable on its own), rebases their timestamps, and rewrites duration and cues. No re-encoding, so the same code runs in the browser, the server and the CLI. Precision is one frame (20 ms).
+- The previous audio goes to the trash first (§9) as `<base> (before trim <YYYY-MM-DD-HHmmss>).webm`, then the trimmed audio replaces it, then `durationMs` and `peaks` update. A trimmed memo with a transcript keeps it, with "The transcript is from before the trim." under it until transcribed again.
+- Undo (⌘Z) restores the previous audio from the trash.
+- A range shorter than 0.5 s can't be saved (the Trim button is disabled).
+
+## §8 Rename and details
+
+### §8.1 Title
+
+- **Rename** (Enter on the selected memo, or double-click the title) edits the title in place. Enter saves, Escape cancels. Empty or only spaces reverts. Leading and trailing spaces are trimmed; 200 characters at most.
+
+### §8.2 Renaming files
+
+- The new base name keeps the date and time and takes the new title (§3.1). Holding the memo's lock (§3.3), Voxlet renames the audio and the `.txt`, then writes the `.json` under its new name with the new `audio` and title, then removes the old `.json`. Scans skip a memo whose lock is held, and adopt nothing until the lock is gone, so a half-done rename never shows as two memos. After a crash mid-rename, the next scan finds a `.json` that names a missing audio file. If exactly one audio file in the same folder has the same date-time prefix and no other `.json` names it, the scan points the `.json` at that file and renames the `.json` and `.txt` to match.
+- A rename that fails partway is rolled back; the notice says "Couldn't rename <title>."
+
+## §9 Delete and trash
+
+- **Delete** (⌘⌫) moves the memo's files to `.voxlet/trash/` with a `.deleted.json` beside them (original folder, deleted-at). Notice "Deleted <title>." with **Undo**.
+- **Recently Deleted** lists trashed memos with **Recover** and **Delete Now** (asks first: "Delete <title> forever? This can't be undone."). Items older than 30 days are removed on start.
+
+## §10 Conflicts
+
+- A write whose version doesn't match the disk opens "<title> changed somewhere else", saying what differs (title, audio, transcript), with **Keep Both** (default: saves this window's version as a new memo with a new id and the title "<title> copy"), **Keep Mine** and **Use Theirs**. Nothing merges or overwrites without the user choosing.
+
+## §11 Folders
+
+- **New Folder** (⌘⇧N) in the sidebar creates a subfolder, named in place ("New Folder", numbered). **Rename Folder** renames the directory. **Delete Folder** moves its memos to the trash (asks first: "Delete <folder> and its N recordings?"), then removes the empty directory.
+- **Move to Folder…** (⌘⇧M, the context menu, or dragging a row onto a sidebar folder) moves the memo's files, renaming with ` 2` if the base is taken there.
+
+## §12 Sync (desktop ↔ NAS)
+
+- Settings → Sync: the NAS server's URL (`http://nas.local:8812`) and an optional token. Off until a URL is set.
+- The desktop keeps `.voxlet/sync.json`: per memo `id`, the versions of its files and its relative path as of the last sync (the base).
+- A sync pass: fetch the server's manifest (`GET /api/manifest`: per memo id, path and file versions, plus tombstones for deleted ids); compare each id three ways (base, local, remote):
+  - changed on one side only: copy that side's files to the other (audio uploaded or downloaded in full, `If-Match` versions on upload);
+  - new on one side: copy;
+  - deleted on one side and unchanged on the other: move to trash on the other;
+  - changed on both sides, or deleted on one and changed on the other: a conflict. The memo gets a sync mark and the dialog of §10, "<title> changed on the NAS and here", with **Keep Both** (default), **Keep Mine**, **Use Theirs**.
+- Runs on start, 2 s after each local change, every 60 s, and from **Sync Now** (⌘⇧Y). One pass at a time. In-progress recordings never sync.
+- Status bar: "Synced 14:32", "Syncing…", "Sync: NAS not reachable" (retries on the 60 s schedule, no dialog), "Sync: 1 conflict".
+- The browser and NAS client need no sync: they work on the server's folder directly.
+
+## §13 Notices and undo
+
+- One notice slot in the status bar, as in the sibling apps: the newest message replaces the last, errors stay until dismissed, others fade after 6 s.
+- Undo/redo (⌘Z, ⇧⌘Z) covers rename, move, delete, trim, folder create/rename/delete and transcript delete. Settings changes and recordings aren't undo steps (a new recording is undone by deleting it).
+
+## §14 Settings
+
+- Per device: input device, the three audio-processing switches (§4), skip silence, playback speed, theme (System, Light, Dark), sidebar shown, sync URL and token (desktop), transcription engine paths (§15).
+- In the folder (`.voxlet/settings.json`): nothing in 1.0; the file is created only when a folder setting exists.
+
+## §15 Transcription
+
+- Engine: whisper.cpp's `whisper-cli`, run as a child process by the desktop main process, the NAS server or the CLI, never by the renderer. Audio is converted with `ffmpeg -i <audio> -ar 16000 -ac 1 -c:a pcm_s16le <tmp>.wav`, then `whisper-cli -m <model> -f <tmp>.wav -l auto -oj -of <tmp>` and the JSON is read for text and language. Temp files go in the OS temp folder and are deleted afterwards.
+- Found by: the `whisper-cli` and `ffmpeg` paths in Settings, else `PATH`, else `/opt/homebrew/bin` and `/usr/local/bin`. Model: Settings path, else `VOXLET_WHISPER_MODEL`, else `~/.cache/voxlet/ggml-large-v3-turbo.bin`. Missing pieces make **Transcribe** show "Transcription needs whisper-cli, ffmpeg and a model. See docs/guides/transcription.md." Voxlet never downloads a model by itself.
+- **Transcribe** (⌘⇧T, context menu) queues the selected memo. One job at a time per process; the row shows "Transcribing… 40%" from `whisper-cli`'s progress output; **Cancel Transcription** stops it. Settings has **Transcribe new recordings automatically**, off by default.
+- Result: `<base>.txt` written, `transcript` added to the `.json` (§3.2). Transcribing again replaces both. **Delete Transcript** removes them (undoable).
+- Browser-only mode (no NAS folder): **Transcribe** is disabled, with "Transcription needs the desktop app or the NAS server."
+- NAS server: transcription is available when the Docker image is built with `--build-arg WHISPER=1` (adds whisper.cpp and ffmpeg) and a model is mounted at `/models`. The browser client sends `POST /api/memos/<id>/transcribe` and polls its status.
+
+## §16 Search
+
+- The search box (⌘F) filters the current list by title and transcript text, case- and accent-insensitive, all words must match. Escape clears it. Matches in the transcript are highlighted under the player.
+
+## §17 Commands and shortcuts
+
+| Command                              | Shortcut | Group    |
+| ------------------------------------ | -------- | -------- |
+| New Recording / Stop Recording       | ⌘N       | File     |
+| Pause / Resume Recording             | ⌘⇧P      | File     |
+| New Folder                           | ⌘⇧N      | File     |
+| Open Memo Folder… (desktop)          | ⌘O       | File     |
+| Sync Now (desktop)                   | ⌘⇧Y      | File     |
+| Undo / Redo                          | ⌘Z / ⇧⌘Z | Edit     |
+| Rename                               | Enter    | Edit     |
+| Trim…                                | ⌘T       | Edit     |
+| Move to Folder…                      | ⌘⇧M      | Edit     |
+| Delete                               | ⌘⌫       | Edit     |
+| Transcribe / Cancel Transcription    | ⌘⇧T      | Edit     |
+| Find                                 | ⌘F       | Edit     |
+| Play / Pause                         | Space    | Playback |
+| Back 15 Seconds / Forward 15 Seconds | ← / →    | Playback |
+| Slower / Faster                      | [ / ]    | Playback |
+| Skip Silence                         | ⌘⇧K      | Playback |
+| Show Sidebar                         | ⌘⇧S      | View     |
+| Command Menu                         | ⌘K       | Help     |
+| Keyboard Shortcuts                   | ⌘/       | Help     |
+
+- All of these come from one command catalog that feeds the keyboard, ⌘K, context menus, the native menu bar and the Keyboard Shortcuts window. Memo rows have a context menu: Play, Rename, Trim…, Move to Folder…, Transcribe, Show in Finder (desktop), Delete.
+
+## §18 Where the folder lives
+
+- Desktop: **Open Memo Folder…** (⌘O); the last one reopens (`folder.json` in the app's data folder). First start asks **Use Documents/Voxlet** (created when chosen) or **Choose Folder…**. A remembered folder that's gone is named in the same question; nothing is created in its place.
+- Browser: memos live in the browser's private folder (the origin-private file system, same layout as on disk), with "Stored in this browser" in the status bar. Voxlet asks the browser to keep that storage (`navigator.storage.persist()`). A browser with no site storage keeps memos in memory for that window only and says so. **Export…** downloads a memo's audio.
+- NAS: the folder the server is started with (§19).
+
+## §19 NAS server
+
+- `node:http`, no framework. Serves the static client and `/api` over one folder (`--dir`, or `VOXLET_DIR`). Port 8812 (`--port`, `PORT`).
+- `GET /api/info`, `GET /api/manifest`, `GET /api/memos` (metadata list), `GET /api/files/<path>` (supports `Range` requests so audio seeks), `PUT /api/files/<path>` with `If-Match`, `POST /api/memos/<id>/rename|move|trash|recover`, `POST /api/memos/<id>/transcribe`, `GET /api/jobs/<id>`.
+- Every path is confined to the root (symlinks included). `Host` is checked against localhost, IP addresses and `VOXLET_HOSTS`. When `VOXLET_TOKEN` is set, every `/api` request needs `Authorization: Bearer <token>`.
+- Uploads are capped at 1 GB per file. Docker image as the siblings (`Dockerfile`, `compose.example.yaml`), with the `WHISPER` build arg of §15.
+
+## §20 CLI
+
+`voxlet` on the same engine and the Node file store, over `--dir` (or `VOXLET_DIR`):
+
+- `voxlet list [--folder <f>] [--json]`: id, date, duration, title, transcript mark.
+- `voxlet show <id|title>`: metadata and transcript.
+- `voxlet rename <id> <title>`, `voxlet move <id> <folder>`, `voxlet delete <id>` (to trash), `voxlet recover <id>`.
+- `voxlet trim <id> --start <s> --end <s>`: the same lossless trim as §7.
+- `voxlet transcribe <id|--all-untranscribed>`: §15.
+- `voxlet import <file…> [--folder <f>]`: copies audio in and writes metadata (§3.4).
+- `voxlet search <words>`.
+- Exit codes: 0 ok, 1 error, 2 bad usage, 3 conflict. `apps/cli/skill/SKILL.md` teaches an agent to use it.
+
+## §21 Look
+
+- The list is the content; neutral chrome, one accent (red for recording, the app accent for selection and the playhead). System font. Dark mode follows the system unless set. Reduced motion stops the live waveform's animation (it shows the level as a static bar).

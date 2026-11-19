@@ -1,0 +1,13 @@
+// The desktop app's pure parts, for its tests. Electron starts from main.ts.
+export { Channels, type NativeMenuItem } from './bridge.ts';
+export { editMenuTemplate, toTemplate, withStandardMenus, type EditMenuParams } from './menu.ts';
+export { appFile, dataPaths, isAppUrl, type DataPaths } from './paths.ts';
+export {
+  loadSavedWindow,
+  parseSavedWindow,
+  placeWindow,
+  saveWindow,
+  type SavedWindow,
+} from './windowState.ts';
+export { Folders, loadFolderChoice, saveFolderChoice, type FolderInfo } from './folders.ts';
+export { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';

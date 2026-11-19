@@ -1,0 +1,379 @@
+/**
+ * The window's state as signals: the open folder's memos, the selection, the recorder and the player, per-device
+ * settings, the open dialog and the status-bar notice. Components read these; commands call the methods.
+ */
+import { batch, computed, signal, type Signal } from '@preact/signals';
+import { MIME_BY_EXTENSION, isAudioExtension, splitPath, type Memo } from '@voxlet/core';
+import {
+  Player,
+  Recorder,
+  RecordingError,
+  SKIP_MS,
+  after,
+  stepSpeed,
+  type InputDevice,
+  type Library,
+  type Settings,
+  type SettingsStorage,
+  type Theme,
+} from '@voxlet/ui';
+
+export type DialogKind = 'commands' | 'shortcuts' | 'settings';
+
+export interface Notice {
+  readonly text: string;
+  readonly tone?: 'error';
+  /** Stays until dismissed or replaced. Errors are sticky. */
+  readonly sticky?: boolean;
+  readonly action?: { readonly label: string; readonly run: () => void };
+}
+
+/** How long a notice stays: 6 s, or 12 s with an action such as Undo (PRD §13). */
+export const NOTICE_MS = 6_000;
+export const NOTICE_ACTION_MS = 12_000;
+
+/** Opening a memo folder on disk. Each resolves once the folder is open, or the user cancelled. */
+export interface FolderChooser {
+  choose(): Promise<void>;
+  useDefault(): Promise<void>;
+}
+
+/** The desktop app has no folder yet (first start), or the last one is gone (PRD §18). */
+export interface FolderPrompt {
+  /** The path of the folder that went missing; null on first start. */
+  readonly missing: string | null;
+}
+
+/** The desktop app asks the system for the microphone before recording (PRD §5.2). */
+export interface MicAccess {
+  /** True when Voxlet may use the microphone. */
+  ask(): Promise<boolean>;
+  openSettings(): void;
+}
+
+export interface ControllerOptions {
+  readonly settings: SettingsStorage;
+  readonly version: string;
+  /** Milliseconds since the epoch; tests pass a fixed clock. */
+  readonly now?: () => number;
+  /** The locale for dates; the runtime's when left out. */
+  readonly locale?: string;
+  /** The zone dates and file names use; the system's when left out. */
+  readonly timeZone?: string;
+  /** The desktop app: the user picks the memo folder (PRD §18). Absent in the browser. */
+  readonly folders?: FolderChooser;
+  readonly mic?: MicAccess;
+  readonly recorder?: Recorder;
+  readonly player?: Player;
+  /** The microphones to offer in Settings (§5.3); none when left out. */
+  readonly listInputs?: () => Promise<readonly InputDevice[]>;
+  /** Why this page can't record at all (plain http from another host, §5.2); null when it can. */
+  readonly cantRecord?: string | null;
+}
+
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+function mimeOf(path: string): string {
+  const { ext } = splitPath(path);
+  return isAudioExtension(ext) ? MIME_BY_EXTENSION[ext] : 'application/octet-stream';
+}
+
+export class AppController {
+  readonly version: string;
+  readonly locale: string | undefined;
+  readonly timeZone: string | undefined;
+  readonly folders: FolderChooser | null;
+  readonly recorder: Recorder;
+  readonly player: Player;
+
+  readonly settings: Signal<Settings>;
+  readonly dialog = signal<DialogKind | null>(null);
+  readonly notice = signal<Notice | null>(null);
+  /** What the screen reader says next: every notice, and changes that have no notice. */
+  readonly announcement = signal('');
+  readonly folderPrompt = signal<FolderPrompt | null>(null);
+  readonly library = signal<Library | null>(null);
+  /** The selected memo's key. */
+  readonly selected = signal<string | null>(null);
+  /** The microphones Settings offers, read each time it opens. */
+  readonly inputs = signal<readonly InputDevice[]>([]);
+  /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
+  readonly now: Signal<number>;
+
+  readonly memos = computed<readonly Memo[]>(() => this.library.value?.memos.value ?? []);
+  readonly selectedMemo = computed(() => this.memos.value.find((m) => m.key === this.selected.value) ?? null);
+  readonly recording = computed(() => this.recorder.state.value !== 'idle');
+  /** Why New Recording is off, or null when it's on. */
+  readonly recordBlocked = computed<string | null>(() => {
+    if (this.#cantRecord) return this.#cantRecord;
+    if (!this.library.value) return 'No memo folder is open.';
+    return null;
+  });
+
+  readonly #storage: SettingsStorage;
+  readonly #now: () => number;
+  readonly #mic: MicAccess | null;
+  readonly #cantRecord: string | null;
+  readonly #listInputs: () => Promise<readonly InputDevice[]>;
+  #clearNotice: (() => void) | null = null;
+  /** Bumped on each selection, so a slow read for an older one doesn't load over a newer one. */
+  #loading = 0;
+
+  constructor(options: ControllerOptions) {
+    this.version = options.version;
+    this.locale = options.locale;
+    this.timeZone = options.timeZone;
+    this.folders = options.folders ?? null;
+    this.#storage = options.settings;
+    this.#now = options.now ?? Date.now;
+    this.#mic = options.mic ?? null;
+    this.#listInputs = options.listInputs ?? (() => Promise.resolve([]));
+    this.recorder = options.recorder ?? new Recorder();
+    this.player = options.player ?? new Player();
+    this.#cantRecord =
+      options.cantRecord ?? (this.recorder.supported ? null : 'This browser can’t record audio.');
+    this.settings = signal(options.settings.load());
+    this.now = signal(this.#now());
+    this.player.setSpeed(this.settings.peek().speed);
+    this.recorder.onForcedStop = (reason) => void this.stopRecording(reason);
+  }
+
+  // ── Settings ────────────────────────────────────────────────────────────
+
+  update(patch: Partial<Settings>): void {
+    const next = { ...this.settings.peek(), ...patch };
+    this.settings.value = next;
+    this.#storage.save(next);
+  }
+
+  setTheme(theme: Theme): void {
+    this.update({ theme });
+  }
+
+  // ── Dialogs ─────────────────────────────────────────────────────────────
+
+  open(kind: DialogKind): void {
+    this.dialog.value = kind;
+  }
+
+  /** Opens `kind`, or closes it when it's the one open (⌘K, ⌘/ and ⌘, toggle their own window). */
+  toggle(kind: DialogKind): void {
+    const next = this.dialog.peek() === kind ? null : kind;
+    this.dialog.value = next;
+    if (next === 'settings') void this.#listInputs().then((list) => (this.inputs.value = list));
+  }
+
+  close(): void {
+    this.dialog.value = null;
+  }
+
+  /** A dialog is open, so plain keys and most commands wait. */
+  blocked(): boolean {
+    return this.dialog.peek() !== null || this.folderPrompt.peek() !== null;
+  }
+
+  // ── The folder ──────────────────────────────────────────────────────────
+
+  /** The folder has loaded. */
+  attach(library: Library): void {
+    this.player.unload();
+    batch(() => {
+      this.library.value = library;
+      this.folderPrompt.value = null;
+      this.selected.value = null;
+    });
+  }
+
+  /** ⌘O in the desktop app: another memo folder. */
+  openFolder(): void {
+    this.folders?.choose().catch((e: unknown) => this.#couldNotOpen(e));
+  }
+
+  /** The first-start offer's default: Documents/Voxlet. */
+  useDefaultFolder(): void {
+    this.folders?.useDefault().catch((e: unknown) => this.#couldNotOpen(e));
+  }
+
+  /** Reads the folder again (PRD §3.4); the selection stays while its memo is still there. */
+  async refresh(): Promise<void> {
+    const library = this.library.peek();
+    if (!library) return;
+    try {
+      await library.refresh();
+    } catch (e) {
+      this.say(`Couldn’t read the memo folder: ${message(e)}`, { tone: 'error' });
+      return;
+    }
+    const key = this.selected.peek();
+    if (key && !library.find(key)) await this.select(null);
+  }
+
+  #couldNotOpen(e: unknown): void {
+    this.say(`Couldn’t open the folder: ${message(e)}`, { tone: 'error' });
+  }
+
+  // ── Recording (PRD §5) ──────────────────────────────────────────────────
+
+  /** ⌘N: starts a recording, or stops and saves the one going. */
+  async toggleRecording(): Promise<void> {
+    const state = this.recorder.state.peek();
+    if (state === 'recording' || state === 'paused') return this.stopRecording();
+    if (state !== 'idle') return;
+    const blocked = this.recordBlocked.peek();
+    if (blocked) {
+      this.say(blocked, { tone: 'error' });
+      return;
+    }
+    const mic = this.#mic;
+    if (mic && !(await mic.ask())) {
+      this.say('Voxlet can’t use the microphone.', {
+        tone: 'error',
+        action: { label: 'Open Privacy Settings', run: () => mic.openSettings() },
+      });
+      return;
+    }
+    this.player.pause();
+    const s = this.settings.peek();
+    try {
+      await this.recorder.start({
+        deviceId: s.inputDevice,
+        echoCancellation: s.echoCancellation,
+        noiseSuppression: s.noiseSuppression,
+        autoGain: s.autoGain,
+      });
+      this.announcement.value = 'Recording.';
+    } catch (e) {
+      this.say(e instanceof RecordingError ? e.message : `Couldn’t start recording: ${message(e)}`, {
+        tone: 'error',
+      });
+    }
+  }
+
+  /** ⌘⇧P: pauses or resumes the recording. */
+  togglePause(): void {
+    const state = this.recorder.state.peek();
+    if (state === 'recording') {
+      this.recorder.pause();
+      this.announcement.value = 'Recording paused.';
+    } else if (state === 'paused') {
+      this.recorder.resume();
+      this.announcement.value = 'Recording.';
+    }
+  }
+
+  /** Stops and saves; `reason` says why when the user didn't stop it (§5.1, §5.4). */
+  async stopRecording(reason?: string): Promise<void> {
+    let recording;
+    try {
+      recording = await this.recorder.stop();
+    } catch (e) {
+      this.say(message(e), { tone: 'error' });
+      return;
+    }
+    if (!recording) {
+      this.say('Recording too short.');
+      return;
+    }
+    const library = this.library.peek();
+    if (!library) {
+      this.say('The recording couldn’t be saved: no memo folder is open.', { tone: 'error' });
+      return;
+    }
+    try {
+      const key = await library.save(recording, this.timeZone ? { timeZone: this.timeZone } : {});
+      await this.select(key);
+      const title = library.find(key)?.title ?? 'the recording';
+      if (reason) this.say(reason, { sticky: true });
+      else this.say(`Saved “${title}”.`);
+    } catch (e) {
+      this.say(`The recording couldn’t be saved: ${message(e)}`, { tone: 'error' });
+    }
+  }
+
+  // ── The list and the player (PRD §6) ────────────────────────────────────
+
+  /** Selects a memo and loads its audio, stopped at the start (§6.3). */
+  async select(key: string | null): Promise<void> {
+    const load = ++this.#loading;
+    this.selected.value = key;
+    const library = this.library.peek();
+    const memo = key && library ? library.find(key) : undefined;
+    if (!memo || !library || !memo.audioPath) {
+      this.player.unload();
+      if (memo && !memo.audioPath) this.say(`“${memo.title}” has no audio file.`, { tone: 'error' });
+      return;
+    }
+    try {
+      const bytes = await library.audio(memo);
+      if (load !== this.#loading) return;
+      this.player.load(memo.key, bytes, memo.meta?.mime ?? mimeOf(memo.audioPath), memo.durationMs);
+    } catch (e) {
+      if (load !== this.#loading) return;
+      this.player.unload();
+      this.say(`Couldn’t read “${memo.title}”: ${message(e)}`, { tone: 'error' });
+    }
+  }
+
+  /** ↓ and ↑ in the list. */
+  moveSelection(step: 1 | -1): void {
+    const memos = this.memos.peek();
+    if (memos.length === 0) return;
+    const at = memos.findIndex((m) => m.key === this.selected.peek());
+    const next =
+      at < 0 ? (step > 0 ? 0 : memos.length - 1) : Math.min(memos.length - 1, Math.max(0, at + step));
+    if (next !== at) void this.select(memos[next]!.key);
+  }
+
+  /** Space: stops a recording, or plays and pauses the selected memo (the newest when none is). */
+  async playPause(): Promise<void> {
+    if (this.recording.peek()) return this.stopRecording();
+    if (!this.player.current.peek()) {
+      const key = this.selected.peek() ?? this.memos.peek()[0]?.key ?? null;
+      if (!key) return;
+      await this.select(key);
+    }
+    await this.player.toggle();
+  }
+
+  skip(direction: 1 | -1): void {
+    this.player.skip(direction * SKIP_MS);
+  }
+
+  /** `[` and `]`: the next speed down or up, kept for the next memo (§6.3). */
+  changeSpeed(step: 1 | -1): void {
+    const speed = stepSpeed(this.settings.peek().speed, step);
+    this.update({ speed });
+    this.player.setSpeed(speed);
+    this.announcement.value = `Speed ${speed}×.`;
+  }
+
+  // ── Notices (PRD §13) ───────────────────────────────────────────────────
+
+  /** Shows a notice in the status bar and reads it out. */
+  say(text: string, options: Omit<Notice, 'text'> = {}): void {
+    this.#clearNotice?.();
+    this.#clearNotice = null;
+    const notice: Notice = { text, ...options, sticky: options.sticky ?? options.tone === 'error' };
+    batch(() => {
+      this.notice.value = notice;
+      this.announcement.value = text;
+    });
+    if (!notice.sticky)
+      this.#clearNotice = after(notice.action ? NOTICE_ACTION_MS : NOTICE_MS, () => {
+        if (this.notice.peek() === notice) this.notice.value = null;
+      });
+  }
+
+  dismissNotice(): void {
+    this.#clearNotice?.();
+    this.#clearNotice = null;
+    this.notice.value = null;
+  }
+
+  /** The clock ticked (every 30 s, and when the window comes back): "Today" may have moved on. */
+  tick(): void {
+    this.now.value = this.#now();
+  }
+}

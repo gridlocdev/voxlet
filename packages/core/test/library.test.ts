@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import {
+  baseNameFor,
+  buildMemos,
+  computePeaks,
+  formatDuration,
+  formatListDate,
+  fromBase64,
+  levelByte,
+  metadataPaths,
+  newMemoFiles,
+  newMemoId,
+  newTitle,
+  readMetadata,
+  splitPath,
+  takenBases,
+  titleForName,
+  titleOfBase,
+  toBase64,
+  writeMetadata,
+  type FolderFile,
+} from '../src/index.ts';
+
+const stamp = { year: 2026, month: 11, day: 19, hour: 14, minute: 32 };
+
+describe('names (PRD §3.1)', () => {
+  it('makes a base name from the start time and the title', () => {
+    expect(baseNameFor(stamp, 'Grocery list', new Set())).toBe('2026-11-19 1432 Grocery list');
+  });
+
+  it('numbers a base name that is taken, ignoring case', () => {
+    const taken = new Set(['2026-11-19 1432 grocery list', '2026-11-19 1432 grocery list 2']);
+    expect(baseNameFor(stamp, 'Grocery list', taken)).toBe('2026-11-19 1432 Grocery list 3');
+  });
+
+  it('replaces characters files can’t hold and cuts long titles', () => {
+    expect(titleForName('a/b\\c:d*e?f"g<h>i|j\u0001k')).toBe('a-b-c-d-e-f-g-h-i-j-k');
+    expect([...titleForName('x'.repeat(300))]).toHaveLength(80);
+    expect(titleForName('...')).toBe('New Recording');
+  });
+
+  it('numbers new titles like Voice Memos', () => {
+    expect(newTitle([])).toBe('New Recording');
+    expect(newTitle(['New Recording', 'new recording 2'])).toBe('New Recording 3');
+  });
+
+  it('reads a title back from a base name', () => {
+    expect(titleOfBase('2026-11-19 1432 Grocery list')).toBe('Grocery list');
+    expect(titleOfBase('Voice 017')).toBe('Voice 017');
+  });
+
+  it('splits paths', () => {
+    expect(splitPath('Work/2026-11-19 1432 A.b.WEBM')).toEqual({
+      folder: 'Work',
+      base: '2026-11-19 1432 A.b',
+      ext: 'webm',
+    });
+  });
+});
+
+describe('metadata (PRD §3.2)', () => {
+  const files = newMemoFiles(
+    {
+      startedAt: new Date('2026-11-19T14:32:01.512Z'),
+      stamp,
+      title: 'Grocery list',
+      mime: 'audio/webm;codecs=opus',
+      durationMs: 48210.4,
+      peaks: 'AAEC',
+      random: 0xa3f9c2,
+      folder: '',
+    },
+    new Set(),
+  );
+
+  it('makes ids from the start time and random digits', () => {
+    expect(newMemoId(new Date('2026-11-19T14:32:01.512Z'), 0xa3f9c2)).toBe('m_20261119T143201Z_a3f9c2');
+    expect(files.meta.id).toBe('m_20261119T143201Z_a3f9c2');
+  });
+
+  it('writes the new memo’s files beside each other', () => {
+    expect(files.audioPath).toBe('2026-11-19 1432 Grocery list.webm');
+    expect(files.metaPath).toBe('2026-11-19 1432 Grocery list.json');
+    expect(files.meta.durationMs).toBe(48210);
+    expect(files.metaText.endsWith('}\n')).toBe(true);
+  });
+
+  it('round-trips, keeping keys it doesn’t know', () => {
+    const text = files.metaText.replace('"voxlet": 1,', '"voxlet": 1,\n  "colour": "red",');
+    const read = readMetadata(`\uFEFF${text}`);
+    expect(read.kind).toBe('ok');
+    if (read.kind !== 'ok') return;
+    expect(read.meta.extra).toEqual({ colour: 'red' });
+    expect(readMetadata(writeMetadata(read.meta))).toEqual(read);
+  });
+
+  it('refuses a newer format and anything that isn’t a memo', () => {
+    expect(readMetadata('{"voxlet": 2}')).toEqual({ kind: 'newer', version: 2 });
+    for (const bad of ['', 'null', '[]', '"x"', '{"voxlet":1}', '{"voxlet":1,"id":"a","audio":"x/y.webm"}'])
+      expect(readMetadata(bad).kind).toBe('corrupt');
+  });
+});
+
+describe('buildMemos (PRD §3.1, §3.4)', () => {
+  const meta = (id: string, title: string, created: string, audio: string) =>
+    writeMetadata({
+      id,
+      title,
+      created,
+      durationMs: 1000,
+      audio,
+      mime: 'audio/webm',
+      peaks: '',
+      transcript: null,
+      modified: created,
+      extra: {},
+    });
+  const file = (path: string): FolderFile => ({ path, modified: 0 });
+
+  it('pairs metadata with its audio, newest first, and skips hidden and deep paths', () => {
+    const files = [
+      file('2026-11-18 0900 Old.webm'),
+      file('2026-11-18 0900 Old.json'),
+      file('Work/2026-11-19 1000 New.webm'),
+      file('Work/2026-11-19 1000 New.json'),
+      file('Work/2026-11-19 1000 New.txt'),
+      file('.voxlet/trash/x.webm'),
+      file('Work/Deep/y.webm'),
+    ];
+    expect(metadataPaths(files)).toEqual(['2026-11-18 0900 Old.json', 'Work/2026-11-19 1000 New.json']);
+    const memos = buildMemos(
+      files,
+      new Map([
+        [
+          '2026-11-18 0900 Old.json',
+          meta('m_old', 'Old', '2026-11-18T09:00:00.000Z', '2026-11-18 0900 Old.webm'),
+        ],
+        [
+          'Work/2026-11-19 1000 New.json',
+          meta('m_new', 'New', '2026-11-19T10:00:00.000Z', '2026-11-19 1000 New.webm'),
+        ],
+      ]),
+    );
+    expect(memos.map((m) => [m.key, m.folder, m.status, m.transcriptPath])).toEqual([
+      ['m_new', 'Work', 'ok', 'Work/2026-11-19 1000 New.txt'],
+      ['m_old', '', 'ok', null],
+    ]);
+  });
+
+  it('shows audio without metadata, metadata without audio, and unreadable metadata', () => {
+    const memos = buildMemos(
+      [file('2026-01-02 0304 Loose.m4a'), file('Gone.json'), file('Bad.json'), file('Bad.webm')],
+      new Map([
+        ['Gone.json', meta('m_gone', 'Gone', '2026-01-01T00:00:00.000Z', 'Gone.webm')],
+        ['Bad.json', '{ nope'],
+      ]),
+    );
+    const byTitle = new Map(memos.map((m) => [m.title, m]));
+    expect(byTitle.get('Loose')).toMatchObject({
+      status: 'no-metadata',
+      audioPath: '2026-01-02 0304 Loose.m4a',
+    });
+    expect(byTitle.get('Gone')).toMatchObject({ status: 'audio-missing', audioPath: null });
+    expect(byTitle.get('Bad')).toMatchObject({ status: 'unreadable', audioPath: 'Bad.webm' });
+    expect(memos).toHaveLength(3);
+  });
+
+  it('lists the bases a folder already uses', () => {
+    expect([...takenBases(['A.webm', 'A.json', 'Work/B.webm'], '')]).toEqual(['a']);
+  });
+});
+
+describe('peaks (PRD §3.2)', () => {
+  it('maps −60…0 dBFS to 0…255', () => {
+    expect(levelByte(0)).toBe(0);
+    expect(levelByte(1)).toBe(255);
+    expect(levelByte(0.001)).toBe(0);
+    expect(levelByte(Math.pow(10, -30 / 20))).toBe(128);
+  });
+
+  it('takes the loudest sample of each part', () => {
+    const samples = new Float32Array(800);
+    samples[401] = -1;
+    const peaks = computePeaks(samples, 4);
+    expect([...peaks]).toEqual([0, 0, 255, 0]);
+  });
+
+  it('round-trips base64', () => {
+    for (const n of [0, 1, 2, 3, 400]) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 37) & 0xff);
+      expect(fromBase64(toBase64(bytes))).toEqual(bytes);
+    }
+    expect(toBase64(Uint8Array.from([0xfb, 0xff]))).toBe('+/8=');
+  });
+});
+
+describe('formatting (PRD §6.2)', () => {
+  it('formats durations', () => {
+    expect(formatDuration(48_210)).toBe('0:48');
+    expect(formatDuration(725_000)).toBe('12:05');
+    expect(formatDuration(3_729_000)).toBe('1:02:09');
+  });
+
+  it('formats list dates relative to now', () => {
+    const now = new Date('2026-11-19T15:00:00Z');
+    const f = (iso: string) => formatListDate(new Date(iso), now, 'en-GB', 'UTC');
+    expect(f('2026-11-19T14:32:00Z')).toBe('Today 14:32');
+    expect(f('2026-11-18T23:59:00Z')).toBe('Yesterday');
+    expect(f('2026-11-14T10:00:00Z')).toBe('Saturday');
+    expect(f('2026-11-12T10:00:00Z')).toBe('12 Nov 2026');
+  });
+});

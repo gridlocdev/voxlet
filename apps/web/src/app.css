@@ -1,0 +1,300 @@
+/* The window's layout: toolbar, memo list, player and status bar (PRD §6). Tokens and shared components are in @voxlet/ui. */
+.vx-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Toolbar (§6.1) */
+.vx-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--vx-toolbar);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--vx-line);
+  background: var(--vx-window);
+}
+.vx-toolbar-space {
+  flex: 1;
+}
+.vx-folder-name {
+  margin: 0;
+  overflow: hidden;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vx-record {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--vx-line-strong);
+  border-radius: 50%;
+  background: var(--vx-raised);
+  cursor: pointer;
+}
+.vx-record:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.vx-record-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vx-record);
+  transition:
+    border-radius 0.15s,
+    width 0.15s,
+    height 0.15s;
+}
+.vx-recording .vx-record-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.vx-rec-time {
+  min-width: 56px;
+  color: var(--vx-record);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.vx-level {
+  width: 80px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--vx-line);
+}
+.vx-level > span {
+  display: block;
+  height: 100%;
+  background: var(--vx-record);
+  transform-origin: left;
+}
+
+/*
+ * Unified toolbar (desktop app on macOS, §18): the window has no title bar, so the toolbar is the title bar.
+ * It leaves room for the traffic lights and drags the window; anything clickable in it opts out.
+ */
+.vx-unified .vx-toolbar {
+  padding-left: 84px;
+  -webkit-app-region: drag;
+}
+.vx-unified.vx-fullscreen .vx-toolbar {
+  padding-left: 12px;
+}
+.vx-unified :is(button, input, select, textarea, a, [role='menu'], [role='dialog']) {
+  -webkit-app-region: no-drag;
+}
+
+/* Memo list (§6.2) */
+.vx-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--vx-grid);
+}
+.vx-list-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vx-text-3);
+}
+.vx-memos {
+  outline: none;
+}
+.vx-memo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--vx-line-soft);
+  cursor: default;
+}
+.vx-memo:hover {
+  background: var(--vx-hover);
+}
+.vx-memo[aria-selected='true'] {
+  background: var(--vx-accent-soft);
+}
+.vx-memos:focus-visible .vx-memo[aria-selected='true'] {
+  box-shadow: inset 3px 0 0 var(--vx-accent);
+}
+.vx-memo-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vx-memo-title {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vx-memo-meta {
+  display: flex;
+  gap: 8px;
+  color: var(--vx-text-2);
+  font-size: 12px;
+}
+.vx-memo-folder {
+  color: var(--vx-text-3);
+}
+.vx-memo-problem {
+  color: var(--vx-danger);
+}
+.vx-memo-wave {
+  flex: none;
+  width: 120px;
+  height: 24px;
+}
+.vx-memo-duration {
+  flex: none;
+  min-width: 48px;
+  color: var(--vx-text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Waveform */
+.vx-wave {
+  display: block;
+}
+.vx-wave-rest {
+  fill: var(--vx-text-3);
+}
+.vx-wave-played {
+  fill: var(--vx-accent);
+}
+
+/* Player (§6.3) */
+.vx-player {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--vx-line);
+  background: var(--vx-window);
+}
+.vx-player-empty {
+  padding: 0;
+  border-top: 0;
+}
+.vx-player-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vx-scrubber {
+  position: relative;
+  height: 40px;
+}
+.vx-scrubber .vx-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.vx-scrubber input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.vx-scrubber:has(input:focus-visible) {
+  outline: 2px solid var(--vx-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.vx-player-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vx-player-buttons {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.vx-play {
+  width: 36px;
+  height: 36px;
+}
+.vx-time {
+  min-width: 56px;
+  color: var(--vx-text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vx-time-left {
+  text-align: right;
+}
+.vx-speed {
+  width: auto;
+}
+.vx-player-error {
+  margin: 0;
+  color: var(--vx-danger);
+  font-size: 12px;
+}
+
+/* Status bar (§13) */
+.vx-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--vx-status);
+  padding: 0 12px;
+  border-top: 1px solid var(--vx-line);
+  background: var(--vx-window);
+  font-size: 12px;
+}
+.vx-where {
+  flex: none;
+  color: var(--vx-text-2);
+}
+.vx-count {
+  color: var(--vx-text-3);
+}
+.vx-notice {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.vx-notice > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vx-notice-error > span {
+  color: var(--vx-danger);
+  font-weight: 550;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-record-dot {
+    transition: none;
+  }
+}

@@ -1,0 +1,38 @@
+# Voxlet
+
+Voice memos on plain audio files. Voxlet records from the microphone, lists your memos with their waveforms and plays them back, in the browser or as a desktop app. Every memo is an ordinary audio file in a folder you choose, so any other app can open it.
+
+- **Record** with one key (⌘N), pause and resume, and see the level as you go.
+- **Find and play** memos from a keyboard-first list: Space plays, ← and → skip 15 seconds, [ and ] change the speed.
+- **Plain files**: Opus in WebM with a small JSON file beside it, named by date, time and title.
+
+Planned for 1.0: trimming, rename and trash, folders and search, syncing with a NAS, and local transcription with whisper.cpp.
+
+## Getting started
+
+You need Node 22.18 or later and [just](https://github.com/casey/just).
+
+```bash
+just setup
+```
+
+```bash
+just web
+```
+
+Open http://localhost:5173. Memos stay in that browser's own storage. For the desktop app, which keeps memos in a folder (Documents/Voxlet by default):
+
+```bash
+just desktop
+```
+
+## Learn more
+
+- [Features](docs/features.md)
+- [Controls](docs/controls.md)
+- [Product spec](docs/plans/prd.md) and [the plan to 1.0](docs/plans/1-voxlet-1.0.md)
+- [CHANGELOG](CHANGELOG.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

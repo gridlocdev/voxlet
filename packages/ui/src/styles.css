@@ -1,0 +1,430 @@
+/*
+ * Voxlet: theme tokens and the shared component styles (PRD §21). Light by default; [data-theme] or the
+ * system picks dark. The chrome is layered greys and the list is the lightest surface, so colour comes only
+ * from the one accent and the red of recording.
+ */
+:root {
+  --vx-window: #f3f3f4;
+  --vx-sidebar: #f7f7f8;
+  --vx-grid: #ffffff;
+  --vx-raised: #ffffff;
+  --vx-hover: rgba(0, 0, 0, 0.05);
+  --vx-pressed: rgba(0, 0, 0, 0.09);
+  --vx-line: #e7e7e9;
+  --vx-line-soft: #f1f1f3;
+  --vx-line-strong: #d0d0d4;
+  --vx-text: #1d1d1f;
+  --vx-text-2: #5f6068;
+  --vx-text-3: #8e8f97;
+  --vx-accent: var(--vx-accent-light);
+  --vx-accent-soft: color-mix(in srgb, var(--vx-accent) 14%, transparent);
+  --vx-accent-text: #ffffff;
+  --vx-record: #e5484d;
+  --vx-danger: #d13438;
+  --vx-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --vx-backdrop: rgba(0, 0, 0, 0.28);
+  color-scheme: light;
+  --vx-radius: 6px;
+  --vx-toolbar: 52px;
+  --vx-title-size: 20px;
+  --vx-status: 24px;
+  --vx-sidebar-width: 240px;
+  --vx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+:root {
+  --vx-accent-light: #1f6fe5;
+  --vx-accent-dark: #4c8dff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --vx-window: #232325;
+    --vx-sidebar: #1f1f21;
+    --vx-grid: #1a1a1b;
+    --vx-raised: #2b2b2e;
+    --vx-hover: rgba(255, 255, 255, 0.06);
+    --vx-pressed: rgba(255, 255, 255, 0.1);
+    --vx-line: #303033;
+    --vx-line-soft: #262628;
+    --vx-line-strong: #46464a;
+    --vx-text: #ececee;
+    --vx-text-2: #a8a8b0;
+    --vx-text-3: #7c7c85;
+    --vx-accent: var(--vx-accent-dark);
+    --vx-accent-soft: color-mix(in srgb, var(--vx-accent) 24%, transparent);
+    --vx-accent-text: #ffffff;
+    --vx-record: #ff6369;
+    --vx-danger: #ff6b6b;
+    --vx-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --vx-backdrop: rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+  --vx-window: #232325;
+  --vx-sidebar: #1f1f21;
+  --vx-grid: #1a1a1b;
+  --vx-raised: #2b2b2e;
+  --vx-hover: rgba(255, 255, 255, 0.06);
+  --vx-pressed: rgba(255, 255, 255, 0.1);
+  --vx-line: #303033;
+  --vx-line-soft: #262628;
+  --vx-line-strong: #46464a;
+  --vx-text: #ececee;
+  --vx-text-2: #a8a8b0;
+  --vx-text-3: #7c7c85;
+  --vx-accent: var(--vx-accent-dark);
+  --vx-accent-soft: color-mix(in srgb, var(--vx-accent) 24%, transparent);
+  --vx-accent-text: #ffffff;
+  --vx-record: #ff6369;
+  --vx-danger: #ff6b6b;
+  --vx-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --vx-backdrop: rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    /* None at all: a 0.01 ms transition still turns every style change into an animation, which a paused clock
+       never finishes. */
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  font: 13px/1.4 var(--vx-font);
+  color: var(--vx-text);
+  background: var(--vx-window);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--vx-accent);
+  outline-offset: 1px;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 5px;
+  border: 1px solid var(--vx-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 11px/1.6 var(--vx-font);
+  text-align: center;
+  color: var(--vx-text-2);
+  background: var(--vx-raised);
+}
+.vx-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.vx-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.vx-visually-hidden,
+.vx-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Buttons */
+.vx-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--vx-radius);
+  background: none;
+  color: var(--vx-text-2);
+  cursor: pointer;
+}
+.vx-icon-button:hover {
+  background: var(--vx-hover);
+  color: var(--vx-text);
+}
+.vx-icon-button:active {
+  background: var(--vx-pressed);
+}
+.vx-icon-button.vx-small {
+  width: 20px;
+  height: 20px;
+}
+.vx-icon-button.vx-small .vx-icon {
+  width: 13px;
+  height: 13px;
+}
+.vx-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--vx-line-strong);
+  border-radius: var(--vx-radius);
+  background: var(--vx-raised);
+  cursor: pointer;
+  font-weight: 500;
+}
+.vx-button:hover {
+  background: color-mix(in srgb, var(--vx-raised) 92%, var(--vx-text));
+}
+.vx-button-primary {
+  border-color: var(--vx-accent);
+  background: var(--vx-accent);
+  color: var(--vx-accent-text);
+}
+.vx-button-primary:hover {
+  background: color-mix(in srgb, var(--vx-accent) 88%, #000);
+}
+.vx-button-danger {
+  border-color: var(--vx-danger);
+  background: var(--vx-danger);
+  color: #fff;
+}
+.vx-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vx-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.vx-link-button:hover {
+  text-decoration: underline;
+}
+
+/* Segmented control (the view switcher, Settings choices) */
+.vx-segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 7px;
+  background: var(--vx-pressed);
+}
+.vx-segmented button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--vx-text-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+.vx-segmented button:hover {
+  color: var(--vx-text);
+}
+.vx-segmented button[aria-pressed='true'],
+.vx-segmented button[aria-checked='true'] {
+  background: var(--vx-raised);
+  color: var(--vx-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* Dialogs */
+.vx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--vx-backdrop);
+}
+.vx-backdrop-top {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.vx-dialog:focus {
+  outline: none;
+}
+.vx-dialog {
+  width: 440px;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--vx-raised);
+  box-shadow: var(--vx-shadow);
+}
+.vx-dialog-wide {
+  width: 660px;
+}
+.vx-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.vx-dialog h2 {
+  margin: 0;
+  padding: 18px 20px 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.vx-dialog-body {
+  padding: 10px 20px;
+  overflow-y: auto;
+}
+.vx-dialog-body p {
+  margin: 0 0 10px;
+}
+.vx-choices {
+  margin: 0;
+  padding-left: 18px;
+}
+.vx-choices li {
+  margin-bottom: 6px;
+}
+.vx-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 18px;
+}
+.vx-field {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.vx-field > span {
+  color: var(--vx-text-2);
+  text-align: right;
+}
+.vx-field select,
+.vx-field input:not([type='checkbox']) {
+  justify-self: start;
+  min-width: 160px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--vx-line-strong);
+  border-radius: var(--vx-radius);
+  background: var(--vx-grid);
+}
+.vx-field input[type='checkbox'] {
+  justify-self: start;
+  margin: 0;
+}
+
+/* Command menu */
+.vx-palette {
+  width: 560px;
+  overflow: hidden;
+}
+.vx-palette input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--vx-line);
+  background: none;
+  font-size: 15px;
+  outline: none;
+}
+.vx-palette ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.vx-palette li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.vx-palette li[aria-selected='true'] {
+  background: var(--vx-accent-soft);
+}
+.vx-palette li.vx-disabled {
+  opacity: 0.45;
+}
+.vx-palette-title {
+  flex: 1;
+}
+.vx-palette-group {
+  color: var(--vx-text-3);
+  font-size: 12px;
+}
+.vx-palette-empty {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--vx-text-2);
+}
+
+/* Keyboard Shortcuts */
+.vx-shortcuts {
+  columns: 2 260px;
+  column-gap: 28px;
+}
+.vx-shortcuts section {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+.vx-shortcuts h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--vx-text-2);
+}
+.vx-shortcuts dl {
+  margin: 0;
+}
+.vx-shortcut {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.vx-shortcut dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.vx-way {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.vx-or {
+  color: var(--vx-text-3);
+  font-size: 11px;
+  margin-right: 2px;
+}

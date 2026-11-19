@@ -1,0 +1,187 @@
+# Voxlet — run `just` to list recipes.
+set shell := ["bash", "-cu"]
+
+app_name := "Voxlet"
+release := "apps/desktop/release"
+
+default:
+    @just --list --unsorted
+
+# ── Run (dev) ─────────────────────────────────────────────────────────────
+
+# Web client dev server (http://localhost:5173). Memos stay in that browser's own storage.
+[group('run')]
+run-web:
+    pnpm --filter @voxlet/web dev
+
+# Desktop app in dev mode (builds the web client first).
+[group('run')]
+run-desktop: build-web
+    pnpm --filter @voxlet/desktop start
+
+# Desktop app with no window or Dock icon, on throwaway data in ./.headless-data, with DevTools on port 9335.
+[group('run')]
+run-desktop-headless dir=(justfile_directory() / ".headless-data"): build-desktop
+    mkdir -p "{{ dir }}"
+    cd apps/desktop && VOXLET_HEADLESS=1 VOXLET_USER_DATA="{{ dir }}" pnpm exec electron . --remote-debugging-port=9335
+
+# The built web client, as it is served (http://localhost:4173).
+[group('run')]
+preview-web: build-web
+    pnpm --filter @voxlet/web preview
+
+# ── Build and package ─────────────────────────────────────────────────────
+
+# Build everything: the web client and the desktop app.
+[group('build')]
+build:
+    pnpm build
+
+# Build the web client into apps/web/dist.
+[group('build')]
+build-web:
+    pnpm --filter @voxlet/web build
+
+# Build the desktop app's main process and copy the web client into apps/desktop/out.
+[group('build')]
+build-desktop: build-web
+    pnpm --filter @voxlet/desktop build
+
+# Render the app icon (assets/icon.svg) into apps/desktop/build; commit what it writes. Needs Inkscape and macOS.
+[group('build')]
+icons:
+    scripts/make-icons.sh
+
+# Package the desktop app for this OS into apps/desktop/release (.dmg and .zip on macOS).
+[group('build')]
+package-desktop: build-web
+    pnpm --filter @voxlet/desktop package
+
+# Package an unpacked app only (faster; for local testing).
+[group('build')]
+package-desktop-dir: build-web
+    pnpm --filter @voxlet/desktop package --dir
+
+# Package and install into /Applications (macOS). The old copy goes to the Trash.
+[group('build')]
+[macos]
+install-desktop: package-desktop-dir
+    #!/usr/bin/env bash
+    set -euo pipefail
+    target="/Applications/{{ app_name }}.app"
+    built=$(ls -d "{{ release }}"/mac*/"{{ app_name }}.app" | head -1)
+    # Anchored, so a shell command that merely mentions the path does not count.
+    if pgrep -f "^$target/Contents/MacOS/" >/dev/null; then
+      echo "{{ app_name }} is running — quit it first, then run this again." >&2
+      exit 1
+    fi
+    trashed=""
+    if [ -d "$target" ]; then
+      trashed="$HOME/.Trash/{{ app_name }} $(date '+%Y-%m-%d %H.%M.%S').app"
+      mv "$target" "$trashed"
+      echo "Moved the old app to the Trash."
+    fi
+    ditto "$built" "$target"
+    lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+    # Only the installed copy should be registered with Launch Services.
+    "$lsregister" -u "$PWD/$built" 2>/dev/null || true
+    if [ -n "$trashed" ]; then "$lsregister" -u "$trashed" 2>/dev/null || true; fi
+    "$lsregister" -f "$target"
+    echo "Installed $target"
+
+# ── Quality ───────────────────────────────────────────────────────────────
+
+# Everything CI checks: format, lint, typecheck, tests, build.
+[group('quality')]
+check:
+    pnpm check
+
+# Run the tests once (pass a file or -t "name" to narrow them).
+[group('quality')]
+test *args:
+    pnpm vitest run {{ args }}
+
+# Run the tests in watch mode.
+[group('quality')]
+test-watch *args:
+    pnpm vitest {{ args }}
+
+# Lint with ESLint.
+[group('quality')]
+lint:
+    pnpm lint
+
+# Typecheck every package.
+[group('quality')]
+typecheck:
+    pnpm typecheck
+
+# Format every file.
+[group('quality')]
+fmt:
+    pnpm format
+
+# Check formatting without changing anything.
+[group('quality')]
+fmt-check:
+    pnpm format:check
+
+# Architecture rules only: layers, entry points, platform APIs, swallowed errors, file size. Part of `check`.
+[group('quality')]
+check-arch:
+    pnpm vitest run test/architecture.test.ts
+
+# Record today's architecture violations and exceptions (once, when adopting the rules; refuses after that).
+[group('quality')]
+arch-baseline:
+    ARCH_BASELINE=write pnpm vitest run test/architecture.test.ts
+
+# `just --list` shows only the last line of a recipe's comment, so the summary goes last.
+# `--project=web` with the `=`: `--project` takes several names, so `just e2e editing` would read "editing" as one.
+# `"$@"` keeps quoting, so `just e2e -g "two words"` stays one pattern.
+# Browser scenarios against the built client, with a fake microphone playing a generated tone.
+[group('quality')]
+[positional-arguments]
+e2e *args: build-web
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=web "$@"
+
+# Accept the current screenshots as the new baseline (macOS; look at the diff in .e2e-results first).
+[group('quality')]
+[positional-arguments]
+e2e-update *args: build-web
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=web --update-snapshots=changed "$@"
+
+# Drive the app headlessly for a quick look: just drive key:ControlOrMeta+KeyN shot:recording aria
+[group('quality')]
+[positional-arguments]
+drive *steps: build-web
+    node e2e/drive.ts "$@"
+
+# Desktop smoke test: the built Electron app, headless, with a throwaway profile.
+[group('quality')]
+e2e-desktop: build-desktop
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=desktop
+
+# ── Housekeeping ──────────────────────────────────────────────────────────
+
+# Install dependencies (pnpm via corepack).
+[group('housekeeping')]
+setup:
+    corepack enable
+    pnpm install
+
+# Remove build output.
+[group('housekeeping')]
+clean:
+    rm -rf apps/web/dist apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/voxlet-dev .headless-data .e2e-results .e2e-report .types-e2e .types-test
+    find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
+
+# Remove build output and every node_modules (run `just setup` after).
+[group('housekeeping')]
+clean-all: clean
+    find . -name node_modules -type d -prune -exec rm -rf {} +
+
+# Earlier names, kept so nothing that uses them breaks.
+alias web := run-web
+alias desktop := run-desktop
+alias package := package-desktop

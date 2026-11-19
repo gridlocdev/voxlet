@@ -1,0 +1,34 @@
+appId: dev.gridloc.voxlet
+productName: Voxlet
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  # The window icon on Linux and Windows (macOS takes the bundle's icon.icns).
+  - build/icon.png
+asar: true
+# One naming scheme on every system: Voxlet-1.0.0-mac-arm64.dmg, Voxlet-1.0.0-win-x64.exe, …
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+mac:
+  icon: build/icon.icns
+  category: public.app-category.productivity
+  target: [dmg, zip]
+  hardenedRuntime: true
+  # The hardened runtime blocks the microphone unless the app says it records audio (PRD §5.2).
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: Voxlet records voice memos from your microphone.
+  # Ad-hoc signature, so Apple silicon will run a local build. Swap for a Developer ID to distribute.
+  identity: '-'
+linux:
+  icon: build/icon.png
+  target: [AppImage]
+  # The package name (@voxlet/desktop) isn't a usable file name.
+  executableName: voxlet
+  category: Office
+win:
+  icon: build/icon.ico
+  target: [nsis]
