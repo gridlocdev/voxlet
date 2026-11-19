@@ -10,6 +10,11 @@ const PROBLEMS: Readonly<Record<Memo['status'], string | null>> = {
   newer: 'Made by a newer Voxlet',
 };
 
+/** Keeps the selected row on screen as ↑ and ↓ move it: Preact calls this when the row becomes the selected one. */
+function reveal(row: HTMLElement | null): void {
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
 /** The memo list (PRD §6.2): newest first, one focus stop, the selection moved by ↑ and ↓. */
 export function MemoList({ app }: { readonly app: AppController }) {
   const memos = app.memos.value;
@@ -39,6 +44,7 @@ export function MemoList({ app }: { readonly app: AppController }) {
               id={`vx-memo-${m.key}`}
               role="option"
               aria-selected={m.key === selected}
+              ref={m.key === selected ? reveal : null}
               class="vx-memo"
               onClick={() => void app.select(m.key)}
               onDblClick={() => void app.playPause()}

@@ -80,6 +80,22 @@ test.describe('The memo list', () => {
     await expect(page.locator('.vx-player-title')).toHaveText('Groceries');
   });
 
+  test('↓ keeps the selected memo in view in a long list', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 360 });
+    await openApp(page);
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      title: `Memo ${String(i + 1).padStart(2, '0')}`,
+      created: new Date(Date.UTC(2026, 10, 17, 9, 59 - i)).toISOString(),
+      seconds: 2,
+    }));
+    await putMemos(page, many);
+    await expect(page.getByRole('option')).toHaveCount(30);
+    for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown');
+    const row = page.locator('[role=option][aria-selected=true]');
+    await expect(row).toContainText('Memo 25');
+    await expect(row).toBeInViewport();
+  });
+
   test('a click selects a memo', async ({ page }) => {
     await openApp(page);
     await putMemos(page, MEMOS);
