@@ -32,3 +32,15 @@ linux:
 win:
   icon: build/icon.ico
   target: [nsis]
+# Switches baked into the packaged Electron binary: it runs only this app's code, and can't be turned into a
+# plain Node.js or debugged from outside.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  # The ad-hoc signature above is made again after the fuses change the binary.
+  resetAdHocDarwinSignature: true
