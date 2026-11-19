@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Library, MemoryStore } from '@voxlet/ui';
 import { nativeMenu } from '../src/index.ts';
 import { makeApp, noFolders, record } from './helpers.ts';
 
@@ -43,6 +44,19 @@ describe('recording (PRD §5)', () => {
     expect(t.app.unsaved.value).toEqual([]);
     expect(t.app.memos.value.map((m) => m.title)).toEqual(['New Recording']);
     expect(await t.app.whenSaved()).toBe(true);
+  });
+
+  it('saves into the folder the recording started in, even if another opened since', async () => {
+    const t = await makeApp();
+    await t.app.toggleRecording();
+    t.mic.advance(2000);
+    const other = new MemoryStore('Other');
+    t.app.attach(new Library(other));
+    await t.app.toggleRecording();
+    expect(t.app.unsaved.value).toEqual([]);
+    expect((await t.store.list('')).length).toBeGreaterThan(0);
+    expect(await other.list('')).toEqual([]);
+    expect(t.app.notice.value?.text).toBe('Saved into “Memos”.');
   });
 
   it('closing saves the recording in progress, then lets the window close', async () => {

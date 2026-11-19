@@ -125,6 +125,8 @@ export class AppController {
   #loading = 0;
   /** The stop and save under way, from stop() until the files are written or the recording is kept unsaved. */
   #stopping: Promise<void> | null = null;
+  /** The folder the recording in progress goes to: the one open when it started. */
+  #target: Library | null = null;
   /** Every stop and save under way; closing waits for all of them. */
   readonly #pending = new Set<Promise<void>>();
 
@@ -244,6 +246,7 @@ export class AppController {
     this.player.pause();
     const s = this.settings.peek();
     try {
+      this.#target = this.library.peek();
       await this.recorder.start({
         deviceId: s.inputDevice,
         echoCancellation: s.echoCancellation,
@@ -293,6 +296,8 @@ export class AppController {
   }
 
   async #stopAndSave(reason?: string): Promise<void> {
+    const target = this.#target;
+    this.#target = null;
     let recording;
     try {
       recording = await this.recorder.stop();
@@ -304,15 +309,16 @@ export class AppController {
       this.say('Recording too short.');
       return;
     }
-    await this.#save(recording, reason);
+    await this.#save(recording, reason, target);
   }
 
   /** Saves one recording; on failure keeps it with Try Again, so nothing recorded is lost. */
-  async #save(recording: Recording, reason?: string): Promise<boolean> {
+  async #save(recording: Recording, reason?: string, target?: Library | null): Promise<boolean> {
     const keep = () => {
       if (!this.unsaved.peek().includes(recording)) this.unsaved.value = [...this.unsaved.peek(), recording];
     };
-    const library = this.library.peek();
+    // Try Again saves into the folder open now; a fresh recording into the one it was started in.
+    const library = target ?? this.library.peek();
     if (!library) {
       keep();
       this.#sayUnsaved('no memo folder is open');
@@ -321,6 +327,10 @@ export class AppController {
     try {
       const key = await library.save(recording, this.timeZone ? { timeZone: this.timeZone } : {});
       this.unsaved.value = this.unsaved.peek().filter((r) => r !== recording);
+      if (library !== this.library.peek()) {
+        this.say(`Saved into “${library.store.name}”.`);
+        return true;
+      }
       await this.select(key);
       const title = library.find(key)?.title ?? 'the recording';
       if (reason) this.say(reason, { sticky: true });
