@@ -43,6 +43,8 @@ test.describe('Editing memos', () => {
 
     await page.keyboard.press('ControlOrMeta+Backspace');
     await page.keyboard.press('ControlOrMeta+KeyK');
+    // The field takes the keyboard a frame after the menu shows.
+    await expect(page.getByRole('combobox', { name: 'Type a command…' })).toBeFocused();
     await page.keyboard.type('Recently Deleted');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Recently Deleted' });
