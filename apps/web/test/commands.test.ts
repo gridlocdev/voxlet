@@ -289,6 +289,20 @@ describe('the menu bar (PRD §17)', () => {
     expect(enabled).toEqual(['app.settings']);
   });
 
+  it('names plain keys the way each system does', async () => {
+    const t = await makeApp();
+    const item = (mac: boolean) =>
+      nativeMenu(t.catalog, mac)
+        .flatMap((m) => ('submenu' in m ? (m.submenu ?? []) : []))
+        .find((i) => 'command' in i && i.command === 'playback.back');
+    const label = (mac: boolean) => {
+      const found = item(mac);
+      return found && 'label' in found ? found.label : undefined;
+    };
+    expect(label(true)).toBe('Back 15 Seconds\t←');
+    expect(label(false)).not.toContain('←');
+  });
+
   it('has no Open Memo Folder in the browser', async () => {
     const t = await makeApp();
     expect(t.catalog.get('file.openFolder')).toBeUndefined();

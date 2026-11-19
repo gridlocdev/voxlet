@@ -8,6 +8,7 @@ import {
   type NativeMenuItem,
   type Shortcut,
   debounce,
+  isMac,
 } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 
@@ -30,10 +31,10 @@ function accelerator(s: Shortcut | undefined): string | undefined {
   return s && (s.mod || s.ctrl) ? toAccelerator(s) : undefined;
 }
 
-function item(catalog: CommandCatalog, c: Command): NativeMenuItem {
+function item(catalog: CommandCatalog, c: Command, mac: boolean): NativeMenuItem {
   const chord = c.sequences.find((s) => s.length === 1 && accelerator(s[0]));
   const accel = chord ? accelerator(chord[0]) : undefined;
-  const keys = accel ? '' : catalog.keys(c, true).join(' ');
+  const keys = accel ? '' : catalog.keys(c, mac).join(' ');
   return {
     label: keys ? `${c.title}\t${keys}` : c.title,
     command: c.id,
@@ -45,13 +46,13 @@ function item(catalog: CommandCatalog, c: Command): NativeMenuItem {
 }
 
 /** The menu bar: one menu per command group, in catalog order, with each command's current state. */
-export function nativeMenu(catalog: CommandCatalog): NativeMenuItem[] {
+export function nativeMenu(catalog: CommandCatalog, mac = isMac): NativeMenuItem[] {
   return COMMAND_GROUPS.map((group) => {
     const items: NativeMenuItem[] = [];
     for (const c of catalog.all) {
       if (c.group !== group || c.hidden || c.keysOnly) continue;
       if (BREAKS.has(c.id) && items.length > 0) items.push({ type: 'separator' });
-      items.push(item(catalog, c));
+      items.push(item(catalog, c, mac));
     }
     if (group === 'Edit')
       items.push(...(items.length > 0 ? [{ type: 'separator' as const }] : []), ...CLIPBOARD_ROLES);
