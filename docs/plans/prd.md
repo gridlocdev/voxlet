@@ -67,7 +67,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ### §3.3 Versions and atomic writes
 
 - Every read returns a version per file: SHA-256 of its bytes. Every write sends the version last read; a different version on disk fails with a conflict (§10).
-- Writes go to a temp file beside the target (`.<name>.<12 hex>.tmp`), are flushed and renamed over it. Listing a folder deletes temp files older than an hour, which only a crash mid-save leaves. A memo's files change in a fixed order so a crash leaves a listable memo: audio first, then `.txt`, then `.json` last (the `.json` names the audio it belongs to).
+- Writes go to a temp file beside the target (`.<name>.<12 hex>.tmp`), are flushed and renamed over it. A new file is hard-linked to its name instead, which the disk refuses when anything has that name by then, so a file another program made in the meantime is never replaced (where the disk can't hard-link, it checks and renames). Listing a folder deletes temp files older than an hour, which only a crash mid-save leaves. A memo's files change in a fixed order so a crash leaves a listable memo: audio first, then `.txt`, then `.json` last (the `.json` names the audio it belongs to).
 - Desktop, NAS server and CLI hold `.<base>.lock` beside the memo while checking versions and writing; a lock older than 10 s is taken over.
 
 ### §3.4 Scanning

@@ -30,6 +30,19 @@ describe('atomic files', () => {
     warn.mockRestore();
   });
 
+  it('makes a new file only if nothing has its name, whatever made it', async () => {
+    const file = path.join(dir, 'a.json');
+    await writeAtomic(file, 'mine', { exclusive: true });
+    expect(await readFile(file, 'utf8')).toBe('mine');
+    // Another program (a sync client, say) put a file there after Voxlet looked.
+    await writeFile(path.join(dir, 'b.json'), 'theirs');
+    await expect(writeAtomic(path.join(dir, 'b.json'), 'mine', { exclusive: true })).rejects.toMatchObject({
+      code: 'EEXIST',
+    });
+    expect(await readFile(path.join(dir, 'b.json'), 'utf8')).toBe('theirs');
+    expect((await readdir(dir)).sort()).toEqual(['a.json', 'b.json']);
+  });
+
   it('reads a missing file as nulls', async () => {
     expect(await readTextFile(path.join(dir, 'none.json'))).toEqual({ text: null, version: null });
   });

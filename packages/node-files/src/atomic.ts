@@ -4,7 +4,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { link, lstat, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 /** What a read found: the text and its version, or nulls when there is no file. */
@@ -61,11 +61,34 @@ async function renameRetrying(from: string, to: string): Promise<void> {
 /** Our own temp files, `.<name>.<12 hex>.tmp`: never listed, and left by a crash at worst. */
 export const TEMP_FILE = /^\..+\.[0-9a-f]{12}\.tmp$/;
 
+/** Errors from making a hard link that mean the file system can't, not that the name is taken. */
+const CANNOT_LINK = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EMLINK']);
+
+/** A new file's name, given to the finished temp file only if nothing has that name: never over another file. */
+async function placeNew(tmp: string, target: string): Promise<void> {
+  try {
+    await link(tmp, target);
+  } catch (e) {
+    if (!CANNOT_LINK.has(errorCode(e) ?? '')) throw e;
+    // No hard links here (FAT, some network shares): check, then rename, which a program racing us could beat.
+    if (await lstat(target).catch(() => null))
+      throw Object.assign(new Error(`${path.basename(target)} already exists`), { code: 'EEXIST' });
+    await renameRetrying(tmp, target);
+    return;
+  }
+  await rm(tmp, { force: true });
+}
+
 /**
  * Writes `data` (text as UTF-8, or bytes) to `file` atomically, creating the folder if needed. A symlinked file
- * keeps its link: the data replaces the file the link points at.
+ * keeps its link: the data replaces the file the link points at. With `exclusive`, the file must be new: a file
+ * that has the name by then, whatever made it, is left alone and the write fails with `EEXIST`.
  */
-export async function writeAtomic(file: string, data: string | Uint8Array): Promise<void> {
+export async function writeAtomic(
+  file: string,
+  data: string | Uint8Array,
+  opts: { readonly exclusive?: boolean } = {},
+): Promise<void> {
   const target = await realFile(file);
   const dir = path.dirname(target);
   await mkdir(dir, { recursive: true });
@@ -78,7 +101,8 @@ export async function writeAtomic(file: string, data: string | Uint8Array): Prom
     } finally {
       await handle.close();
     }
-    await renameRetrying(tmp, target);
+    if (opts.exclusive) await placeNew(tmp, target);
+    else await renameRetrying(tmp, target);
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;

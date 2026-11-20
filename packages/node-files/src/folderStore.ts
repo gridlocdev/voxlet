@@ -116,7 +116,12 @@ export class FolderStore {
         throw new FolderError('deleted', `“${name}” was deleted since it was read.`);
       if (opts.expected !== undefined && version !== opts.expected)
         throw new FolderError('changed', `“${name}” changed since it was read.`);
-      await writeAtomic(file, bytes);
+      await writeAtomic(file, bytes, { exclusive: opts.create }).catch((e: unknown) => {
+        // Something other than Voxlet made the file since the check above.
+        if ((e as NodeJS.ErrnoException).code === 'EEXIST')
+          throw new FolderError('exists', `“${name}” already exists.`);
+        throw e;
+      });
       return versionOf(bytes);
     });
   }
