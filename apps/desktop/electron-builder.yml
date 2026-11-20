@@ -15,14 +15,17 @@ mac:
   icon: build/icon.icns
   category: public.app-category.productivity
   target: [dmg, zip]
-  hardenedRuntime: true
+  # Ad-hoc signature, so Apple silicon will run a local build. Swap for a Developer ID to distribute.
+  identity: '-'
+  # Off while the signature is ad-hoc: the hardened runtime only loads frameworks signed by the app's own team, and
+  # ad-hoc code has no team, so the app would die at launch ("Library not loaded: … Electron Framework"). Turn it on
+  # with a Developer ID (notarizing needs it).
+  hardenedRuntime: false
   # The hardened runtime blocks the microphone unless the app says it records audio (PRD §5.2).
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     NSMicrophoneUsageDescription: Voxlet records voice memos from your microphone.
-  # Ad-hoc signature, so Apple silicon will run a local build. Swap for a Developer ID to distribute.
-  identity: '-'
 linux:
   icon: build/icon.png
   target: [AppImage]
