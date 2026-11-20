@@ -20,7 +20,7 @@ The selected memo loads into the player. **Space** plays and pauses, **←** and
 
 ## Folders and search
 
-The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders and Recently Deleted. **⇧⌘N** makes a folder and lets you name it; double-click a folder to rename it, or delete it from ⌘K (its memos go to Recently Deleted). **⇧⌘M**, or dragging a memo onto a folder, moves its files there. New recordings go into the folder shown. **⌘F** searches the list shown by title and transcript: every word must match, whatever the case or accents, and **Esc** clears it. Undo covers moves and folder changes.
+The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders and Recently Deleted. **⇧⌘N** makes a folder and lets you name it; double-click a folder to rename it, or delete it from ⌘K (its memos go to Recently Deleted). **⇧⌘M**, or dragging a memo onto a folder, moves its files there; type a name no folder has in **⇧⌘M** to make that folder and move the memo into it. New recordings go into the folder shown. **⌘F** searches the list shown by title and transcript: every word must match, whatever the case or accents, and **Esc** clears it. Undo covers moves and folder changes.
 
 ## Transcription
 

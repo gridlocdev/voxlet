@@ -171,7 +171,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ## §11 Folders
 
 - **New Folder** (⌘⇧N) in the sidebar creates a subfolder, named in place ("New Folder", numbered). **Rename Folder** renames the directory. **Delete Folder** moves its memos to the trash (asks first: "Delete <folder> and its N recordings?"), then removes the empty directory.
-- **Move to Folder…** (⌘⇧M, the context menu, or dragging a row onto a sidebar folder) moves the memo's files, renaming with ` 2` if the base is taken there.
+- **Move to Folder…** (⌘⇧M, the context menu, or dragging a row onto a sidebar folder) moves the memo's files, renaming with ` 2` if the base is taken there. Typing a name no folder has offers **New Folder “<name>”** last in the list; picking it makes the folder and moves the memo into it, and Undo moves the memo back and removes the folder.
 - 1.0 status: built, each with Undo (§13). A move writes the new metadata before removing the old, and puts every file back if a step fails. Rename Folder moves the folder's files into a new directory (a case-only rename goes through `.voxlet/renaming`) and refuses a folder with subfolders in it. Delete Folder keeps the folder when files other than memos (or `.DS_Store`, `Thumbs.db`, `desktop.ini`) are left, and says so. A move refused because the memo changed elsewhere (§10) says so and reads the folder again instead of opening the conflict dialog.
 
 ## §12 Sync (desktop ↔ NAS)

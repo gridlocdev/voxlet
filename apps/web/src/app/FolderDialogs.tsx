@@ -1,23 +1,30 @@
 import { useState } from 'preact/hooks';
-import { matchesWords, searchWords } from '@voxlet/core';
+import { folderName, matchesWords, nameKey, searchWords } from '@voxlet/core';
 import { Dialog, ListPopup } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import type { FolderDeletion } from './sidebar.ts';
 
-/** Move to Folder… (§11): Unfiled and every folder but the memo's own; typing narrows them. */
+/**
+ * Move to Folder… (§11): Unfiled and every folder but the memo's own; typing narrows them. A typed name no folder
+ * has is offered last as a new folder, so Enter on it makes the folder and moves the memo there.
+ */
 export function MoveDialog({ app }: { readonly app: AppController }) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const memo = app.selectedMemo.value;
   const folders = app.library.value?.folders.value ?? [];
   const words = searchWords(query);
-  const targets = [{ folder: '', label: 'Unfiled' }, ...folders.map((f) => ({ folder: f, label: f }))].filter(
-    (t) => t.folder !== memo?.folder && matchesWords(words, t.label),
-  );
+  const targets: { folder: string; label: string; create?: boolean }[] = [
+    { folder: '', label: 'Unfiled' },
+    ...folders.map((f) => ({ folder: f, label: f })),
+  ].filter((t) => t.folder !== memo?.folder && matchesWords(words, t.label));
+  const typed = folderName(query);
+  if (typed && !folders.some((f) => nameKey(f) === nameKey(typed)))
+    targets.push({ folder: typed, label: `New Folder “${typed}”`, create: true });
   const pick = (i: number) => {
     const target = targets[i];
     app.close();
-    if (target && memo) void app.sidebar.move(memo.key, target.folder);
+    if (target && memo) void app.sidebar.move(memo.key, target.folder, { create: target.create });
   };
   return (
     <ListPopup
@@ -36,7 +43,7 @@ export function MoveDialog({ app }: { readonly app: AppController }) {
     >
       {targets.map((t, i) => (
         <li
-          key={t.folder}
+          key={t.create ? `new:${t.folder}` : t.folder}
           id={`vx-palette-${i}`}
           role="option"
           aria-selected={i === index}

@@ -47,6 +47,22 @@ test.describe('Folders and search', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Move to Folder… with a new name makes that folder', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await memo(page, /Groceries/).click();
+    await page.keyboard.press('ControlOrMeta+Shift+KeyM');
+    await page.getByRole('combobox', { name: 'Move to folder…' }).fill('Errands');
+    await expect(page.getByRole('option', { name: 'New Folder “Errands”' })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.vx-status')).toContainText('Moved “Groceries” to “Errands”.');
+    await place(page, /^Errands/).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(memo(page, /Groceries/)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('Delete Folder asks, sends its memos to Recently Deleted, and Undo brings it back', async ({
     page,
   }) => {

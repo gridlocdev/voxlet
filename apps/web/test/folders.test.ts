@@ -73,6 +73,22 @@ describe('folders (PRD §11)', () => {
     expect(t.app.memos.value.find((m) => m.key === two.key)!.folder).toBe('Work');
   });
 
+  it('moves into a folder it makes, and Undo removes the folder again', async () => {
+    const t = await withMemos('One');
+    const key = t.app.memos.value[0]!.key;
+    await t.app.sidebar.move(key, 'Ideas', { create: true });
+    expect(t.app.library.value!.folders.value).toEqual(['Ideas']);
+    expect(t.app.memos.value[0]!.folder).toBe('Ideas');
+    expect(t.app.notice.value?.text).toBe('Moved “One” to “Ideas”.');
+    t.catalog.run('edit.undo');
+    await settle(t);
+    expect(t.app.memos.value[0]!.folder).toBe('');
+    expect(t.app.library.value!.folders.value).toEqual([]);
+    t.catalog.run('edit.redo');
+    await settle(t);
+    expect(t.app.memos.value[0]!.folder).toBe('Ideas');
+  });
+
   it('renames a folder, and Undo puts the old name back', async () => {
     const t = await withMemos('One');
     await t.app.sidebar.newFolder();

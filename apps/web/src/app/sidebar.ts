@@ -192,15 +192,19 @@ export class Sidebar {
 
   // ── Moving (§11) ────────────────────────────────────────────────────────
 
-  /** Move to Folder…, or a row dropped on a folder: the memo's files move there (`''` for Unfiled). */
-  move(key: string, folder: string): Promise<void> {
+  /**
+   * Move to Folder…, or a row dropped on a folder: the memo's files move there (`''` for Unfiled). With `create`,
+   * the folder is made first (Move to Folder… with a name no folder has), and Undo removes it again.
+   */
+  move(key: string, typed: string, options: { readonly create?: boolean } = {}): Promise<void> {
     const library = this.#host.library();
     const memo = library?.find(key);
-    if (!library || !memo || memo.folder === folder) return Promise.resolve();
+    if (!library || !memo || (!options.create && memo.folder === typed)) return Promise.resolve();
     const visible = this.visible.peek();
     const at = visible.indexOf(memo);
     const from = memo.folder;
     return this.#run(`move “${memo.title}”`, async () => {
+      const folder = options.create ? await library.makeFolder(typed) : typed;
       await this.#move(library, key, folder);
       // Moved out of the list on screen: the next one down is selected, as after a delete.
       if (this.#host.selected() === key && !this.visible.peek().some((m) => m.key === key)) {
@@ -212,8 +216,16 @@ export class Sidebar {
       });
       this.#host.record({
         label: 'Move',
-        undo: () => this.#move(library, key, from),
-        redo: () => this.#move(library, key, folder),
+        undo: async () => {
+          await this.#move(library, key, from);
+          if (!options.create) return;
+          await library.removeEmptyFolder(folder);
+          this.#follow(library);
+        },
+        redo: async () => {
+          if (options.create) await library.makeFolder(folder);
+          await this.#move(library, key, folder);
+        },
       });
     });
   }
