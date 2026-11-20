@@ -90,24 +90,18 @@ export async function writeAtomic(file: string, data: string | Uint8Array): Prom
 const CANNOT_FLUSH_FOLDER = new Set(['EINVAL', 'ENOTSUP', 'EISDIR', 'EBADF', 'EPERM', 'EACCES']);
 
 /**
- * Flushes a folder so a rename in it survives a crash. Windows can't open folders, and some file systems
- * (network shares, FAT) can't flush them; the rename has already happened either way, so those cases return
- * quietly. Any other error is thrown.
+ * Flushes a folder so a change in it survives a crash. It runs after the change has happened, so it never
+ * throws: a failure would report a save, move or delete that did happen as failed, and the caller would do it
+ * again. Windows can't open folders, and some file systems (network shares, FAT) can't flush them; those return
+ * quietly, and any other error is logged.
  */
 export async function syncFolder(dir: string): Promise<void> {
   if (process.platform === 'win32') return;
-  let handle;
-  try {
-    handle = await open(dir, 'r');
-  } catch (e) {
-    if (CANNOT_FLUSH_FOLDER.has(errorCode(e) ?? '')) return;
-    throw e;
-  }
-  try {
-    await handle.sync();
-  } catch (e) {
-    if (!CANNOT_FLUSH_FOLDER.has(errorCode(e) ?? '')) throw e;
-  } finally {
-    await handle.close();
-  }
+  const failed = (e: unknown) => {
+    if (!CANNOT_FLUSH_FOLDER.has(errorCode(e) ?? '')) console.warn(`Couldn’t flush the folder ${dir}:`, e);
+  };
+  const handle = await open(dir, 'r').catch(failed);
+  if (!handle) return;
+  await handle.sync().catch(failed);
+  await handle.close().catch(failed);
 }

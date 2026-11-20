@@ -1,8 +1,8 @@
 import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readTextFile, versionOf, writeAtomic } from '../src/index.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readTextFile, syncFolder, versionOf, writeAtomic } from '../src/index.ts';
 
 let dir: string;
 beforeEach(async () => {
@@ -20,6 +20,14 @@ describe('atomic files', () => {
     expect(read.text).toBe('{"voxlet":1}\n');
     expect(read.version).toBe(versionOf(read.text!));
     expect(await readdir(path.dirname(file))).toEqual(['memo.json']);
+  });
+
+  it('never fails a change because the folder flush after it failed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // The folder is gone by the time it is flushed (ENOENT): logged, not thrown.
+    await expect(syncFolder(path.join(dir, 'gone'))).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
   it('reads a missing file as nulls', async () => {
