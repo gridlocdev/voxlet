@@ -19,6 +19,11 @@ run-web:
 run-server dir: build-web build-server
     VOXLET_HOST="${VOXLET_HOST:-127.0.0.1}" node apps/server/out/main.js --dir "{{ dir }}"
 
+# The CLI over a memo folder (`just voxlet list --dir ~/Memos`). See docs/guides/cli.md.
+[group('run')]
+voxlet *args: build-cli
+    node apps/cli/bin/voxlet.mjs {{ args }}
+
 # The Docker image for a NAS (`--build-arg WHISPER=1` adds local transcription).
 [group('build')]
 docker-build *args:
@@ -56,6 +61,11 @@ build-web:
 [group('build')]
 build-server:
     pnpm --filter @voxlet/server build
+
+# Build the CLI into apps/cli/out.
+[group('build')]
+build-cli:
+    pnpm --filter @voxlet/cli build
 
 # Build the desktop app's main process and copy the web client into apps/desktop/out.
 [group('build')]
@@ -188,7 +198,7 @@ setup:
 # Remove build output.
 [group('housekeeping')]
 clean:
-    rm -rf apps/web/dist apps/server/out apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/voxlet-dev .headless-data .e2e-results .e2e-report .types-e2e .types-test
+    rm -rf apps/web/dist apps/server/out apps/cli/out apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/voxlet-dev .headless-data .e2e-results .e2e-report .types-e2e .types-test
     find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 
 # Remove build output and every node_modules (run `just setup` after).

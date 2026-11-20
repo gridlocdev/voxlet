@@ -9,6 +9,7 @@
     { "path": "apps/web" },
     { "path": "apps/desktop" },
     { "path": "apps/server" },
+    { "path": "apps/cli" },
     { "path": "test" },
     { "path": "e2e" }
   ]

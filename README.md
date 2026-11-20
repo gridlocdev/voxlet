@@ -30,6 +30,7 @@ just desktop
 
 - [Features](docs/features.md)
 - [Controls](docs/controls.md)
+- Guides: [NAS server](docs/guides/nas.md), [transcription](docs/guides/transcription.md), [the voxlet command](docs/guides/cli.md)
 - [Product spec](docs/plans/prd.md) and [the plan to 1.0](docs/plans/1-voxlet-1.0.md)
 - [CHANGELOG](CHANGELOG.md)
 

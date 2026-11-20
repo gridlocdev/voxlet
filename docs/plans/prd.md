@@ -142,7 +142,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - The previous audio goes to the trash first (§9) as `<base> (before trim <YYYY-MM-DD-HHmmss>).webm`, then the trimmed audio replaces it, then `durationMs` and `peaks` update. A trimmed memo with a transcript keeps it, with "The transcript is from before the trim." under it until transcribed again.
 - Undo (⌘Z) restores the previous audio from the trash.
 - A range shorter than 0.5 s can't be saved (the Trim button is disabled).
-- 1.0 status: trim, its trash copy and undo are built in the app. The new `peaks` are resampled from the stored ones, not decoded again. A trim marks the transcript `beforeTrim` in the `.json`, which shows the note; Undo of the trim restores the old transcript's mark. The CLI command waits on slice 10.
+- 1.0 status: trim, its trash copy and undo are built in the app. The new `peaks` are resampled from the stored ones, not decoded again. A trim marks the transcript `beforeTrim` in the `.json`, which shows the note; Undo of the trim restores the old transcript's mark. The CLI's `trim` does the same.
 
 ## §8 Rename and details
 
@@ -264,6 +264,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - `voxlet import <file…> [--folder <f>]`: copies audio in and writes metadata (§3.4).
 - `voxlet search <words>`.
 - Exit codes: 0 ok, 1 error, 2 bad usage, 3 conflict. `apps/cli/skill/SKILL.md` teaches an agent to use it.
+- 1.0 status: built (`docs/guides/cli.md`). A memo is named by its id, or by its title when exactly one memo has it. `recover` also takes the name it has in Recently Deleted. `import` takes the date and time from a `YYYY-MM-DD HHmm Title` name, else the file's modified time, and reads the length of WebM, WAV and MP4/M4A files (0 for Ogg and MP3, as for memos with no recorded length). `transcribe` finds the tools as the server does (`PATH`, `VOXLET_WHISPER_CLI`, `VOXLET_FFMPEG`, `VOXLET_WHISPER_MODEL`). `--json` works on `list`, `show` and `search`. Like the app, the CLI takes no `.lock` yet: the version checks catch a change made meanwhile and exit 3.
 
 ## §21 Look
 

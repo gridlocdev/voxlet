@@ -1,0 +1,26 @@
+{
+  "name": "@voxlet/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "voxlet: list, rename, move, trim, transcribe, import and search memos in a Voxlet folder from the terminal.",
+  "bin": {
+    "voxlet": "./bin/voxlet.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@voxlet/core": "workspace:*",
+    "@voxlet/node-files": "workspace:*",
+    "@voxlet/ui": "workspace:*",
+    "@preact/signals": "2.11.4"
+  },
+  "devDependencies": {
+    "vite": "8.3.5"
+  }
+}

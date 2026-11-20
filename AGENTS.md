@@ -1,6 +1,6 @@
 # Voxlet: notes for agents
 
-Voxlet records, lists and plays voice memos. Each memo is a plain audio file (Opus in WebM, or MP4 from Safari) with a small `.json` file beside it, named `YYYY-MM-DD HHmm Title`. One static web build runs in the browser and inside the Electron desktop app. A NAS server, sync, trimming, transcription with whisper.cpp and a CLI are planned.
+Voxlet records, lists and plays voice memos. Each memo is a plain audio file (Opus in WebM, or MP4 from Safari) with a small `.json` file beside it, named `YYYY-MM-DD HHmm Title`. One static web build runs in the browser and inside the Electron desktop app. A NAS server, sync, trimming, transcription with whisper.cpp and a `voxlet` CLI run on the same engine.
 
 Read these before you change anything:
 
@@ -17,6 +17,8 @@ Read these before you change anything:
 | `packages/ui` | The store interface and its browser adapters, the recorder, the player, settings, the command catalog, shared components. | core |
 | `apps/web` | The window: controller, commands, components, `main.tsx`. | core, ui |
 | `apps/desktop` | Electron main and preload, the bridge, the folder, microphone permission, packaging. | core, node-files |
+| `apps/server` | The NAS server: the web client and a file API over one folder, transcription jobs. | core, node-files, ui |
+| `apps/cli` | The `voxlet` command over a folder, and `skill/SKILL.md`, its guide for agents. | core, node-files, ui |
 
 `test/architecture.test.ts` enforces the layers and these rules, with a message that says what to do instead:
 

@@ -27,6 +27,7 @@ const LAYERS: Record<string, readonly string[]> = {
   'apps/web': ['packages/ui', 'packages/core'],
   'apps/desktop': ['packages/core', 'packages/node-files'],
   'apps/server': ['packages/core', 'packages/node-files', 'packages/ui'],
+  'apps/cli': ['packages/core', 'packages/node-files', 'packages/ui'],
 };
 
 /**

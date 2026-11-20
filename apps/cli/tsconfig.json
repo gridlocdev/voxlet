@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": ".types",
+    "rootDir": ".",
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
+  },
+  "include": ["src", "test", "vite.config.ts", "package.json"],
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/node-files" },
+    { "path": "../../packages/ui" }
+  ]
+}
