@@ -16,7 +16,7 @@ The selected memo loads into the player. **Space** plays and pauses, **←** and
 
 ## Editing memos
 
-**Enter**, or a double-click on a title, renames a memo in place; its files take the new name. **⌘⌫** moves it to Recently Deleted (in the sidebar), where it stays 30 days and can be recovered. **⌘T** trims a WebM memo: drag the start and end handles, play between them, then Trim; the old audio goes to Recently Deleted. **⌘Z** and **⇧⌘Z** undo and redo renames, deletes, trims, moves and folder changes. If another app changed a memo since Voxlet read it, Voxlet asks before writing: keep both, keep yours, or use theirs.
+**Enter**, or a double-click on a title, renames a memo in place; its files take the new name. Right-clicking a row opens a menu of what you can do with it. **⌘⌫** moves it to Recently Deleted (in the sidebar), where it stays 30 days and can be recovered. **⌘T** trims a WebM memo: drag the start and end handles, play between them, then Trim; the old audio goes to Recently Deleted. **⌘Z** and **⇧⌘Z** undo and redo renames, deletes, trims, moves and folder changes. If another app changed a memo since Voxlet read it, Voxlet asks before writing: keep both, keep yours, or use theirs.
 
 ## Folders and search
 

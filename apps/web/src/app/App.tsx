@@ -16,7 +16,7 @@ export function App({ app, catalog }: { readonly app: AppController; readonly ca
         {app.settings.value.sidebar && <Sidebar app={app} catalog={catalog} />}
         <div class="vx-main">
           <SearchBox app={app} />
-          <MemoList app={app} />
+          <MemoList app={app} catalog={catalog} />
         </div>
       </div>
       <PlayerBar app={app} catalog={catalog} />

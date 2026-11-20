@@ -172,7 +172,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - **New Folder** (⌘⇧N) in the sidebar creates a subfolder, named in place ("New Folder", numbered). **Rename Folder** renames the directory. **Delete Folder** moves its memos to the trash (asks first: "Delete <folder> and its N recordings?"), then removes the empty directory.
 - **Move to Folder…** (⌘⇧M, the context menu, or dragging a row onto a sidebar folder) moves the memo's files, renaming with ` 2` if the base is taken there.
-- 1.0 status: built, each with Undo (§13). A move writes the new metadata before removing the old, and puts every file back if a step fails. Rename Folder moves the folder's files into a new directory (a case-only rename goes through `.voxlet/renaming`) and refuses a folder with subfolders in it. Delete Folder keeps the folder when files other than memos (or `.DS_Store`, `Thumbs.db`, `desktop.ini`) are left, and says so. Row context menus aren't built yet, so Move to Folder… is in ⌘K, the Edit menu and ⌘⇧M. A move refused because the memo changed elsewhere (§10) says so and reads the folder again instead of opening the conflict dialog.
+- 1.0 status: built, each with Undo (§13). A move writes the new metadata before removing the old, and puts every file back if a step fails. Rename Folder moves the folder's files into a new directory (a case-only rename goes through `.voxlet/renaming`) and refuses a folder with subfolders in it. Delete Folder keeps the folder when files other than memos (or `.DS_Store`, `Thumbs.db`, `desktop.ini`) are left, and says so. A move refused because the memo changed elsewhere (§10) says so and reads the folder again instead of opening the conflict dialog.
 
 ## §12 Sync (desktop ↔ NAS)
 
@@ -206,7 +206,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - Result: `<base>.txt` written, `transcript` added to the `.json` (§3.2). Transcribing again replaces both. **Delete Transcript** removes them (undoable).
 - Browser-only mode (no NAS folder): **Transcribe** is disabled, with "Transcription needs the desktop app or the NAS server."
 - NAS server: transcription is available when the Docker image is built with `--build-arg WHISPER=1` (adds whisper.cpp and ffmpeg) and a model is mounted at `/models`. The browser client sends `POST /api/memos/<id>/transcribe` and polls its status.
-- 1.0 status: built in the desktop app and the NAS server (`docs/guides/transcription.md`). The desktop's main process runs the tools and hands the text back; the page writes `.txt` first, then the `.json`, with version checks. The server writes them itself, one job at a time, and keeps the last 100 jobs; `DELETE /api/jobs/<id>` cancels. The server takes `VOXLET_WHISPER_CLI`, `VOXLET_FFMPEG` and `VOXLET_WHISPER_MODEL`, and the first `ggml-*.bin` in `/models`. In a browser with no NAS server **Transcribe** stays enabled and says why it can't run, so it's found in ⌘K. Row context menus aren't built, so Transcribe is in ⌘K, the Edit menu and ⇧⌘T. The Docker image's `WHISPER` build arg isn't built yet. A transcription under way doesn't hold up closing the window; the desktop stops it on quit.
+- 1.0 status: built in the desktop app and the NAS server (`docs/guides/transcription.md`). The desktop's main process runs the tools and hands the text back; the page writes `.txt` first, then the `.json`, with version checks. The server writes them itself, one job at a time, and keeps the last 100 jobs; `DELETE /api/jobs/<id>` cancels. The server takes `VOXLET_WHISPER_CLI`, `VOXLET_FFMPEG` and `VOXLET_WHISPER_MODEL`, and the first `ggml-*.bin` in `/models`. In a browser with no NAS server **Transcribe** stays enabled and says why it can't run, so it's found in ⌘K. The Docker image's `WHISPER` build arg isn't built yet. A transcription under way doesn't hold up closing the window; the desktop stops it on quit.
 
 ## §16 Search
 
@@ -238,6 +238,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 | Keyboard Shortcuts                   | ⌘/       | Help     |
 
 - All of these come from one command catalog that feeds the keyboard, ⌘K, context menus, the native menu bar and the Keyboard Shortcuts window. Memo rows have a context menu: Play, Rename, Trim…, Move to Folder…, Transcribe, Show in Finder (desktop), Delete.
+- 1.0 status: the row menu is built with Play / Pause, Rename, Trim…, Move to Folder…, Transcribe and Delete; right-clicking a row selects it first. Show in Finder isn't built.
 
 ## §18 Where the folder lives
 

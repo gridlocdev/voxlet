@@ -30,6 +30,26 @@ test.describe('Editing memos', () => {
     await expect(memo(page, /Groceries/)).toBeVisible();
   });
 
+  test('a row’s right-click menu runs commands on that memo', async ({ page }) => {
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await memo(page, /Song idea/).click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: 'Memo' });
+    await expect(menu.getByRole('menuitem', { name: 'Play / Pause' })).toBeFocused();
+    await expect(memo(page, /Song idea/)).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(page.locator('.vx-memos')).toBeFocused();
+
+    await memo(page, /Song idea/).click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Rename' }).click();
+    const field = page.getByRole('textbox', { name: 'Title' });
+    await expect(field).toBeFocused();
+    await field.fill('Chorus');
+    await page.keyboard.press('Enter');
+    await expect(memo(page, /Chorus/)).toBeVisible();
+  });
+
   test('⌘⌫ deletes; Undo in the notice brings it back; Recently Deleted recovers', async ({ page }) => {
     await openApp(page);
     await putMemos(page, MEMOS);

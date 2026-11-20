@@ -1,5 +1,6 @@
 import { formatDuration, formatListDate, type Memo } from '@voxlet/core';
-import { LIVE_BARS } from '@voxlet/ui';
+import { useRef, useState } from 'preact/hooks';
+import { LIVE_BARS, PopupMenu, type CommandCatalog } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import { memoRowId } from './rowId.ts';
 import { MEMO_DRAG } from './SidebarPane.tsx';
@@ -12,6 +13,17 @@ const PROBLEMS: Readonly<Record<Memo['status'], string | null>> = {
   unreadable: 'Details unreadable',
   newer: 'Made by a newer Voxlet',
 };
+
+/** A row's right-click menu (§17): catalog commands on the memo it selects. */
+const ROW_MENU = [
+  'playback.toggle',
+  'edit.rename',
+  'edit.trim',
+  'edit.move',
+  'edit.transcribe',
+  '|',
+  'edit.delete',
+] as const;
 
 /** Keeps the selected row on screen as ↑ and ↓ move it: Preact calls this when the row becomes the selected one. */
 function reveal(row: HTMLElement | null): void {
@@ -97,7 +109,15 @@ function emptyText(app: AppController): string {
 }
 
 /** The memo list (PRD §6.2): newest first, one focus stop, the selection moved by ↑ and ↓. */
-export function MemoList({ app }: { readonly app: AppController }) {
+export function MemoList({
+  app,
+  catalog,
+}: {
+  readonly app: AppController;
+  readonly catalog: CommandCatalog;
+}) {
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const listbox = useRef<HTMLDivElement>(null);
   const memos = app.sidebar.visible.value;
   const selected = app.selected.value;
   const renaming = app.edits.renaming.value;
@@ -114,6 +134,7 @@ export function MemoList({ app }: { readonly app: AppController }) {
     <main class="vx-list">
       <LiveRow app={app} />
       <div
+        ref={listbox}
         role="listbox"
         tabIndex={0}
         aria-label="Recordings"
@@ -132,6 +153,12 @@ export function MemoList({ app }: { readonly app: AppController }) {
               class="vx-memo"
               onClick={() => void app.select(m.key)}
               onDblClick={() => void app.playPause()}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                const at = { x: e.clientX, y: e.clientY };
+                listbox.current?.focus();
+                void app.select(m.key).then(() => setMenu(at));
+              }}
               draggable={m.status === 'ok' && m.key !== renaming}
               onDragStart={(e) => e.dataTransfer?.setData(MEMO_DRAG, m.key)}
             >
@@ -160,6 +187,20 @@ export function MemoList({ app }: { readonly app: AppController }) {
           );
         })}
       </div>
+      {menu && (
+        <PopupMenu
+          label="Memo"
+          catalog={catalog}
+          items={ROW_MENU}
+          x={menu.x}
+          y={menu.y}
+          onClose={() => {
+            setMenu(null);
+            // The keyboard goes back to the list; a command that opens a field or dialog takes it after.
+            listbox.current?.focus();
+          }}
+        />
+      )}
     </main>
   );
 }

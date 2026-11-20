@@ -449,3 +449,48 @@ kbd {
   font-size: 11px;
   margin-right: 2px;
 }
+
+/* A right-click menu (PopupMenu): placed at the pointer, kept inside the window. */
+.vx-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+.vx-menu {
+  position: fixed;
+  min-width: 200px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--vx-raised);
+  box-shadow: var(--vx-shadow);
+}
+.vx-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 10px 5px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.vx-menu-item:focus-visible,
+.vx-menu-item:hover:not(:disabled) {
+  outline: none;
+  background: var(--vx-accent-soft);
+}
+.vx-menu-item:disabled {
+  opacity: 0.45;
+}
+.vx-menu-check {
+  display: inline-flex;
+  width: 16px;
+}
+.vx-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--vx-line);
+}
