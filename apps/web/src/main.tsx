@@ -199,7 +199,7 @@ function start(nas: NasServer | null): void {
   });
   addEventListener('focus', () => {
     shown.tick();
-    void shown.refresh();
+    if (!shown.recording.peek()) void shown.refresh();
   });
   every(CLOCK_MS, () => shown.tick());
   if (import.meta.env.DEV) Object.assign(globalThis, { voxlet: { app, catalog } });

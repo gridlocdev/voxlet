@@ -290,10 +290,15 @@ export class AppController {
     this.folders?.useDefault().catch((e: unknown) => this.#couldNotOpen(e));
   }
 
-  /** Reads the folder again (PRD §3.4); the selection stays while its memo is still there. */
+  /**
+   * Reads the folder again (PRD §3.4); the selection stays while its memo is still there. A memo's key can change
+   * while its audio stays (an audio file on its own gains a metadata file): the selection and the player follow it.
+   */
   async refresh(): Promise<void> {
     const library = this.library.peek();
     if (!library) return;
+    const before = this.selected.peek();
+    const audioPath = before ? library.find(before)?.audioPath : null;
     try {
       await library.refresh();
     } catch (e) {
@@ -301,7 +306,12 @@ export class AppController {
       return;
     }
     const key = this.selected.peek();
-    if (key && !library.find(key)) await this.select(null);
+    if (!key || library.find(key)) return;
+    const same =
+      key === before && audioPath ? library.memos.peek().find((m) => m.audioPath === audioPath) : undefined;
+    if (!same) return this.select(null);
+    this.player.rekey(key, same.key);
+    this.selected.value = same.key;
   }
 
   #couldNotOpen(e: unknown): void {

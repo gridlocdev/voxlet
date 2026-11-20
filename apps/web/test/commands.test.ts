@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { writeMetadata } from '@voxlet/core';
 import { Library, MemoryStore } from '@voxlet/ui';
 import { nativeMenu } from '../src/index.ts';
 import { makeApp, noFolders, record } from './helpers.ts';
@@ -240,6 +241,35 @@ describe('the list and the player (PRD §6)', () => {
     await t.store.write('2026-11-16 0900 Call.webm', new Uint8Array([1]), { create: true });
     await t.app.refresh();
     expect(t.app.memos.value.map((m) => m.title)).toEqual(['Call']);
+  });
+
+  it('keeps playing a memo whose audio gains a metadata file from elsewhere', async () => {
+    const t = await makeApp();
+    await t.store.write('2026-11-16 0900 Call.webm', new Uint8Array([1]), { create: true });
+    await t.app.refresh();
+    const adopted = t.app.memos.value[0]!.key;
+    await t.app.select(adopted);
+    await t.app.player.toggle();
+    expect(t.app.player.playing.value).toBe(true);
+    const meta = writeMetadata({
+      id: 'abc123',
+      title: 'Call',
+      created: '2026-11-16T09:00:00.000Z',
+      durationMs: 1000,
+      audio: '2026-11-16 0900 Call.webm',
+      mime: 'audio/webm',
+      peaks: '',
+      transcript: null,
+      modified: '2026-11-16T09:00:00.000Z',
+      extra: {},
+    });
+    await t.store.write('2026-11-16 0900 Call.json', new TextEncoder().encode(meta), { create: true });
+    await t.app.refresh();
+    const key = t.app.memos.value[0]!.key;
+    expect(key).not.toBe(adopted);
+    expect(t.app.selected.value).toBe(key);
+    expect(t.app.player.current.value).toBe(key);
+    expect(t.app.player.playing.value).toBe(true);
   });
 });
 

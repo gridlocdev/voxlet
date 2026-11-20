@@ -111,6 +111,14 @@ export class Player {
     });
   }
 
+  /** The loaded memo's key changed (it gained its metadata file, say): same audio, so playback goes on. */
+  rekey(from: string, to: string): void {
+    if (this.current.peek() !== from) return;
+    const silence = this.#silence.get(from);
+    if (silence) this.#silence.set(to, silence);
+    this.current.value = to;
+  }
+
   unload(): void {
     const audio = this.#host.audio;
     audio.pause();
