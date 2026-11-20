@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <defs>
+    <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924">
+      <stop offset="0" stop-color="#FF7A5C" />
+      <stop offset="1" stop-color="#E0352B" />
+    </linearGradient>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)" />
+
+  <!-- A waveform: five rounded bars, centred on the tile. -->
+  <g fill="#FFFFFF">
+    <rect x="264" y="412" width="72" height="200" rx="36" />
+    <rect x="370" y="322" width="72" height="380" rx="36" />
+    <rect x="476" y="242" width="72" height="540" rx="36" />
+    <rect x="582" y="347" width="72" height="330" rx="36" />
+    <rect x="688" y="432" width="72" height="160" rx="36" />
+  </g>
+</svg>

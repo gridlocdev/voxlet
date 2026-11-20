@@ -62,6 +62,12 @@ build-web:
 build-server:
     pnpm --filter @voxlet/server build
 
+# The app icons (icns, ico, png) in apps/desktop/build from assets/icon.svg. Needs Inkscape; icns needs macOS.
+[group('build')]
+icons:
+    ./scripts/make-icons.sh assets/icon.svg apps/desktop/build
+    sed -e 's/viewBox="0 0 1024 1024"/viewBox="100 100 824 824"/' -e 's/width="1024" height="1024" //' -e '/^<?xml/d' -e '/^<!--/,/-->$/d' assets/icon.svg > apps/web/public/favicon.svg
+
 # Build the CLI into apps/cli/out.
 [group('build')]
 build-cli:
@@ -71,11 +77,6 @@ build-cli:
 [group('build')]
 build-desktop: build-web
     pnpm --filter @voxlet/desktop build
-
-# Render the app icon (assets/icon.svg) into apps/desktop/build; commit what it writes. Needs Inkscape and macOS.
-[group('build')]
-icons:
-    scripts/make-icons.sh
 
 # Package the desktop app for this OS into apps/desktop/release (.dmg and .zip on macOS).
 [group('build')]

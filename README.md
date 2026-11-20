@@ -1,12 +1,11 @@
 # Voxlet
 
-Voice memos on plain audio files. Voxlet records from the microphone, lists your memos with their waveforms and plays them back, in the browser or as a desktop app. Every memo is an ordinary audio file in a folder you choose, so any other app can open it.
+Voice memos on plain audio files. Voxlet records from the microphone, lists your memos with their waveforms and plays them back, in the browser, as a desktop app or from a NAS. Every memo is an ordinary audio file in a folder you choose, so any other app can open it.
 
-- **Record** with one key (⌘N), pause and resume, and see the level as you go.
-- **Find and play** memos from a keyboard-first list: Space plays, ← and → skip 15 seconds, [ and ] change the speed.
-- **Plain files**: Opus in WebM with a small JSON file beside it, named by date, time and title.
-
-Planned for 1.0: trimming, rename and trash, folders and search, syncing with a NAS, and local transcription with whisper.cpp.
+- **Record** with one key (⌘N), pause and resume, and see the level as you go. A crash or a lost microphone never loses what was recorded.
+- **Find and play** from a keyboard-first list: Space plays, ← and → skip 15 seconds, ⌘F searches titles and transcripts.
+- **Tidy**: rename, trim, file into folders and delete to Recently Deleted, with undo for each.
+- **Your own machines**: transcribe with whisper.cpp, sync the folder with a NAS server, and script it with the `voxlet` command. Memos are Opus in WebM with a small JSON file beside each, named by date, time and title.
 
 ## Getting started
 

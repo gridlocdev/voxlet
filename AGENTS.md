@@ -52,7 +52,9 @@ just e2e-desktop
 just drive key:ControlOrMeta+KeyN wait:0:02 shot:recording
 ```
 
-`just check` (format, lint, typecheck, tests, build) passes before every commit. `just --list` shows the rest.
+`just check` (format, lint, typecheck, tests, build) passes before every commit. `just --list` shows the rest. The app icon's source is `assets/icon.svg`; `just icons` renders the desktop icons and the favicon from it, and the rendered files are committed.
+
+CI: `.github/workflows/check.yml` runs `pnpm check` on pull requests and by hand, `release.yml` builds the desktop app for every system on a `vX.Y.Z` tag and publishes it with that version's CHANGELOG section, and `docker.yml` (by hand) builds the NAS image and checks that it starts.
 
 ## Git
 
