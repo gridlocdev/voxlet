@@ -1,23 +1,37 @@
 /**
  * Just enough of the File System Access API, in memory, for BrowserStore. `failWrites` names files whose writes
- * fail, as a full disk does.
+ * fail, as a full disk does; `failRemoves` names files that can't be removed; `noMove` is a browser whose file
+ * handles can't rename themselves.
  */
 let clock = 1;
 
 interface FakeFs {
   readonly failWrites: Set<string>;
+  readonly failRemoves: Set<string>;
+  noMove: boolean;
 }
 
 export class FakeFile {
   readonly kind = 'file';
   bytes = new Uint8Array();
   lastModified = clock++;
-  readonly name: string;
+  name: string;
+  parent: FakeDir;
   readonly #fs: FakeFs;
+  readonly move?: (dir: FakeDir, name: string) => Promise<void>;
 
-  constructor(name: string, fs: FakeFs) {
+  constructor(name: string, parent: FakeDir, fs: FakeFs) {
     this.name = name;
+    this.parent = parent;
     this.#fs = fs;
+    if (!fs.noMove)
+      this.move = (dir, to) => {
+        this.parent.detach(this.name);
+        this.name = to;
+        this.parent = dir;
+        dir.adopt(this);
+        return Promise.resolve();
+      };
   }
 
   getFile() {
@@ -73,14 +87,23 @@ export class FakeDir {
     if (found instanceof FakeFile) return Promise.resolve(found);
     if (found) return Promise.reject(new DOMException('dir', 'TypeMismatchError'));
     if (!opts.create) return Promise.reject(new DOMException('missing', 'NotFoundError'));
-    const f = new FakeFile(name, this.#fs);
+    const f = new FakeFile(name, this, this.#fs);
     this.#children.set(name, f);
     return Promise.resolve(f);
   }
 
   removeEntry(name: string): Promise<void> {
+    if (this.#fs.failRemoves.has(name)) return Promise.reject(new DOMException('busy', 'InvalidStateError'));
     if (!this.#children.delete(name)) return Promise.reject(new DOMException('missing', 'NotFoundError'));
     return Promise.resolve();
+  }
+
+  detach(name: string): void {
+    this.#children.delete(name);
+  }
+
+  adopt(file: FakeFile): void {
+    this.#children.set(file.name, file);
   }
 
   async *keys(): AsyncGenerator<string> {
@@ -94,6 +117,6 @@ export class FakeDir {
 
 /** An empty fake folder, and the switch that makes its writes fail. */
 export function fakeFolder(name: string) {
-  const fs = { failWrites: new Set<string>() };
+  const fs = { failWrites: new Set<string>(), failRemoves: new Set<string>(), noMove: false };
   return { root: new FakeDir(name, fs), fs };
 }

@@ -42,6 +42,11 @@ export async function persistStorage(): Promise<boolean> {
   }
 }
 
+/** A file handle that may rename itself (not in every browser yet). */
+type MovableHandle = FileSystemFileHandle & {
+  move?: (dir: FileSystemDirectoryHandle, name: string) => Promise<void>;
+};
+
 /** Runs `fn` holding the Web Lock `name`, so two tabs never check and write one file at once (§3.4). */
 function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
@@ -87,47 +92,58 @@ export class BrowserStore implements MemoStore {
   }
 
   write(path: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<string> {
-    return withLock(`voxlet:${this.name}:${path}`, async () => {
-      const conditional = opts.expected !== undefined;
-      // A write that expects the file doesn't make its folders: they'd come back before the check could refuse.
-      const dir = await this.#dir(parentOf(path), !conditional).catch(() => null);
-      const handle = dir ? await dir.getFileHandle(baseName(path)).catch(() => null) : null;
-      const current = handle
-        ? await versionOf(new Uint8Array(await (await handle.getFile()).arrayBuffer()))
-        : null;
-      checkWrite(path, current, opts);
-      if (!dir) throw new NotFoundError(parentOf(path));
-      const target = handle ?? (await dir.getFileHandle(baseName(path), { create: true }));
-      const w = await target.createWritable();
-      try {
-        await w.write(bytes as Uint8Array<ArrayBuffer>);
-        await w.close();
-      } catch (e) {
-        // The swap file is thrown away; the file itself was never touched. If even that fails, say both.
-        await w.abort().catch((abortError: unknown) => {
-          throw new AggregateError(
-            [e, abortError],
-            `Couldn’t write “${baseName(path)}” or clean up after it.`,
-          );
-        });
-        // A new file was made empty before the write: an empty file left behind would list as a memo and take
-        // the name from the next try.
-        if (!handle)
-          await dir.removeEntry(baseName(path)).catch((removeError: unknown) => {
-            throw new AggregateError([e, removeError], `Couldn’t write “${baseName(path)}” or remove it.`);
-          });
-        throw e;
-      }
-      return versionOf(bytes);
-    });
+    return withLock(this.#lock(path), () => this.#write(path, bytes, opts));
   }
 
-  async move(from: string, to: string): Promise<void> {
-    if (from === to) return;
-    const data = await this.read(from);
+  async #write(path: string, bytes: Uint8Array, opts: WriteOptions): Promise<string> {
+    const conditional = opts.expected !== undefined;
+    // A write that expects the file doesn't make its folders: they'd come back before the check could refuse.
+    const dir = await this.#dir(parentOf(path), !conditional).catch(() => null);
+    const handle = dir ? await dir.getFileHandle(baseName(path)).catch(() => null) : null;
+    const current = handle
+      ? await versionOf(new Uint8Array(await (await handle.getFile()).arrayBuffer()))
+      : null;
+    checkWrite(path, current, opts);
+    if (!dir) throw new NotFoundError(parentOf(path));
+    const target = handle ?? (await dir.getFileHandle(baseName(path), { create: true }));
+    const w = await target.createWritable();
+    try {
+      await w.write(bytes as Uint8Array<ArrayBuffer>);
+      await w.close();
+    } catch (e) {
+      // The swap file is thrown away; the file itself was never touched. If even that fails, say both.
+      await w.abort().catch((abortError: unknown) => {
+        throw new AggregateError([e, abortError], `Couldn’t write “${baseName(path)}” or clean up after it.`);
+      });
+      // A new file was made empty before the write: an empty file left behind would list as a memo and take
+      // the name from the next try.
+      if (!handle)
+        await dir.removeEntry(baseName(path)).catch((removeError: unknown) => {
+          throw new AggregateError([e, removeError], `Couldn’t write “${baseName(path)}” or remove it.`);
+        });
+      throw e;
+    }
+    return versionOf(bytes);
+  }
+
+  move(from: string, to: string): Promise<void> {
+    if (from === to) return Promise.resolve();
+    // Both names are held, always in the same order, so two moves never wait on each other.
+    const [first, second] = [from, to].sort();
+    return withLock(this.#lock(first!), () => withLock(this.#lock(second!), () => this.#move(from, to)));
+  }
+
+  async #move(from: string, to: string): Promise<void> {
+    const handle = (await this.#file(from)) as MovableHandle;
     if (await this.#file(to).catch(() => null))
       throw new ConflictError('exists', `“${baseName(to)}” already exists.`);
-    await this.write(to, data.bytes, { create: true });
+    // Renamed in place where the browser can: nothing is copied, and a crash can't leave the file twice.
+    if (typeof handle.move === 'function') {
+      await handle.move(await this.#dir(parentOf(to), true), baseName(to));
+      return;
+    }
+    const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+    await this.#write(to, bytes, { create: true });
     await this.remove(from);
   }
 
@@ -155,6 +171,10 @@ export class BrowserStore implements MemoStore {
     await parent.removeEntry(baseName(path)).catch(() => {
       throw new NotFoundError(path);
     });
+  }
+
+  #lock(path: string): string {
+    return `voxlet:${this.name}:${path}`;
   }
 
   async #dir(path: string, create: boolean): Promise<FileSystemDirectoryHandle> {
