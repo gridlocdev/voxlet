@@ -29,7 +29,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
   - `<base>.webm`: the audio (§4). Also accepted on reading: `.m4a`, `.ogg`, `.mp3`, `.wav` (Safari recordings and imports).
   - `<base>.json`: the metadata (§3.2). Required for Voxlet to list the memo; an audio file without one gets one on the next scan (§3.4).
   - `<base>.txt`: the transcript, UTF-8 plain text, one paragraph per segment. Absent until transcribed.
-- The base name is `<YYYY-MM-DD HHmm> <title>`, the date and time the recording started, in local time, then the title. Characters not allowed in file names (`/ \ : * ? " < > |` and control characters) become `-`; the title part is cut to 80 characters; ` 2`, ` 3`… are added when the base is taken in that folder.
+- The base name is `<YYYY-MM-DD HHmm> <title>`, the date and time the recording started, in local time, then the title. Characters not allowed in file names (`/ \ : * ? " < > |` and control characters) become `-`; the title part is cut to 80 characters and 150 UTF-8 bytes (decomposed, as macOS may store it), so a name with a number and a trash suffix stays under the 255-byte limit; ` 2`, ` 3`… are added when the base is taken in that folder.
 - A new memo's title is `New Recording`, numbered like Voice Memos when that title is in use (`New Recording 2`).
 - Renaming a memo renames its files together (§8.2). Moving it to a folder moves them together (§11).
 - `.voxlet/` in the root holds `settings.json` (§14), `trash/` (§9), `sync.json` (desktop only, §12) and `recording/` (in-progress recordings, §5.4).

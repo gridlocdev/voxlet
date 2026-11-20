@@ -36,6 +36,13 @@ describe('names (PRD §3.1)', () => {
   it('replaces characters files can’t hold and cuts long titles', () => {
     expect(titleForName('a/b\\c:d*e?f"g<h>i|j\u0001k')).toBe('a-b-c-d-e-f-g-h-i-j-k');
     expect([...titleForName('x'.repeat(300))]).toHaveLength(80);
+    // A file name holds 255 bytes: 80 emoji (320 bytes) or accented letters stored decomposed are cut shorter.
+    const bytes = (s: string) => new TextEncoder().encode(s.normalize('NFD')).length;
+    expect(bytes(titleForName('🎙'.repeat(80)))).toBe(148);
+    expect(bytes(titleForName('é'.repeat(80)))).toBeLessThanOrEqual(150);
+    expect(
+      bytes(`2026-11-19 1432 ${titleForName('🎙'.repeat(80))} 99 (before trim 2026-11-19-150000) (99).webm`),
+    ).toBeLessThan(255);
     expect(titleForName('...')).toBe('New Recording');
   });
 

@@ -4,6 +4,11 @@
 
 /** The longest title part of a base name, in characters. */
 export const MAX_TITLE_IN_NAME = 80;
+/**
+ * The longest title part of a base name in UTF-8 bytes. File systems cap a name at 255 bytes, and the date, a
+ * number, a trash suffix like ` (before trim 2026-11-19-150000) (2)` and the extension take up to about 70.
+ */
+export const MAX_TITLE_BYTES_IN_NAME = 150;
 /** The longest title a memo may have (§8.1). */
 export const MAX_TITLE = 200;
 export const DEFAULT_TITLE = 'New Recording';
@@ -35,13 +40,26 @@ export function stampText(s: LocalStamp): string {
   return `${pad(s.year, 4)}-${pad(s.month)}-${pad(s.day)} ${pad(s.hour)}${pad(s.minute)}`;
 }
 
-/** A title made safe for a file name: unsafe characters become `-`, cut to 80 characters, no trailing dots. */
+/** A code point's length in UTF-8 (the engine has no `TextEncoder`). */
+const utf8Bytes = (ch: string) => {
+  const code = ch.codePointAt(0)!;
+  return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+};
+
+/**
+ * A title made safe for a file name: unsafe characters become `-`, cut to 80 characters and 150 UTF-8 bytes (in
+ * the decomposed form macOS may store, where an accent is a character of its own), no trailing dots.
+ */
 export function titleForName(title: string): string {
-  const safe = [...cleanTitle(title).replace(UNSAFE, '-')]
-    .map((ch) => (isControl(ch) ? '-' : ch))
-    .slice(0, MAX_TITLE_IN_NAME)
-    .join('');
-  return safe.replace(/[. ]+$/, '') || DEFAULT_TITLE;
+  let bytes = 0;
+  const kept: string[] = [];
+  for (const ch of [...cleanTitle(title).replace(UNSAFE, '-')].slice(0, MAX_TITLE_IN_NAME)) {
+    const safe = isControl(ch) ? '-' : ch;
+    bytes += [...safe.normalize('NFD')].reduce((n, c) => n + utf8Bytes(c), 0);
+    if (bytes > MAX_TITLE_BYTES_IN_NAME) break;
+    kept.push(safe);
+  }
+  return kept.join('').replace(/[. ]+$/, '') || DEFAULT_TITLE;
 }
 
 /** A title as typed, trimmed and cut to 200 characters; empty when nothing is left. */
