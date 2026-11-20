@@ -25,6 +25,14 @@ test.describe('Command menu and shortcuts', () => {
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   });
 
+  test('keys typed right after ⌘K reach its field', async ({ page }) => {
+    await openApp(page);
+    // No wait for the field: a person types straight on, and the first letters must not be lost.
+    await page.keyboard.press('ControlOrMeta+KeyK');
+    await page.keyboard.type('Settings');
+    await expect(commandMenu(page).getByRole('combobox')).toHaveValue('Settings');
+  });
+
   test('the Keyboard Shortcuts window lists the shortcuts', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+Slash');
