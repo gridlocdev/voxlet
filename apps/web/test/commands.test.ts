@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeMetadata } from '@voxlet/core';
-import { Library, MemoryStore } from '@voxlet/ui';
+import { Library, MemoryStore, memorySettings } from '@voxlet/ui';
 import { nativeMenu } from '../src/index.ts';
 import { makeApp, noFolders, record } from './helpers.ts';
 
@@ -234,6 +234,14 @@ describe('the list and the player (PRD §6)', () => {
     t.catalog.run('playback.slower');
     t.catalog.run('playback.slower');
     expect(t.app.settings.value.speed).toBe(0.75);
+  });
+
+  it('takes settings saved in another window', async () => {
+    const storage = memorySettings();
+    const t = await makeApp({}, { settings: storage });
+    storage.savedElsewhere({ theme: 'dark', speed: 1.5 });
+    expect(t.app.settings.value).toMatchObject({ theme: 'dark', speed: 1.5 });
+    expect(t.audio.playbackRate).toBe(1.5);
   });
 
   it('picks up memos added by something else', async () => {

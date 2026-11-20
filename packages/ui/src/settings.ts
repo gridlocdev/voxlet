@@ -105,6 +105,8 @@ export function parseSettings(raw: unknown): Settings {
 export interface SettingsStorage {
   load(): Settings;
   save(settings: Settings): void;
+  /** Calls `changed` when another window saves settings. */
+  watch?(changed: (settings: Settings) => void): void;
 }
 
 const KEY = 'voxlet.settings';
@@ -115,20 +117,7 @@ const KEY = 'voxlet.settings';
  */
 export function localSettings(): SettingsStorage {
   return {
-    load() {
-      let text: string | null;
-      try {
-        text = localStorage.getItem(KEY);
-      } catch {
-        return DEFAULT_SETTINGS;
-      }
-      if (text === null) return DEFAULT_SETTINGS;
-      try {
-        return parseSettings(JSON.parse(text));
-      } catch {
-        return DEFAULT_SETTINGS;
-      }
-    },
+    load,
     save(settings) {
       try {
         localStorage.setItem(KEY, JSON.stringify(settings));
@@ -136,20 +125,48 @@ export function localSettings(): SettingsStorage {
         console.warn('Settings were not kept:', e);
       }
     },
+    watch(changed) {
+      // The browser tells every other window of this app when one of them saves.
+      if (typeof addEventListener !== 'function') return;
+      addEventListener('storage', (e) => {
+        if (e.key === KEY || e.key === null) changed(load());
+      });
+    },
   };
+
+  function load(): Settings {
+    let text: string | null;
+    try {
+      text = localStorage.getItem(KEY);
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+    if (text === null) return DEFAULT_SETTINGS;
+    try {
+      return parseSettings(JSON.parse(text));
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  }
 }
 
 /** Settings held in memory, for tests. */
 export function memorySettings(
   initial: Partial<Settings> = {},
-): SettingsStorage & { saved: Settings | null } {
+): SettingsStorage & { saved: Settings | null; savedElsewhere(patch: Partial<Settings>): void } {
   let current: Settings = { ...DEFAULT_SETTINGS, ...initial };
+  const watchers: ((settings: Settings) => void)[] = [];
   return {
     saved: null,
     load: () => current,
     save(settings) {
       current = settings;
       this.saved = settings;
+    },
+    watch: (changed) => void watchers.push(changed),
+    savedElsewhere(patch) {
+      current = { ...current, ...patch };
+      for (const w of watchers) w(current);
     },
   };
 }

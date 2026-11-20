@@ -5,7 +5,7 @@
 import { batch, signal } from '@preact/signals';
 import { silentRanges, type TimeRange } from '@voxlet/core';
 import { everyFrame } from '../schedule.ts';
-import type { Speed } from '../settings.ts';
+import type { Settings, Speed } from '../settings.ts';
 
 /** ← and → move this far (§6.3). */
 export const SKIP_MS = 15_000;
@@ -194,6 +194,12 @@ export class Player {
   }
 
   /** Skip Silence (§6.4): jump over long quiet stretches while playing. A memo's are found when it first plays. */
+  /** The playback settings: speed and Skip Silence. */
+  follow(settings: Pick<Settings, 'speed' | 'skipSilence'>): void {
+    this.setSpeed(settings.speed);
+    this.setSkipSilence(settings.skipSilence);
+  }
+
   setSkipSilence(on: boolean): void {
     this.#skip = on;
     if (on && this.playing.peek()) void this.#findSilence();

@@ -147,8 +147,12 @@ export class AppController {
       options.cantRecord ?? (this.recorder.supported ? null : 'This browser can’t record audio.');
     this.settings = signal(options.settings.load());
     this.now = signal(this.#now());
-    this.player.setSpeed(this.settings.peek().speed);
-    this.player.setSkipSilence(this.settings.peek().skipSilence);
+    this.player.follow(this.settings.peek());
+    // Settings saved in another window apply here too.
+    options.settings.watch?.((s) => {
+      this.settings.value = s;
+      this.player.follow(s);
+    });
     this.recorder.onForcedStop = (reason) => void this.stopRecording(reason);
     this.#spools = new Spools(
       () => this.#target?.library.store,

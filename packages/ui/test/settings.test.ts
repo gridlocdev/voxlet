@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, keyFocus, memorySettings, parseSettings, stepSpeed } from '../src/index.ts';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_SETTINGS,
+  keyFocus,
+  localSettings,
+  memorySettings,
+  parseSettings,
+  stepSpeed,
+} from '../src/index.ts';
 
 describe('settings (PRD §14)', () => {
   it('keeps good fields and defaults bad ones one by one', () => {
@@ -42,6 +49,23 @@ describe('settings (PRD §14)', () => {
     expect(storage.load().theme).toBe('light');
     storage.save({ ...storage.load(), speed: 2 });
     expect(storage.load().speed).toBe(2);
+  });
+
+  it('hears settings another window saved', () => {
+    const items = new Map<string, string>();
+    const events = new EventTarget();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+    });
+    vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
+    const heard: string[] = [];
+    localSettings().watch!((s) => heard.push(s.theme));
+    items.set('voxlet.settings', JSON.stringify({ ...DEFAULT_SETTINGS, theme: 'dark' }));
+    events.dispatchEvent(Object.assign(new Event('storage'), { key: 'voxlet.settings' }));
+    events.dispatchEvent(Object.assign(new Event('storage'), { key: 'something.else' }));
+    expect(heard).toEqual(['dark']);
+    vi.unstubAllGlobals();
   });
 
   it('treats nothing focused as the list', () => {
