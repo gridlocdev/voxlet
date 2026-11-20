@@ -1,8 +1,27 @@
-import { lstat, mkdtemp, readFile, readlink, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FolderError, FolderStore, folderResult, lockPathOf, versionOf, withLockFile } from '../src/index.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  FolderError,
+  FolderStore,
+  LOCK_STALE_MS,
+  folderResult,
+  lockPathOf,
+  versionOf,
+  withLockFile,
+} from '../src/index.ts';
 
 let dir: string;
 let store: FolderStore;
@@ -105,6 +124,46 @@ describe('lock files', () => {
     await utimes(lock, old, old);
     expect(await withLockFile(file, () => Promise.resolve('ran'))).toBe('ran');
     await expect(lstat(lock)).rejects.toThrow();
+  });
+
+  it('lets only one of two saves take over a stale lock', async () => {
+    const file = path.join(dir, 'a.json');
+    const lock = lockPathOf(file);
+    await writeFile(lock, '99999');
+    const old = new Date(Date.now() - 11_000);
+    await utimes(lock, old, old);
+    let inside = 0;
+    let most = 0;
+    const save = () =>
+      withLockFile(file, async () => {
+        most = Math.max(most, ++inside);
+        await new Promise((r) => setTimeout(r, 30));
+        inside--;
+      });
+    await Promise.all([save(), save(), save()]);
+    expect(most).toBe(1);
+    expect((await readdir(dir)).filter((n) => n !== 'a.json')).toEqual([]);
+  });
+
+  it('keeps its lock fresh while a long save runs', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const file = path.join(dir, 'a.json');
+    let clock = Date.now();
+    let finish!: () => void;
+    const holding = withLockFile(
+      file,
+      () => new Promise<void>((r) => (finish = r)),
+      () => clock,
+    );
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    clock += 30_000;
+    vi.advanceTimersByTime(LOCK_STALE_MS / 2);
+    await vi.waitFor(async () =>
+      expect((await stat(lockPathOf(file))).mtimeMs).toBeGreaterThan(clock - 2000),
+    );
+    finish();
+    await holding;
+    vi.useRealTimers();
   });
 
   it('waits for a lock that another save keeps fresh, then gives up', async () => {
