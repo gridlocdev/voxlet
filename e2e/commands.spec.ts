@@ -1,5 +1,5 @@
 // The command menu, the Keyboard Shortcuts window and Settings (PRD §16, §17).
-import { commandMenu, expect, openApp, runCommand, test, watchErrors } from './fixtures.ts';
+import { commandMenu, expect, openApp, putMemos, runCommand, test, watchErrors } from './fixtures.ts';
 
 test.describe('Command menu and shortcuts', () => {
   test('starts with no errors in the console', async ({ page }) => {
@@ -23,6 +23,20 @@ test.describe('Command menu and shortcuts', () => {
     await expect(commandMenu(page)).toBeHidden();
     await page.keyboard.press('ControlOrMeta+Comma');
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  });
+
+  test('Settings opened from ⌘K gives the keyboard back to where it was', async ({ page }) => {
+    await openApp(page);
+    await putMemos(page, [{ title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 4 }]);
+    await page.getByRole('option', { name: /Groceries/ }).click();
+    await expect(page.locator('.vx-memos')).toBeFocused();
+    await runCommand(page, 'Settings');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await expect(settings).toBeVisible();
+    await expect(settings.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+    await expect(page.locator('.vx-memos')).toBeFocused();
   });
 
   test('keys typed right after ⌘K reach its field', async ({ page }) => {
