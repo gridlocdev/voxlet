@@ -44,6 +44,18 @@ describe('the folder store', () => {
     expect((await store.list('')).map((e) => e.name)).toEqual(['Home.webm']);
   });
 
+  it('deletes temp files a crash left an hour ago, and keeps a save’s own', async () => {
+    const old = path.join(dir, '.memo.webm.0123456789ab.tmp');
+    const fresh = path.join(dir, '.memo.json.ba9876543210.tmp');
+    await writeFile(old, 'half a recording');
+    await writeFile(fresh, 'being written');
+    const hourAgo = new Date(Date.now() - 61 * 60 * 1000);
+    await utimes(old, hourAgo, hourAgo);
+    expect(await store.list('')).toEqual([]);
+    expect(await lstat(old).catch(() => null)).toBeNull();
+    expect(await lstat(fresh).catch(() => null)).not.toBeNull();
+  });
+
   it('saves through a symlink to its target and keeps the link', async () => {
     const real = path.join(dir, 'real.json');
     await writeFile(real, 'one');

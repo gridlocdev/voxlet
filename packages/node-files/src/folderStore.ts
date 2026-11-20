@@ -25,6 +25,9 @@ export interface FolderWriteOptions {
   readonly create?: boolean;
 }
 
+/** A temp file this old was left by a crash mid-save: listing the folder deletes it. */
+export const STALE_TEMP_MS = 60 * 60 * 1000;
+
 const isCode = (e: unknown, code: string) => (e as NodeJS.ErrnoException).code === code;
 
 export class FolderStore {
@@ -66,7 +69,11 @@ export class FolderStore {
     });
     const out: FolderEntry[] = [];
     for (const name of names) {
-      if (TEMP_FILE.test(name) || LOCK_FILE.test(name)) continue;
+      if (TEMP_FILE.test(name)) {
+        await this.#sweep(path.join(abs, name));
+        continue;
+      }
+      if (LOCK_FILE.test(name)) continue;
       const s = await lstat(path.join(abs, name)).catch(() => null);
       if (!s || !(s.isFile() || s.isDirectory() || s.isSymbolicLink())) continue;
       const p = dir ? `${dir}/${name}` : name;
@@ -74,6 +81,13 @@ export class FolderStore {
       else out.push({ path: p, name, kind: 'file', size: s.size, modified: s.mtimeMs });
     }
     return out;
+  }
+
+  /** Deletes a temp file a crash left mid-save; a save under way keeps its own, which is never this old. */
+  async #sweep(file: string): Promise<void> {
+    const s = await lstat(file).catch(() => null);
+    if (!s?.isFile() || Date.now() - s.mtimeMs < STALE_TEMP_MS) return;
+    await rm(file, { force: true }).catch((e: unknown) => console.warn(`Couldn’t delete ${file}:`, e));
   }
 
   async read(rel: string): Promise<{ bytes: Uint8Array; version: string }> {
