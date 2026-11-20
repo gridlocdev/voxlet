@@ -35,6 +35,13 @@ contextBridge.exposeInMainWorld('voxletNative', {
   onFullScreen: (fn: (full: boolean) => void) =>
     ipcRenderer.on('voxlet:full-screen', (_e, full: boolean) => fn(full)),
   nasFetch: (req: unknown) => ipcRenderer.invoke('voxlet:nas-fetch', req),
+  transcribe: {
+    check: (settings: unknown) => ipcRenderer.invoke('voxlet:transcribe-check', settings),
+    run: (req: unknown) => ipcRenderer.invoke('voxlet:transcribe', req),
+    cancel: (job: string) => ipcRenderer.send('voxlet:transcribe-cancel', job),
+    onProgress: (fn: (job: string, percent: number) => void) =>
+      ipcRenderer.on('voxlet:transcribe-progress', (_e, job: string, percent: number) => fn(job, percent)),
+  },
   mic: {
     ask: () => ipcRenderer.invoke('voxlet:mic-ask'),
     openSettings: () => ipcRenderer.send('voxlet:mic-settings'),

@@ -20,7 +20,11 @@ The selected memo loads into the player. **Space** plays and pauses, **←** and
 
 ## Folders and search
 
-The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders and Recently Deleted. **⇧⌘N** makes a folder and lets you name it; double-click a folder to rename it, or delete it from ⌘K (its memos go to Recently Deleted). **⇧⌘M**, or dragging a memo onto a folder, moves its files there. New recordings go into the folder shown. **⌘F** searches the list shown by title: every word must match, whatever the case or accents, and **Esc** clears it. Undo covers moves and folder changes.
+The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders and Recently Deleted. **⇧⌘N** makes a folder and lets you name it; double-click a folder to rename it, or delete it from ⌘K (its memos go to Recently Deleted). **⇧⌘M**, or dragging a memo onto a folder, moves its files there. New recordings go into the folder shown. **⌘F** searches the list shown by title and transcript: every word must match, whatever the case or accents, and **Esc** clears it. Undo covers moves and folder changes.
+
+## Transcription
+
+**⇧⌘T** transcribes the selected memo with whisper.cpp, on your computer in the desktop app or on the NAS server; nothing leaves your machines. The row shows how far along it is, the text shows under the player with search words marked, and the transcript is saved beside the memo as a `.txt` file. **Delete Transcript** removes it (undoable), and Settings can transcribe each new recording automatically. You install whisper.cpp, ffmpeg and a model yourself; see [the transcription guide](guides/transcription.md).
 
 ## Command menu and shortcuts
 

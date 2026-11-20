@@ -27,6 +27,12 @@ export interface Settings {
   readonly syncServer: string;
   /** The server's token; `''` when it asks for none. */
   readonly syncToken: string;
+  /** Transcribe each new recording when it is saved (§15). */
+  readonly autoTranscribe: boolean;
+  /** The desktop app's whisper-cli, ffmpeg and model (§15); `''` looks for them. */
+  readonly whisperCli: string;
+  readonly ffmpeg: string;
+  readonly whisperModel: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -41,6 +47,10 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebar: true,
   syncServer: '',
   syncToken: '',
+  autoTranscribe: false,
+  whisperCli: '',
+  ffmpeg: '',
+  whisperModel: '',
 };
 
 /** The next speed up (`step` 1) or down (-1), stopping at the ends. */
@@ -84,6 +94,10 @@ export function parseSettings(raw: unknown): Settings {
     sidebar: pick(o.sidebar, bool, d.sidebar),
     syncServer: pick(o.syncServer, text, d.syncServer),
     syncToken: pick(o.syncToken, text, d.syncToken),
+    autoTranscribe: pick(o.autoTranscribe, bool, d.autoTranscribe),
+    whisperCli: pick(o.whisperCli, text, d.whisperCli),
+    ffmpeg: pick(o.ffmpeg, text, d.ffmpeg),
+    whisperModel: pick(o.whisperModel, text, d.whisperModel),
   };
 }
 

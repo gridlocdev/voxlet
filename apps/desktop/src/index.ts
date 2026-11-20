@@ -30,3 +30,4 @@ export {
   type CloseAnswer,
 } from './closing.ts';
 export { nasRequest, type NasReply, type NasRequest } from './nas.ts';
+export { transcribeRequest, whisperSettings, type TranscribeRequest } from './transcribe.ts';

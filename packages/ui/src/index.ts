@@ -61,6 +61,7 @@ export {
   servedByNas,
   type NasFetch,
   type NasInfo,
+  type NasJob,
   baseName,
   checkWrite,
   decodeText,
@@ -105,6 +106,7 @@ export {
 export { LIVE_BAR_MS, LiveBars } from './audio/liveBars.ts';
 export { Player, SKIP_MS, browserPlayerHost, type AudioOutput, type PlayerHost } from './audio/player.ts';
 export { Library, type SaveOptions } from './library/library.ts';
+export { transcriptPathOf, type TranscriptCopy } from './library/transcripts.ts';
 export {
   MemoChanged,
   differences,
@@ -133,3 +135,9 @@ export {
   type SyncRemote,
   type SyncResult,
 } from './sync/sync.ts';
+export {
+  NasTranscriber,
+  TranscribeCancelled,
+  type TranscribeJob,
+  type Transcriber,
+} from './platform/index.ts';

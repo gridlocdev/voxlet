@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stands in for whisper.cpp's whisper-cli in the checks: prints progress, then writes a fixed transcript to
+# <-of>.json. FAKE_WHISPER_SLEEP waits between progress lines (for Cancel), FAKE_WHISPER_FAIL fails.
+of=""
+prev=""
+for a in "$@"; do
+  [ "$prev" = "-of" ] && of="$a"
+  prev="$a"
+done
+[ -n "$FAKE_WHISPER_FAIL" ] && { echo "error: failed to read the model" >&2; exit 3; }
+for p in 0 40 80 100; do
+  echo "whisper_print_progress_callback: progress = $p%" >&2
+  [ -n "$FAKE_WHISPER_SLEEP" ] && sleep "$FAKE_WHISPER_SLEEP"
+done
+cat > "$of.json" <<'JSON'
+{"result":{"language":"en"},"transcription":[{"text":" Remember the blue umbrella."},{"text":" Café on Friday at noon."}]}
+JSON

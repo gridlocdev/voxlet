@@ -10,6 +10,8 @@ export interface TranscriptInfo {
   readonly model: string;
   readonly language: string;
   readonly at: string;
+  /** The audio was trimmed after this transcript was made (§7). */
+  readonly beforeTrim?: true;
 }
 
 export interface MemoMetadata {
@@ -55,7 +57,8 @@ function transcriptOf(v: unknown): TranscriptInfo | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
   if (!isString(o.engine) || !isString(o.model) || !isString(o.language) || !isString(o.at)) return null;
-  return { engine: o.engine, model: o.model, language: o.language, at: o.at };
+  const info = { engine: o.engine, model: o.model, language: o.language, at: o.at };
+  return o.beforeTrim === true ? { ...info, beforeTrim: true } : info;
 }
 
 /** Reads a metadata file's text. A newer format is refused; anything that isn't a memo is corrupt. */

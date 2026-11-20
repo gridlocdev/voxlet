@@ -260,6 +260,7 @@ export interface Untrim {
   readonly item: TrashItem;
   readonly durationMs: number;
   readonly peaks: string;
+  readonly transcript: MemoMetadata['transcript'];
 }
 
 /**
@@ -294,6 +295,8 @@ export async function trimMemo(
     ...meta,
     durationMs: trimmed.durationMs,
     peaks: trimPeaks(meta.peaks, meta.durationMs, startMs, endMs),
+    // The transcript stays, marked as made before the trim (§7).
+    transcript: meta.transcript ? { ...meta.transcript, beforeTrim: true as const } : null,
     modified: options.now.toISOString(),
   };
   await inOrder([
@@ -315,6 +318,7 @@ export async function trimMemo(
     item: { ...info, trashBase, title: `${meta.title} (before trim)`, paths: [copyPath], infoPath },
     durationMs: meta.durationMs,
     peaks: meta.peaks,
+    transcript: meta.transcript,
   };
 }
 
@@ -330,6 +334,8 @@ export async function untrimMemo(store: MemoStore, memo: Memo, untrim: Untrim, n
     ...memo.meta,
     durationMs: untrim.durationMs,
     peaks: untrim.peaks,
+    // Transcribed again since the trim: the new one stays.
+    transcript: memo.meta.transcript?.beforeTrim ? untrim.transcript : memo.meta.transcript,
     modified: now.toISOString(),
   };
   await inOrder([

@@ -38,6 +38,18 @@ export interface VoxletNative {
   onFullScreen(fn: (full: boolean) => void): void;
   /** A call to the NAS server it syncs with (§12), made by the main process: `/api/` only. */
   nasFetch(req: NasRequest): Promise<NasReply>;
+  /** whisper.cpp in the main process (§15). */
+  readonly transcribe: {
+    /** Null when the tools are there; else what Transcribe says. */
+    check(settings: WhisperPaths): Promise<string | null>;
+    run(req: { job: string; audio: string; settings: WhisperPaths }): Promise<{
+      text: string;
+      language: string;
+      model: string;
+    }>;
+    cancel(job: string): void;
+    onProgress(fn: (job: string, percent: number) => void): void;
+  };
   /** The system's microphone permission (PRD §5.2). */
   readonly mic: {
     /** Asks macOS the first time; true when Voxlet may record. */
@@ -45,6 +57,13 @@ export interface VoxletNative {
     /** Opens System Settings at Privacy & Security › Microphone. */
     openSettings(): void;
   };
+}
+
+/** Settings' paths for whisper-cli, ffmpeg and the model; empty looks for them. */
+export interface WhisperPaths {
+  readonly whisperCli: string;
+  readonly ffmpeg: string;
+  readonly model: string;
 }
 
 export interface NasRequest {

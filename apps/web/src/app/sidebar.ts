@@ -28,6 +28,8 @@ export interface FolderDeletion {
 export interface SidebarHost {
   library(): Library | null;
   readonly memos: ReadonlySignal<readonly Memo[]>;
+  /** Each memo's transcript text, by key: search reads it too (§16). */
+  readonly transcripts: ReadonlySignal<ReadonlyMap<string, string>>;
   now(): number;
   say(text: string, options?: Omit<Notice, 'text'>): void;
   selected(): string | null;
@@ -58,7 +60,10 @@ export class Sidebar {
     this.visible = computed(() => {
       const view = this.view.value;
       const words = searchWords(this.query.value);
-      return host.memos.value.filter((m) => inView(m, view) && matchesWords(words, m.title));
+      const texts = host.transcripts.value;
+      return host.memos.value.filter(
+        (m) => inView(m, view) && matchesWords(words, m.title, texts.get(m.key) ?? ''),
+      );
     });
   }
 

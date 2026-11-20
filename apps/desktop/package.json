@@ -13,6 +13,7 @@
     "package": "pnpm build && electron-builder --config electron-builder.yml"
   },
   "devDependencies": {
+    "@voxlet/core": "workspace:*",
     "@voxlet/node-files": "workspace:*",
     "@voxlet/web": "workspace:*",
     "electron": "45.2.3",

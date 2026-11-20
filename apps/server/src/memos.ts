@@ -6,8 +6,10 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type http from 'node:http';
-import { readMetadata, type Memo, type TrashItem } from '@voxlet/core';
+import { TRANSCRIBE_NEEDS, readMetadata, type Memo, type TrashItem } from '@voxlet/core';
+import { transcribeAudio, type WhisperTools } from '@voxlet/node-files';
 import { Library, MemoChanged, NativeStore, decodeText } from '@voxlet/ui';
+import { Jobs } from './jobs.ts';
 import type { Files } from './files.ts';
 import { ApiError, readJson, sendJson, stringField } from './http.ts';
 
@@ -32,13 +34,39 @@ export class Memos {
   readonly #files: Files;
   readonly #library: Library;
   readonly #now: () => Date;
+  /** Transcription (§15): the tools found when the server started, or null when it can't transcribe. */
+  readonly whisper: WhisperTools | null;
+  readonly jobs: Jobs;
   /** Versions by absolute path, with the stat they were taken at: an unchanged file isn't hashed again. */
   readonly #versions = new Map<string, { stamp: string; version: string }>();
 
-  constructor(files: Files, now: () => Date = () => new Date()) {
+  constructor(files: Files, now: () => Date = () => new Date(), whisper: WhisperTools | null = null) {
     this.#files = files;
     this.#now = now;
+    this.whisper = whisper;
     this.#library = new Library(new NativeStore(files.calls, files.store.name, files.store.root));
+    this.jobs = new Jobs((id, onProgress, signal) => this.#transcribe(id, onProgress, signal));
+  }
+
+  /** Transcribes one memo and writes its transcript (§15). */
+  async #transcribe(id: string, onProgress: (percent: number) => void, signal: AbortSignal): Promise<void> {
+    if (!this.whisper) throw new Error(TRANSCRIBE_NEEDS);
+    await this.#library.refresh();
+    const memo = this.#memo(id);
+    if (!memo.audioPath) throw new Error(`“${memo.title}” has no audio file.`);
+    const result = await transcribeAudio(await this.#files.confine(memo.audioPath), this.whisper, {
+      onProgress,
+      signal,
+    });
+    // Read again: it may have been renamed or moved while whisper ran.
+    await this.#library.refresh();
+    const info = {
+      engine: 'whisper.cpp',
+      model: result.model,
+      language: result.language,
+      at: this.#now().toISOString(),
+    };
+    await this.#library.setTranscript(this.#memo(id), { text: result.text, info });
   }
 
   /** Answers `/api/memos…`, `/api/manifest` and `/api/jobs/…`; false when the route is another's. */
@@ -54,7 +82,13 @@ export class Memos {
       sendJson(res, 200, await this.manifest());
       return true;
     }
-    if (p.startsWith('/api/jobs/') && method === 'GET') throw new ApiError(404, 'There is no such job.');
+    if (p.startsWith('/api/jobs/') && (method === 'GET' || method === 'DELETE')) {
+      const job = decodeURIComponent(p.slice('/api/jobs/'.length));
+      const status = method === 'GET' ? this.jobs.get(job) : this.jobs.cancel(job);
+      if (!status) throw new ApiError(404, 'There is no such job.');
+      sendJson(res, 200, status);
+      return true;
+    }
     const action = MEMO_ACTION.exec(p);
     if (!action || method !== 'POST') return false;
     const id = decodeURIComponent(action[1]!);
@@ -89,8 +123,15 @@ export class Memos {
           sendJson(res, 200, listed(this.#library.find(key)!));
           return true;
         }
+        case 'transcribe': {
+          if (!this.whisper) throw new ApiError(501, TRANSCRIBE_NEEDS);
+          const memo = this.#memo(id);
+          if (!memo.id || !memo.audioPath) throw new ApiError(409, `“${memo.title}” can’t be transcribed.`);
+          sendJson(res, 202, this.jobs.add(memo.id));
+          return true;
+        }
         default:
-          throw new ApiError(501, 'Transcription isn’t set up on this server.');
+          throw new ApiError(404, 'Not found');
       }
     } catch (e) {
       if (e instanceof MemoChanged) throw new ApiError(409, e.message);

@@ -189,9 +189,52 @@ export function buildCommands(app: AppController): CommandCatalog {
       run: () => app.toggle('move'),
     },
     {
+      id: 'edit.transcribe',
+      title: 'Transcribe',
+      description: 'Turn the selected memo’s speech into text with whisper.cpp, on this computer or the NAS.',
+      group: 'Edit',
+      shortcuts: ['mod+shift+t'],
+      keywords: 'transcript text speech whisper words',
+      enabled: () => {
+        const memo = app.selectedMemo.value;
+        return !!memo?.audioPath && !app.transcribing.busy(memo.key);
+      },
+      run: () => {
+        const memo = app.selectedMemo.peek();
+        if (memo) void app.transcribing.transcribe(memo.key);
+      },
+    },
+    {
+      id: 'edit.cancelTranscribe',
+      title: 'Cancel Transcription',
+      description: 'Stop transcribing the selected memo, or take it out of the queue.',
+      group: 'Edit',
+      keywords: 'stop transcript whisper',
+      enabled: () => {
+        const memo = app.selectedMemo.value;
+        return !!memo && app.transcribing.busy(memo.key);
+      },
+      run: () => {
+        const memo = app.selectedMemo.peek();
+        if (memo) app.transcribing.cancel(memo.key);
+      },
+    },
+    {
+      id: 'edit.deleteTranscript',
+      title: 'Delete Transcript',
+      description: 'Remove the selected memo’s transcript; Undo puts it back.',
+      group: 'Edit',
+      keywords: 'remove transcript text',
+      enabled: () => !!app.selectedMemo.value?.meta?.transcript && !app.recording.value,
+      run: () => {
+        const memo = app.selectedMemo.peek();
+        if (memo) void app.transcribing.deleteTranscript(memo.key);
+      },
+    },
+    {
       id: 'edit.find',
       title: 'Find',
-      description: 'Search the recordings shown by title; every word must match.',
+      description: 'Search the recordings shown by title and transcript; every word must match.',
       group: 'Edit',
       shortcuts: ['mod+f'],
       keywords: 'search filter look',

@@ -7,6 +7,7 @@ import {
   Library,
   MemoryStore,
   NasStore,
+  NasTranscriber,
   NativeStore,
   browserInputs,
   every,
@@ -19,9 +20,11 @@ import {
   savedNasToken,
   servedByNas,
   type MemoStore,
+  type Transcriber,
 } from '@voxlet/ui';
 import { App } from './app/App.tsx';
 import { buildCommands } from './app/commands.ts';
+import { desktopTranscriber } from './app/desktopTranscriber.ts';
 import { AppController } from './app/controller.ts';
 import type { FolderChooser } from './app/host.ts';
 import { TokenPrompt } from './app/TokenPrompt.tsx';
@@ -67,21 +70,25 @@ async function startBrowser(app: AppController): Promise<void> {
  * The page the NAS server served: its folder, through the server's API (PRD §19). A server with a token asks for
  * it first, and the browser keeps it; one the server refuses is forgotten, so a reload asks again.
  */
-async function nasToken(): Promise<{ name: string; token: string | null }> {
+interface NasServer {
+  readonly name: string;
+  readonly token: string | null;
+  /** The server can transcribe (§15). */
+  readonly transcribe: boolean;
+}
+
+async function nasToken(): Promise<NasServer> {
   const info = await nasInfo();
-  if (!info.auth) return { name: info.name, token: null };
+  const server = { name: info.name, transcribe: info.transcribe };
+  if (!info.auth) return { ...server, token: null };
   const kept = savedNasToken();
-  if (kept !== null) return { name: info.name, token: kept };
+  if (kept !== null) return { ...server, token: kept };
   const token = await new Promise<string>((resolve) =>
     render(<TokenPrompt name={info.name} onToken={resolve} />, root),
   );
   render(null, root);
   saveNasToken(token);
-  return { name: info.name, token };
-}
-
-function startNas(app: AppController, server: { name: string; token: string | null }): Promise<void> {
-  return openStore(app, new NasStore(server.name, server.token));
+  return { ...server, token };
 }
 
 interface DesktopFolders extends FolderChooser {
@@ -110,10 +117,31 @@ function desktopFolders(bridge: VoxletNative, app: () => AppController): Desktop
   };
 }
 
-function start(nas: { name: string; token: string | null } | null): void {
+/** Where whisper runs (§15): the desktop app's main process, or the NAS server; nowhere in a plain browser. */
+function transcriber(
+  nasStore: NasStore | null,
+  nas: NasServer | null,
+  app: () => AppController,
+): Transcriber | null {
+  if (native) {
+    return desktopTranscriber(
+      native,
+      () => {
+        const s = app().settings.peek();
+        return { whisperCli: s.whisperCli, ffmpeg: s.ffmpeg, model: s.whisperModel };
+      },
+      Date.now,
+    );
+  }
+  return nasStore && nas ? new NasTranscriber(nasStore, nas.transcribe) : null;
+}
+
+function start(nas: NasServer | null): void {
   let app: AppController | null = null;
   const folders = native ? desktopFolders(native, () => app!) : null;
+  const nasStore = nas ? new NasStore(nas.name, nas.token) : null;
   app = new AppController({
+    transcriber: transcriber(nasStore, nas, () => app!),
     settings: localSettings(),
     version: native?.version ?? pkg.version,
     cantRecord: cantRecord(),
@@ -160,7 +188,7 @@ function start(nas: { name: string; token: string | null } | null): void {
   });
 
   listenForKeys(window, catalog, () => shown.blocked());
-  const opening = folders ? folders.start() : nas ? startNas(app, nas) : startBrowser(app);
+  const opening = folders ? folders.start() : nasStore ? openStore(app, nasStore) : startBrowser(app);
   opening.catch((e: unknown) => {
     console.error(e);
     shown.say(`Couldn’t open the memos: ${e instanceof Error ? e.message : String(e)}`, { tone: 'error' });

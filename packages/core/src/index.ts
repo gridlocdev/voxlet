@@ -84,7 +84,14 @@ export {
   type FileMove,
   type MovePlan,
 } from './folders.ts';
-export { foldText, matchesWords, searchWords } from './search.ts';
+export { foldText, matchesWords, searchWords, wordRanges } from './search.ts';
+export {
+  TRANSCRIBE_NEEDS,
+  modelName,
+  readWhisperJson,
+  whisperProgress,
+  type WhisperResult,
+} from './whisper.ts';
 export { silentRanges, type SilenceOptions, type TimeRange } from './silence.ts';
 export {
   sameFiles,

@@ -17,6 +17,7 @@ import type { Conflict } from './edits.ts';
 import { DeleteFolderDialog, MoveDialog } from './FolderDialogs.tsx';
 import { shortcutGroups } from './shortcuts.ts';
 import { SyncConflictDialog, SyncSettings } from './SyncDialogs.tsx';
+import { TranscribeSettings } from './TranscribeSettings.tsx';
 
 /** The open dialog, if any. One at a time; a question about the folder comes before any other. */
 export function Dialogs({ app, catalog }: { readonly app: AppController; readonly catalog: CommandCatalog }) {
@@ -398,6 +399,7 @@ function SettingsDialog({ app }: { readonly app: AppController }) {
           onChange={(e) => app.update({ autoGain: e.currentTarget.checked })}
         />
       </label>
+      <TranscribeSettings app={app} />
       {app.sync && <SyncSettings app={app} />}
     </Dialog>
   );

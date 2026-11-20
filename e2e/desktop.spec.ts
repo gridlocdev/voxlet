@@ -218,6 +218,67 @@ test.describe('Desktop app', () => {
     }
   });
 
+  test('transcribes a memo in the main process with the tools named in Settings (PRD §15)', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'voxlet-e2e-')));
+    const profile = path.join(temp, 'profile');
+    const folder = path.join(temp, 'Documents', 'Voxlet');
+    const fakes = path.join(ROOT, 'test/fake-whisper');
+    mkdirSync(folder, { recursive: true });
+    const base = '2026-11-16 0900 Errands';
+    writeFileSync(path.join(folder, `${base}.wav`), toneWav(2));
+    writeFileSync(
+      path.join(folder, `${base}.json`),
+      memoJson({
+        title: 'Errands',
+        created: '2026-11-16T09:00:00Z',
+        durationMs: 2000,
+        audio: `${base}.wav`,
+        id: 'm_tr2',
+      }),
+    );
+    try {
+      const app = await electron.launch({
+        cwd: DESKTOP,
+        args: ['out/main.js'],
+        env: {
+          ...process.env,
+          VOXLET_HEADLESS: '1',
+          VOXLET_USER_DATA: profile,
+          VOXLET_DOCUMENTS: path.join(temp, 'Documents'),
+        },
+      });
+      try {
+        const window = await app.firstWindow();
+        const errors = watchErrors(window);
+        await window.getByRole('button', { name: 'Use Documents/Voxlet' }).click();
+        await waitForApp(window);
+        await window.keyboard.press('ControlOrMeta+Comma');
+        const settings = window.getByRole('dialog', { name: 'Settings' });
+        await settings.getByLabel('whisper-cli').fill(path.join(fakes, 'whisper-cli'));
+        await settings.getByLabel('ffmpeg').fill(path.join(fakes, 'ffmpeg'));
+        await settings.getByLabel('Whisper model').fill(path.join(fakes, 'ggml-fake.bin'));
+        await settings.getByLabel('whisper-cli').focus();
+        await window.keyboard.press('Escape');
+        await window.getByRole('option', { name: /Errands/ }).click();
+        await window.keyboard.press('ControlOrMeta+Shift+KeyT');
+        await expect(window.getByRole('region', { name: 'Transcript' })).toContainText(
+          'Café on Friday at noon.',
+          { timeout: 15_000 },
+        );
+        expect(
+          readdirSync(folder)
+            .filter((f) => f.startsWith('2026'))
+            .sort(),
+        ).toEqual([`${base}.json`, `${base}.txt`, `${base}.wav`]);
+        expect(errors).toEqual([]);
+      } finally {
+        await closeApp(app, profile);
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   test('--headless alone: a throwaway profile, muted, and no system dialog, menu or other app', async () => {
     const app = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'] });
     const profile = await app.evaluate(({ app }) => app.getPath('userData'));

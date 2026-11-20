@@ -6,7 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FolderStore } from '@voxlet/node-files';
+import { FolderStore, type WhisperTools } from '@voxlet/node-files';
 import { Files } from './files.ts';
 import { authorized, hostAllowed } from './guard.ts';
 import { ApiError, SECURITY_HEADERS, sendJson } from './http.ts';
@@ -27,6 +27,8 @@ export interface ServerOptions {
   readonly version: string;
   readonly maxBytes?: number;
   readonly now?: () => Date;
+  /** whisper-cli, ffmpeg and a model, when the server can transcribe (§15). */
+  readonly whisper?: WhisperTools | null;
 }
 
 /** The web client beside the bundle (`apps/server/out` → `apps/web/dist`). */
@@ -51,7 +53,7 @@ export const SERVER_MARK = '<meta name="voxlet-server" content="1">';
 
 export function createServer(opts: ServerOptions): http.Server {
   const files = new Files(new FolderStore(opts.dir));
-  const memos = new Memos(files, opts.now);
+  const memos = new Memos(files, opts.now, opts.whisper ?? null);
   const maxBytes = opts.maxBytes ?? MAX_UPLOAD_BYTES;
   return http.createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
@@ -75,7 +77,7 @@ export function createServer(opts: ServerOptions): http.Server {
           version: opts.version,
           name: files.store.name,
           auth: opts.token !== null,
-          transcribe: false,
+          transcribe: memos.whisper !== null,
         });
       if (!authorized(req, opts.token)) throw new ApiError(401, 'Unauthorized');
       if (await files.route(req, res, url, maxBytes)) return;

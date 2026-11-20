@@ -8,11 +8,9 @@ import {
   Player,
   Recorder,
   RecordingError,
-  RecordingSpool,
   SKIP_MS,
   after,
   stepSpeed,
-  type ChunkSource,
   type InputDevice,
   type Library,
   type Recording,
@@ -20,6 +18,7 @@ import {
   type SettingsStorage,
   type SyncRemote,
   type Theme,
+  type Transcriber,
 } from '@voxlet/ui';
 import {
   NOTICE_ACTION_MS,
@@ -33,6 +32,8 @@ import { Recovery } from './recovery.ts';
 import { Edits, message } from './edits.ts';
 import { Sidebar } from './sidebar.ts';
 import { Syncing } from './syncing.ts';
+import { Spools } from './spools.ts';
+import { Transcribing } from './transcribing.ts';
 
 export type DialogKind = 'commands' | 'shortcuts' | 'settings' | 'trash' | 'move';
 
@@ -56,6 +57,8 @@ export interface ControllerOptions {
   readonly cantRecord?: string | null;
   /** The desktop app: reaches a NAS server to sync with (§12). Absent where there's nothing to sync. */
   readonly syncRemote?: (url: string, token: string | null) => SyncRemote;
+  /** Where whisper runs (§15): the desktop app or the NAS server. Absent in a plain browser. */
+  readonly transcriber?: Transcriber | null;
 }
 
 /** Where a recording is saved: a memo folder, and the folder in it (`''` for Unfiled). */
@@ -95,10 +98,15 @@ export class AppController {
   readonly sidebar: Sidebar;
   /** Sync with a NAS server (§12), in the desktop app. */
   readonly sync: Syncing | null;
+  /** Transcription (§15). */
+  readonly transcribing: Transcribing;
   /** The clock, for "Today" and "Yesterday" in the list; moved by tick(). */
   readonly now: Signal<number>;
 
   readonly memos = computed<readonly Memo[]>(() => this.library.value?.memos.value ?? []);
+  readonly transcripts = computed<ReadonlyMap<string, string>>(
+    () => this.library.value?.transcripts.value ?? new Map<string, string>(),
+  );
   readonly selectedMemo = computed(() => this.memos.value.find((m) => m.key === this.selected.value) ?? null);
   readonly recording = computed(() => this.recorder.state.value !== 'idle');
   /** Why New Recording is off, or null when it's on. */
@@ -122,10 +130,7 @@ export class AppController {
   #target: Target | null = null;
   /** Every stop and save under way; closing waits for all of them. */
   readonly #pending = new Set<Promise<void>>();
-  /** The recording in progress, written into its folder as it arrives (§5.4), and the recording it belongs to. */
-  #spool: { readonly source: ChunkSource; readonly spool: RecordingSpool | null } | null = null;
-  /** The spools of recordings kept after a failed save: they go once the recording is saved. */
-  readonly #spools = new Map<Recording, RecordingSpool>();
+  readonly #spools: Spools;
 
   constructor(options: ControllerOptions) {
     this.version = options.version;
@@ -145,14 +150,15 @@ export class AppController {
     this.player.setSpeed(this.settings.peek().speed);
     this.player.setSkipSilence(this.settings.peek().skipSilence);
     this.recorder.onForcedStop = (reason) => void this.stopRecording(reason);
-    this.recorder.onChunk = (chunk, source) => this.#spoolChunk(chunk, source);
+    this.#spools = new Spools(
+      () => this.#target?.library.store,
+      (e) =>
+        this.say(`Recording goes on, but isn’t kept safe against a crash: ${message(e)}`, { tone: 'error' }),
+    );
+    this.recorder.onChunk = (chunk, source) => this.#spools.add(chunk, source);
     this.recovery = new Recovery({
       library: () => this.library.peek(),
-      ownSpools: () => {
-        const own = new Set([...this.#spools.values()].map((s) => s.id));
-        if (this.#spool?.spool) own.add(this.#spool.spool.id);
-        return own;
-      },
+      ownSpools: () => this.#spools.ids(),
       now: () => this.#now(),
       timeZone: this.timeZone,
       say: (text, options) => this.say(text, options),
@@ -173,6 +179,7 @@ export class AppController {
     this.sidebar = new Sidebar({
       library: () => this.library.peek(),
       memos: this.memos,
+      transcripts: this.transcripts,
       now: () => this.#now(),
       say: (text, options) => this.say(text, options),
       selected: () => this.selected.peek(),
@@ -193,6 +200,17 @@ export class AppController {
           refreshed: () => this.refresh(),
         })
       : null;
+    this.transcribing = new Transcribing(
+      {
+        library: () => this.library.peek(),
+        now: () => this.#now(),
+        say: (text, opts) => this.say(text, opts),
+        record: (step) => this.edits.record(step),
+        undo: () => void this.edits.undo(),
+        track: (work) => this.#track(work),
+      },
+      options.transcriber ?? null,
+    );
   }
 
   // ── Settings ────────────────────────────────────────────────────────────
@@ -258,6 +276,7 @@ export class AppController {
     void this.recovery.check(library);
     void this.edits.opened(library);
     this.sidebar.opened();
+    this.transcribing.reset();
     this.sync?.restart();
   }
 
@@ -380,48 +399,17 @@ export class AppController {
       recording = await this.recorder.stop();
     } catch (e) {
       this.say(message(e), { tone: 'error' });
-      await this.#dropSpool(this.#takeSpool());
+      await this.#spools.drop(this.#spools.take());
       return;
     }
-    const spool = this.#takeSpool();
+    const spool = this.#spools.take();
     if (!recording) {
       this.say('Recording too short.');
-      await this.#dropSpool(spool);
+      await this.#spools.drop(spool);
       return;
     }
-    if (spool) this.#spools.set(recording, spool);
+    if (spool) this.#spools.keep(recording, spool);
     await this.#save(recording, reason, target);
-  }
-
-  /** A chunk of the recording in progress: into the folder it was started in, before anything else (§5.4). */
-  #spoolChunk(chunk: Blob, source: ChunkSource): void {
-    if (this.#spool?.source !== source) {
-      const store = this.#target?.library.store;
-      const spool = store
-        ? new RecordingSpool(store, source, (e) =>
-            this.say(`Recording goes on, but isn’t kept safe against a crash: ${message(e)}`, {
-              tone: 'error',
-            }),
-          )
-        : null;
-      this.#spool = { source, spool };
-    }
-    this.#spool.spool?.add(chunk);
-  }
-
-  /** The finished recording's spool; the next recording starts its own. */
-  #takeSpool(): RecordingSpool | null {
-    const spool = this.#spool?.spool ?? null;
-    this.#spool = null;
-    return spool;
-  }
-
-  async #dropSpool(spool: RecordingSpool | null | undefined): Promise<void> {
-    try {
-      await spool?.discard();
-    } catch (e) {
-      console.warn('Couldn’t remove a finished recording’s spool:', e);
-    }
   }
 
   /** Saves one recording; on failure keeps it with Try Again, so nothing recorded is lost. */
@@ -442,8 +430,8 @@ export class AppController {
         ...(this.timeZone ? { timeZone: this.timeZone } : {}),
       });
       this.unsaved.value = this.unsaved.peek().filter((r) => r !== recording);
-      await this.#dropSpool(this.#spools.get(recording));
-      this.#spools.delete(recording);
+      await this.#spools.saved(recording);
+      if (this.settings.peek().autoTranscribe) void this.transcribing.transcribe(key, true);
       if (library !== this.library.peek()) {
         this.say(`Saved into “${library.store.name}”.`);
         return true;

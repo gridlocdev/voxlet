@@ -22,7 +22,8 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 | Delete the selected memo | **⌘⌫** | **Ctrl+Backspace** |
 | Trim the selected memo | **⌘T** | **Ctrl+T** |
 | Move the selected memo to a folder | **⇧⌘M** or drag it onto a folder in the sidebar | **Ctrl+Shift+M** or drag it onto a folder in the sidebar |
-| Search the list | **⌘F**, then **Esc** to clear | **Ctrl+F**, then **Esc** to clear |
+| Transcribe the selected memo | **⇧⌘T** | **Ctrl+Shift+T** |
+| Search the list (titles and transcripts) | **⌘F**, then **Esc** to clear | **Ctrl+F**, then **Esc** to clear |
 | Undo | **⌘Z** | **Ctrl+Z** |
 | Redo | **⇧⌘Z** | **Ctrl+Shift+Z** |
 

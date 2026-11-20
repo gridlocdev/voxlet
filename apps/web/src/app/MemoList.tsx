@@ -146,6 +146,11 @@ export function MemoList({ app }: { readonly app: AppController }) {
                   <span>{formatListDate(new Date(m.created), now, app.locale, app.timeZone)}</span>
                   {m.folder && <span class="vx-memo-folder">{m.folder}</span>}
                   {problem && <span class="vx-memo-problem">{problem}</span>}
+                  {app.transcribing.status(m.key) ? (
+                    <span class="vx-memo-transcribing">{app.transcribing.status(m.key)}</span>
+                  ) : (
+                    m.meta?.transcript && <span class="vx-memo-transcript">Transcript</span>
+                  )}
                 </span>
               </div>
               <Waveform peaks={m.meta?.peaks ?? ''} bars={40} class="vx-memo-wave" />

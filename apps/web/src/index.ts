@@ -14,3 +14,5 @@ export { shortcutGroups, type ShortcutGroup, type ShortcutLine } from './app/sho
 export { peakBars } from './app/waveBars.ts';
 export type { NativeFolder, VoxletNative } from './app/native.ts';
 export { ALL, UNFILED, folderView, type View } from './app/sidebar.ts';
+export { NO_TRANSCRIBER } from './app/transcribing.ts';
+export { desktopTranscriber } from './app/desktopTranscriber.ts';

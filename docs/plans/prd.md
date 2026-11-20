@@ -142,7 +142,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - The previous audio goes to the trash first (§9) as `<base> (before trim <YYYY-MM-DD-HHmmss>).webm`, then the trimmed audio replaces it, then `durationMs` and `peaks` update. A trimmed memo with a transcript keeps it, with "The transcript is from before the trim." under it until transcribed again.
 - Undo (⌘Z) restores the previous audio from the trash.
 - A range shorter than 0.5 s can't be saved (the Trim button is disabled).
-- 1.0 status: trim, its trash copy and undo are built in the app. The new `peaks` are resampled from the stored ones, not decoded again. The "transcript is from before the trim" note waits on transcripts (§15, slice 9), and the CLI command on slice 10.
+- 1.0 status: trim, its trash copy and undo are built in the app. The new `peaks` are resampled from the stored ones, not decoded again. A trim marks the transcript `beforeTrim` in the `.json`, which shows the note; Undo of the trim restores the old transcript's mark. The CLI command waits on slice 10.
 
 ## §8 Rename and details
 
@@ -205,11 +205,12 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - Result: `<base>.txt` written, `transcript` added to the `.json` (§3.2). Transcribing again replaces both. **Delete Transcript** removes them (undoable).
 - Browser-only mode (no NAS folder): **Transcribe** is disabled, with "Transcription needs the desktop app or the NAS server."
 - NAS server: transcription is available when the Docker image is built with `--build-arg WHISPER=1` (adds whisper.cpp and ffmpeg) and a model is mounted at `/models`. The browser client sends `POST /api/memos/<id>/transcribe` and polls its status.
+- 1.0 status: built in the desktop app and the NAS server (`docs/guides/transcription.md`). The desktop's main process runs the tools and hands the text back; the page writes `.txt` first, then the `.json`, with version checks. The server writes them itself, one job at a time, and keeps the last 100 jobs; `DELETE /api/jobs/<id>` cancels. The server takes `VOXLET_WHISPER_CLI`, `VOXLET_FFMPEG` and `VOXLET_WHISPER_MODEL`, and the first `ggml-*.bin` in `/models`. In a browser with no NAS server **Transcribe** stays enabled and says why it can't run, so it's found in ⌘K. Row context menus aren't built, so Transcribe is in ⌘K, the Edit menu and ⇧⌘T. The Docker image's `WHISPER` build arg isn't built yet. A transcription under way doesn't hold up closing the window; the desktop stops it on quit.
 
 ## §16 Search
 
 - The search box (⌘F) filters the current list by title and transcript text, case- and accent-insensitive, all words must match. Escape clears it. Matches in the transcript are highlighted under the player.
-- 1.0 status: built for titles. Transcript text and its highlights wait on transcripts (§15, slice 9); the matcher already takes more than one text.
+- 1.0 status: built, over titles and transcripts, with highlights in the transcript under the player.
 
 ## §17 Commands and shortcuts
 
@@ -249,7 +250,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - `GET /api/info`, `GET /api/manifest`, `GET /api/memos` (metadata list), `GET /api/files/<path>` (supports `Range` requests so audio seeks), `PUT /api/files/<path>` with `If-Match`, `POST /api/memos/<id>/rename|move|trash|recover`, `POST /api/memos/<id>/transcribe`, `GET /api/jobs/<id>`.
 - Every path is confined to the root (symlinks included). `Host` is checked against localhost, IP addresses and `VOXLET_HOSTS`. When `VOXLET_TOKEN` is set, every `/api` request needs `Authorization: Bearer <token>`.
 - Uploads are capped at 1 GB per file. Docker image as the siblings (`Dockerfile`, `compose.example.yaml`), with the `WHISPER` build arg of §15.
-- 1.0 status: built, with the Docker image and `docs/guides/nas.md`. The page reaches the folder through file endpoints besides the ones above: `GET /api/list?dir=`, `DELETE /api/files/<path>`, `PUT` and `DELETE /api/dirs/<path>`, and `POST /api/move`, with `If-None-Match: *` on `PUT` to create. The page knows it is on the server from a `<meta name="voxlet-server">` the server adds to the page, and keeps the token in the browser's local storage. `POST /api/memos/<id>/transcribe` answers 501 and `GET /api/jobs/<id>` 404 until transcription (§15, slice 9); the `WHISPER` build arg comes with it.
+- 1.0 status: built, with the Docker image and `docs/guides/nas.md`. The page reaches the folder through file endpoints besides the ones above: `GET /api/list?dir=`, `DELETE /api/files/<path>`, `PUT` and `DELETE /api/dirs/<path>`, and `POST /api/move`, with `If-None-Match: *` on `PUT` to create. The page knows it is on the server from a `<meta name="voxlet-server">` the server adds to the page, and keeps the token in the browser's local storage. `POST /api/memos/<id>/transcribe` answers 501 when the server found no whisper tools. The `WHISPER` build arg isn't built yet (§15).
 
 ## §20 CLI
 

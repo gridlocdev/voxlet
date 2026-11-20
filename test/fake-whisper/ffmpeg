@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for ffmpeg in the checks: copies the input (after -i) to the output (the last argument).
+in=""
+prev=""
+for a in "$@"; do
+  [ "$prev" = "-i" ] && in="$a"
+  prev="$a"
+  out="$a"
+done
+[ -f "$in" ] || { echo "No such input: $in" >&2; exit 1; }
+cp "$in" "$out"

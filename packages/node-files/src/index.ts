@@ -8,3 +8,12 @@ export {
 } from './folderStore.ts';
 export { FolderError, type FolderErrorCode } from './errors.ts';
 export { LOCK_FILE, LOCK_STALE_MS, lockPathOf, withLockFile } from './lockFile.ts';
+export {
+  findWhisper,
+  transcribeAudio,
+  type WhisperFind,
+  type WhisperRun,
+  type WhisperSettings,
+  type WhisperTools,
+  type WhisperTranscript,
+} from './whisper.ts';

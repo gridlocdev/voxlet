@@ -34,6 +34,7 @@ import {
 } from './headless.ts';
 import { editMenuTemplate, toTemplate, withStandardMenus } from './menu.ts';
 import { nasFetch } from './nas.ts';
+import { Transcriptions, transcribeProblem, whisperSettings } from './transcribe.ts';
 import { appFile, dataPaths, isAppUrl } from './paths.ts';
 import { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';
 import { loadSavedWindow, placeWindow, saveWindow, type SavedWindow } from './windowState.ts';
@@ -113,6 +114,7 @@ const folders = new Folders(
   path.join(app.getPath('userData'), 'folder.json'),
   process.env.VOXLET_FOLDER || null,
 );
+const transcriptions = new Transcriptions();
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -309,6 +311,21 @@ function registerIpc(): void {
   ipcMain.handle(Channels.nasFetch, (e, req: unknown) =>
     trusted(e) ? nasFetch(req) : Promise.reject(new Error('Not allowed.')),
   );
+  ipcMain.handle(Channels.transcribeCheck, (e, settings: unknown) =>
+    trusted(e) ? transcribeProblem(whisperSettings(settings)) : 'Not allowed.',
+  );
+  ipcMain.handle(Channels.transcribe, (e, req: unknown) =>
+    trusted(e)
+      ? transcriptions.run(
+          req,
+          (rel) => folders.resolve(rel),
+          (job, percent) => e.sender.send(Channels.transcribeProgress, job, percent),
+        )
+      : Promise.reject(new Error('Not allowed.')),
+  );
+  ipcMain.on(Channels.transcribeCancel, (e, job: unknown) => {
+    if (trusted(e)) transcriptions.cancel(job);
+  });
   ipcMain.handle(Channels.micAsk, (e) => (trusted(e) ? askForMic() : false));
   ipcMain.on(Channels.micSettings, (e) => {
     if (trusted(e) && process.platform === 'darwin') openExternal(MIC_PRIVACY_URL);
@@ -324,6 +341,8 @@ else {
   app.on('before-quit', () => {
     quitting = true;
   });
+  // A whisper-cli left running would keep working for minutes after the app is gone.
+  app.on('will-quit', () => transcriptions.stopAll());
   void app.whenReady().then(async () => {
     protocol.handle('app', (req) => {
       const file = appFile(webRoot, new URL(req.url).pathname);

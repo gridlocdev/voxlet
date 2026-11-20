@@ -60,6 +60,15 @@ export async function nasInfo(base = './'): Promise<NasInfo> {
   return (await res.json()) as NasInfo;
 }
 
+/** A transcription job on the server (§15). */
+export interface NasJob {
+  readonly id: string;
+  readonly memo: string;
+  readonly state: 'waiting' | 'running' | 'done' | 'failed' | 'cancelled';
+  readonly progress: number;
+  readonly error: string | null;
+}
+
 /** A token the server refused. */
 export class NasAuthError extends Error {
   constructor() {
@@ -178,5 +187,31 @@ export class NasStore implements SyncRemote {
       body: '{}',
     });
     if (!res.ok && res.status !== 404) throw new Error(`The server answered ${res.status}.`);
+  }
+
+  /** Queues a memo for transcription on the server (§15). */
+  async startTranscribe(id: string): Promise<NasJob> {
+    const res = await this.#call(`memos/${encodeURIComponent(id)}/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    return this.#job(res);
+  }
+
+  async job(id: string): Promise<NasJob> {
+    return this.#job(
+      await this.#call(`jobs/${encodeURIComponent(id)}`, { method: 'GET', cache: 'no-store' }),
+    );
+  }
+
+  async cancelJob(id: string): Promise<NasJob> {
+    return this.#job(await this.#call(`jobs/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+  }
+
+  async #job(res: Response): Promise<NasJob> {
+    const body = (await res.json().catch(() => null)) as (NasJob & { error?: string }) | null;
+    if (!res.ok) throw new Error(body?.error ?? `The server answered ${res.status}.`);
+    return body!;
   }
 }

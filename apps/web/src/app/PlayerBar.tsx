@@ -2,6 +2,7 @@ import { formatDuration } from '@voxlet/core';
 import { Icon, SPEEDS, type CommandCatalog, type Speed } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import { tip } from './Toolbar.tsx';
+import { Transcript } from './Transcript.tsx';
 import { TrimView } from './TrimView.tsx';
 import { Waveform } from './Waveform.tsx';
 
@@ -102,6 +103,7 @@ export function PlayerBar({
         </select>
       </div>
       {player.error.value && <p class="vx-player-error">{player.error.value}</p>}
+      <Transcript app={app} memo={memo} />
     </section>
   );
 }

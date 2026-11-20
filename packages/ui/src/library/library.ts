@@ -30,6 +30,7 @@ import {
   type TrimOptions,
   type Untrim,
 } from './changes.ts';
+import { readTranscript, removeTranscript, writeTranscript, type TranscriptCopy } from './transcripts.ts';
 import { makeFolder, moveMemo, removeFolder, renameFolder, type MoveOptions } from './folders.ts';
 import { ConflictError, NotFoundError, decodeText, encodeText, type MemoStore } from '../platform/store.ts';
 
@@ -55,11 +56,15 @@ export class Library {
   readonly store: MemoStore;
   readonly memos = signal<readonly Memo[]>([]);
   readonly folders = signal<readonly string[]>([]);
+  /** Transcript text by memo key, for search and the player (§15, §16). */
+  readonly transcripts = signal<ReadonlyMap<string, string>>(new Map());
   /** False until the first scan is in. */
   readonly loaded = signal(false);
 
   /** Metadata text by path, with the modified time it was read at: unchanged files aren't read again. */
   readonly #metadata = new Map<string, { modified: number; text: string }>();
+  /** The same for transcript files. */
+  readonly #texts = new Map<string, { modified: number; text: string }>();
   #scan = 0;
   /** Crash-cut renames are mended once per window (§8.2). */
   #mended = false;
@@ -77,12 +82,48 @@ export class Library {
     const files: FolderFile[] = [...top, ...inDirs.flat()]
       .filter((e) => e.kind === 'file')
       .map((e) => ({ path: e.path, modified: e.modified }));
-    const texts = new Map<string, string>();
     const modifiedAt = new Map(files.map((f) => [f.path, f.modified]));
+    const texts = await this.#readAll(metadataPaths(files), modifiedAt, this.#metadata);
+    if (scan !== this.#scan) return;
+    const memos = buildMemos(files, texts);
+    const withText = memos.filter((m) => m.transcriptPath && m.meta?.transcript);
+    const transcriptTexts = await this.#readAll(
+      withText.map((m) => m.transcriptPath!),
+      modifiedAt,
+      this.#texts,
+    );
+    if (scan !== this.#scan) return;
+    const transcripts = new Map<string, string>();
+    for (const m of withText) {
+      const text = transcriptTexts.get(m.transcriptPath!);
+      if (text !== undefined) transcripts.set(m.key, text);
+    }
+    if (!this.#mended) {
+      this.#mended = true;
+      if (await mendRenames(this.store, memos)) return this.refresh();
+      if (scan !== this.#scan) return;
+    }
+    for (const path of this.#metadata.keys()) if (!texts.has(path)) this.#metadata.delete(path);
+    for (const path of this.#texts.keys()) if (!transcriptTexts.has(path)) this.#texts.delete(path);
+    batch(() => {
+      this.memos.value = memos;
+      this.transcripts.value = transcripts;
+      this.folders.value = dirs;
+      this.loaded.value = true;
+    });
+  }
+
+  /** Reads each file's text, reusing what `cache` holds for a file whose modified time hasn't changed. */
+  async #readAll(
+    paths: readonly string[],
+    modifiedAt: ReadonlyMap<string, number>,
+    cache: Map<string, { modified: number; text: string }>,
+  ): Promise<Map<string, string>> {
+    const texts = new Map<string, string>();
     await Promise.all(
-      metadataPaths(files).map(async (path) => {
+      paths.map(async (path) => {
         const modified = modifiedAt.get(path) ?? 0;
-        const cached = this.#metadata.get(path);
+        const cached = cache.get(path);
         // A store that can't tell modified times (0) is read every time.
         if (cached && modified !== 0 && cached.modified === modified) {
           texts.set(path, cached.text);
@@ -98,22 +139,10 @@ export class Library {
           });
         if (text === null) return;
         texts.set(path, text);
-        this.#metadata.set(path, { modified, text });
+        cache.set(path, { modified, text });
       }),
     );
-    if (scan !== this.#scan) return;
-    const memos = buildMemos(files, texts);
-    if (!this.#mended) {
-      this.#mended = true;
-      if (await mendRenames(this.store, memos)) return this.refresh();
-      if (scan !== this.#scan) return;
-    }
-    for (const path of this.#metadata.keys()) if (!texts.has(path)) this.#metadata.delete(path);
-    batch(() => {
-      this.memos.value = memos;
-      this.folders.value = dirs;
-      this.loaded.value = true;
-    });
+    return texts;
   }
 
   find(key: string): Memo | undefined {
@@ -222,6 +251,24 @@ export class Library {
   async untrim(memo: Memo, untrim: Untrim, now: Date): Promise<void> {
     await untrimMemo(this.store, memo, untrim, now);
     await this.refresh();
+  }
+
+  /** Writes a transcript (§15), replacing the memo's own; throws MemoChanged when it changed elsewhere. */
+  async setTranscript(memo: Memo, copy: TranscriptCopy, force = false): Promise<void> {
+    await writeTranscript(this.store, memo, copy, this.#known(memo), force);
+    await this.refresh();
+  }
+
+  /** Delete Transcript (§15); what was there comes back, for Undo. */
+  async deleteTranscript(memo: Memo, now: Date): Promise<TranscriptCopy | null> {
+    const copy = await removeTranscript(this.store, memo, this.#known(memo), now);
+    await this.refresh();
+    return copy;
+  }
+
+  /** The memo's transcript as it is now. */
+  transcript(memo: Memo): Promise<TranscriptCopy | null> {
+    return readTranscript(this.store, memo);
   }
 
   /** Moves a memo into `folder` (§11), `''` for Unfiled; throws MemoChanged when it changed elsewhere. */

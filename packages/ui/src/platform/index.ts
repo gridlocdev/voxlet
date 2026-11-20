@@ -27,4 +27,6 @@ export {
   servedByNas,
   type NasFetch,
   type NasInfo,
+  type NasJob,
 } from './nasStore.ts';
+export { NasTranscriber, TranscribeCancelled, type TranscribeJob, type Transcriber } from './transcriber.ts';

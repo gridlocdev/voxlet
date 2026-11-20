@@ -76,6 +76,12 @@ export class Folders {
     return { path: abs, name: this.#store.name, missing: false };
   }
 
+  /** The absolute path of a file in the open folder; throws for one outside it. */
+  resolve(rel: string): string {
+    if (!this.#store) throw new Error('No memo folder is open.');
+    return this.#store.resolve(rel);
+  }
+
   /** Runs one of the page's file calls on the open folder. */
   call(op: unknown, args: unknown): Promise<FolderResult<unknown>> {
     const store = this.#store;

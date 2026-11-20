@@ -16,6 +16,10 @@ export const Channels = {
   micAsk: 'voxlet:mic-ask',
   micSettings: 'voxlet:mic-settings',
   nasFetch: 'voxlet:nas-fetch',
+  transcribe: 'voxlet:transcribe',
+  transcribeCheck: 'voxlet:transcribe-check',
+  transcribeCancel: 'voxlet:transcribe-cancel',
+  transcribeProgress: 'voxlet:transcribe-progress',
 } as const;
 
 /** One item of the menu bar the page sends, as `NativeMenuItem` in @voxlet/ui. */

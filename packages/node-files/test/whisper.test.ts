@@ -1,0 +1,76 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { findWhisper, transcribeAudio } from '../src/index.ts';
+
+const FAKE = fileURLToPath(new URL('../../../test/fake-whisper', import.meta.url));
+const tools = {
+  whisperCli: path.join(FAKE, 'whisper-cli'),
+  ffmpeg: path.join(FAKE, 'ffmpeg'),
+  model: path.join(FAKE, 'ggml-fake.bin'),
+};
+let dir = '';
+const audio = () => {
+  dir = mkdtempSync(path.join(tmpdir(), 'voxlet-whisper-test-'));
+  const file = path.join(dir, 'memo.webm');
+  writeFileSync(file, 'not really audio');
+  return file;
+};
+const leftovers = () =>
+  readdirSync(tmpdir()).filter((n) => n.startsWith('voxlet-whisper-') && !n.includes('test'));
+
+afterEach(() => {
+  delete process.env.FAKE_WHISPER_FAIL;
+  delete process.env.FAKE_WHISPER_SLEEP;
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('transcribing with whisper.cpp (PRD §15)', () => {
+  it('finds the tools on PATH and the model in a folder, and says which are missing', async () => {
+    expect(await findWhisper({}, { PATH: FAKE }, FAKE)).toEqual({ ok: true, tools });
+    expect(await findWhisper({ whisperCli: '/nowhere/whisper-cli' }, { PATH: FAKE }, '/nowhere')).toEqual({
+      ok: false,
+      missing: ['whisper-cli', 'model'],
+    });
+    expect(await findWhisper({}, { PATH: FAKE, VOXLET_WHISPER_MODEL: tools.model })).toEqual({
+      ok: true,
+      tools,
+    });
+  });
+
+  it('converts, runs whisper, reports progress and reads the text; no temp files are left', async () => {
+    const before = leftovers();
+    const progress: number[] = [];
+    const result = await transcribeAudio(audio(), tools, { onProgress: (p) => progress.push(p) });
+    expect(result).toEqual({
+      text: 'Remember the blue umbrella.\nCafé on Friday at noon.\n',
+      language: 'en',
+      model: 'ggml-fake',
+    });
+    expect(progress).toEqual([0, 0, 40, 80, 100]);
+    expect(leftovers()).toEqual(before);
+  });
+
+  it('says why when whisper fails, and stops when cancelled', { timeout: 10_000 }, async () => {
+    process.env.FAKE_WHISPER_FAIL = '1';
+    await expect(transcribeAudio(audio(), tools)).rejects.toThrow(
+      'whisper-cli failed: error: failed to read the model',
+    );
+    delete process.env.FAKE_WHISPER_FAIL;
+    process.env.FAKE_WHISPER_SLEEP = '2';
+    const stop = new AbortController();
+    let abortedAt = 0;
+    const running = transcribeAudio(path.join(dir, 'memo.webm'), tools, {
+      signal: stop.signal,
+      onProgress: (p) => {
+        if (p !== 40) return;
+        abortedAt = Date.now();
+        stop.abort();
+      },
+    });
+    await expect(running).rejects.toThrow('cancelled');
+    expect(Date.now() - abortedAt, 'it stops at once').toBeLessThan(500);
+  });
+});
