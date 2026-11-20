@@ -279,6 +279,32 @@ test.describe('Desktop app', () => {
     }
   });
 
+  for (const crash of ['uncaught exception', 'unhandled rejection'] as const)
+    test(`an ${crash} in the main process exits with an error instead of showing Electron's dialog`, async () => {
+      const app = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'] });
+      const profile = await app.evaluate(({ app }) => app.getPath('userData'));
+      const main = app.process();
+      let stderr = '';
+      main.stderr?.on('data', (d: Buffer) => (stderr += d.toString()));
+      const exited = new Promise<number | null>((r) => main.once('exit', (code) => r(code)));
+      try {
+        await app.firstWindow();
+        await app.evaluate((_e, kind) => {
+          setTimeout(() => {
+            if (kind === 'uncaught exception') throw new Error('test crash');
+            void Promise.reject(new Error('test crash'));
+          }, 0);
+        }, crash);
+        // With the dialog up, the process would wait for a click and never exit.
+        expect(
+          await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running'), 10_000))]),
+        ).toBe(1);
+        expect(stderr).toContain(`Voxlet main process: ${crash}: Error: test crash`);
+      } finally {
+        await closeApp(app, profile);
+      }
+    });
+
   test('--headless alone: a throwaway profile, muted, and no system dialog, menu or other app', async () => {
     const app = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'] });
     const profile = await app.evaluate(({ app }) => app.getPath('userData'));

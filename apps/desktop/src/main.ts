@@ -2,6 +2,8 @@
  * Voxlet desktop (PRD §18): one window running the web build from app://voxlet/. The page reaches the
  * main process only through the preload's `voxletNative`.
  */
+// First, so a headless run exits on a crash instead of showing Electron's error dialog.
+import './crashGuard.ts';
 import {
   app,
   BrowserWindow,

@@ -31,3 +31,4 @@ export {
 } from './closing.ts';
 export { nasRequest, type NasReply, type NasRequest } from './nas.ts';
 export { transcribeRequest, whisperSettings, type TranscribeRequest } from './transcribe.ts';
+export { exitOnCrash, type GuardedProcess } from './crashGuard.ts';
