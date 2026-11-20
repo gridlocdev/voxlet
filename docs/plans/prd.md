@@ -58,6 +58,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - `id` never changes; it identifies the memo across renames, moves and devices (§12). Made from the start time (UTC) and 6 random hex digits.
 - `audio` names the audio file in the same folder; a rename updates it.
+- `created` and `modified` are UTC. One written with an offset (`2026-11-19T15:32:01+01:00`) is read as the same instant and written back in UTC.
 - `peaks`: 400 unsigned bytes, base64, the peak level of each 1/400 of the memo, for the list's waveform and the scrubber (§6.3), computed when recording stops and after a trim.
 - `transcript` is present only when `<base>.txt` exists and Voxlet wrote it.
 - Unknown keys are kept and written back. A `.json` that isn't valid JSON or has no `id` is never written; the memo shows greyed with "Can't read <file>", plays if the audio is there, and can't be renamed, trimmed or moved.

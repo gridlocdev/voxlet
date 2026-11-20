@@ -52,6 +52,19 @@ const KNOWN = new Set([
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?[+-]\d{2}:\d{2}$/;
+
+/**
+ * An ISO 8601 time in UTC, as the file keeps it. One another tool wrote with an offset (`+01:00`) is the same
+ * instant, so it is read as that instant in UTC rather than refused or dropped.
+ */
+function utcTime(v: unknown): string | null {
+  if (!isString(v)) return null;
+  if (ISO.test(v)) return v;
+  if (!ISO_WITH_OFFSET.test(v)) return null;
+  const ms = Date.parse(v);
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+}
 
 function transcriptOf(v: unknown): TranscriptInfo | null {
   if (typeof v !== 'object' || v === null) return null;
@@ -78,7 +91,7 @@ export function readMetadata(text: string): MetadataRead {
   if (!isString(o.id) || !o.id) return { kind: 'corrupt', reason: 'No "id".' };
   if (!isString(o.audio) || !o.audio || o.audio.includes('/'))
     return { kind: 'corrupt', reason: 'No "audio" file name.' };
-  const created = isString(o.created) && ISO.test(o.created) ? o.created : null;
+  const created = utcTime(o.created);
   if (!created) return { kind: 'corrupt', reason: 'No "created" time.' };
   const extra: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(o)) if (!KNOWN.has(k)) extra[k] = v;
@@ -94,7 +107,7 @@ export function readMetadata(text: string): MetadataRead {
       mime: isString(o.mime) ? o.mime : '',
       peaks: isString(o.peaks) ? o.peaks : '',
       transcript: transcriptOf(o.transcript),
-      modified: isString(o.modified) && ISO.test(o.modified) ? o.modified : created,
+      modified: utcTime(o.modified) ?? created,
       extra,
     },
   };

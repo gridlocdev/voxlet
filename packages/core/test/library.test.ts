@@ -101,6 +101,22 @@ describe('metadata (PRD §3.2)', () => {
     expect(readMetadata(writeMetadata(read.meta))).toEqual(read);
   });
 
+  it('reads times another tool wrote with an offset as the same instant in UTC', () => {
+    const text = JSON.stringify({
+      voxlet: 1,
+      id: 'm1',
+      audio: 'a.webm',
+      created: '2026-11-19T15:32:01+01:00',
+      modified: '2026-11-19T10:00:00.5-05:00',
+    });
+    const read = readMetadata(text);
+    expect(read).toMatchObject({
+      kind: 'ok',
+      meta: { created: '2026-11-19T14:32:01.000Z', modified: '2026-11-19T15:00:00.500Z' },
+    });
+    expect(readMetadata(text.replace('+01:00', '+1')).kind).toBe('corrupt');
+  });
+
   it('refuses a newer format and anything that isn’t a memo', () => {
     expect(readMetadata('{"voxlet": 2}')).toEqual({ kind: 'newer', version: 2 });
     for (const bad of ['', 'null', '[]', '"x"', '{"voxlet":1}', '{"voxlet":1,"id":"a","audio":"x/y.webm"}'])
