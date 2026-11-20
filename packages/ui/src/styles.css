@@ -82,6 +82,29 @@
   color-scheme: dark;
 }
 
+/* “Transcribing” and dots that go . .. ... while the work runs. With reduced motion the animation ends at once and
+   the three dots stay. A fixed width, so the percentage after it doesn't shift. */
+.vx-working-dots {
+  display: inline-block;
+  width: 1.1em;
+  text-align: left;
+}
+.vx-working-dots::after {
+  content: '...';
+  animation: vx-working-dots 1.2s steps(1, end) infinite;
+}
+@keyframes vx-working-dots {
+  0% {
+    content: '.';
+  }
+  33% {
+    content: '..';
+  }
+  67% {
+    content: '...';
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

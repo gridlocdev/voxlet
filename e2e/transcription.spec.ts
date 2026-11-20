@@ -65,8 +65,17 @@ test.describe('Transcription', () => {
     await page.getByRole('option', { name: /Errands/ }).click();
     await page.keyboard.press('ControlOrMeta+Shift+KeyT');
     await expect(
-      page.getByRole('option', { name: /Transcribing… \d+%|Waiting to transcribe/ }),
+      page.getByRole('option', { name: /Transcribing…( \d+%)?|Waiting to transcribe/ }),
     ).toBeVisible();
+    // While it works, the row's dots go . .. ... (no “0%” before whisper-cli reports how far it is).
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const dots = document.querySelector('.vx-memo-transcribing .vx-working-dots');
+          return dots ? getComputedStyle(dots, '::after').animationName : 'none yet';
+        }),
+      )
+      .toBe('vx-working-dots');
     const transcript = page.getByRole('region', { name: 'Transcript' });
     await expect(transcript).toContainText('Remember the blue umbrella.', { timeout: 15_000 });
     await expect(page.getByRole('option', { name: /Errands.*Transcript/ })).toBeVisible();

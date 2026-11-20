@@ -37,11 +37,21 @@ export class Transcribing {
     this.#transcriber = transcriber;
   }
 
-  /** “Transcribing… 40%”, “Waiting to transcribe”, or null. */
+  /**
+   * “Transcribing…”, “Transcribing… 40%” once whisper-cli says how far it is (it reports once per 30 seconds of
+   * audio, so a short memo never does), “Waiting to transcribe”, or null.
+   */
   status(key: string): string | null {
     const running = this.running.value;
-    if (running?.key === key) return `Transcribing… ${Math.round(running.progress)}%`;
-    return this.waiting.value.includes(key) ? 'Waiting to transcribe' : null;
+    if (running?.key !== key) return this.waiting.value.includes(key) ? 'Waiting to transcribe' : null;
+    const percent = Math.round(running.progress);
+    return percent > 0 ? `Transcribing… ${percent}%` : 'Transcribing…';
+  }
+
+  /** The percentage whisper-cli last reported for the memo being transcribed; 0 before its first report. */
+  percent(key: string): number | null {
+    const running = this.running.value;
+    return running?.key === key ? Math.round(running.progress) : null;
   }
 
   busy(key: string): boolean {

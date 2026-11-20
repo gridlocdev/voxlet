@@ -63,6 +63,9 @@ describe('transcription (PRD §15)', () => {
     await t.app.transcribing.transcribe(second);
     await vi.waitFor(() => expect(hand.jobs).toHaveLength(1));
     expect(t.app.transcribing.status(second)).toBe('Waiting to transcribe');
+    // No “0%” before whisper-cli's first report: a short memo never gets one.
+    expect(t.app.transcribing.status(first)).toBe('Transcribing…');
+    expect(t.app.transcribing.percent(first)).toBe(0);
     hand.jobs[0]!.progress(40);
     expect(t.app.transcribing.status(first)).toBe('Transcribing… 40%');
     hand.jobs[0]!.finish(COPY);

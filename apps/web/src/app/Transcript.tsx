@@ -1,6 +1,7 @@
 import { searchWords, wordRanges, type Memo } from '@voxlet/core';
 import type { ComponentChildren } from 'preact';
 import type { AppController } from './controller.ts';
+import { TranscribeStatus } from './TranscribeStatus.tsx';
 
 /** The text with the search's words marked (§16). */
 function marked(text: string, query: string): ComponentChildren[] {
@@ -19,7 +20,12 @@ function marked(text: string, query: string): ComponentChildren[] {
 export function Transcript({ app, memo }: { readonly app: AppController; readonly memo: Memo }) {
   const status = app.transcribing.status(memo.key);
   const text = app.transcripts.value.get(memo.key);
-  if (status) return <p class="vx-transcript-status">{status}</p>;
+  if (status)
+    return (
+      <p class="vx-transcript-status">
+        <TranscribeStatus app={app} memoKey={memo.key} class="vx-transcript-status-text" />
+      </p>
+    );
   if (text === undefined || !memo.meta?.transcript) return null;
   return (
     <section class="vx-transcript" aria-label="Transcript">

@@ -39,7 +39,7 @@ If a piece is missing, **Transcribe** says "Transcription needs whisper-cli, ffm
 
 ## Using it
 
-- **Transcribe** (**⇧⌘T**) queues the selected memo. One memo is transcribed at a time; its row shows "Transcribing… 40%" and the others "Waiting to transcribe". **Cancel Transcription** (from ⌘K) stops it.
+- **Transcribe** (**⇧⌘T**) queues the selected memo. One memo is transcribed at a time; its row shows "Transcribing..." with moving dots, plus how far along it is for memos longer than 30 seconds (whisper reports once per 30 seconds of audio), and the others "Waiting to transcribe". **Cancel Transcription** (from ⌘K) stops it.
 - The transcript shows under the player. **⌘F** finds memos by the words in their transcripts and marks those words.
 - **Delete Transcript** (from ⌘K) removes it; **⌘Z** puts it back.
 - Settings → **Transcribe new recordings automatically** transcribes each recording when it's saved.

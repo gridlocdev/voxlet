@@ -5,6 +5,7 @@ import type { AppController } from './controller.ts';
 import { memoRowId } from './rowId.ts';
 import { MEMO_DRAG } from './SidebarPane.tsx';
 import { Bars, Waveform } from './Waveform.tsx';
+import { TranscribeStatus } from './TranscribeStatus.tsx';
 
 const PROBLEMS: Readonly<Record<Memo['status'], string | null>> = {
   ok: null,
@@ -175,7 +176,7 @@ export function MemoList({
                   {m.folder && <span class="vx-memo-folder">{m.folder}</span>}
                   {problem && <span class="vx-memo-problem">{problem}</span>}
                   {app.transcribing.status(m.key) ? (
-                    <span class="vx-memo-transcribing">{app.transcribing.status(m.key)}</span>
+                    <TranscribeStatus app={app} memoKey={m.key} class="vx-memo-transcribing" />
                   ) : (
                     m.meta?.transcript && <span class="vx-memo-transcript">Transcript</span>
                   )}
