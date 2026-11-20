@@ -13,6 +13,15 @@ describe('BrowserStore', () => {
     await expect(store.write('a.webm', new Uint8Array([1]), { create: true })).resolves.toBeTruthy();
   });
 
+  it('lists the rest when a file goes while the folder is being read', async () => {
+    const { root, fs } = fakeFolder('Memos');
+    const store = new BrowserStore(root as unknown as FileSystemDirectoryHandle);
+    await store.write('a.webm', new Uint8Array([1]), { create: true });
+    await store.write('b.webm', new Uint8Array([2]), { create: true });
+    fs.gone.add('a.webm');
+    expect((await store.list('')).map((e) => e.name)).toEqual(['b.webm']);
+  });
+
   it('moves a file by renaming it, so it is never in two places (PRD §3.3)', async () => {
     const { root, fs } = fakeFolder('Memos');
     const store = new BrowserStore(root as unknown as FileSystemDirectoryHandle);

@@ -1,6 +1,6 @@
 /**
  * Just enough of the File System Access API, in memory, for BrowserStore. `failWrites` names files whose writes
- * fail, as a full disk does; `failRemoves` names files that can't be removed; `noMove` is a browser whose file
+ * fail, as a full disk does; `failRemoves` names files that can't be removed; `gone` names files removed after the folder was listed; `noMove` is a browser whose file
  * handles can't rename themselves.
  */
 let clock = 1;
@@ -8,6 +8,7 @@ let clock = 1;
 interface FakeFs {
   readonly failWrites: Set<string>;
   readonly failRemoves: Set<string>;
+  readonly gone: Set<string>;
   noMove: boolean;
 }
 
@@ -35,6 +36,7 @@ export class FakeFile {
   }
 
   getFile() {
+    if (this.#fs.gone.has(this.name)) return Promise.reject(new DOMException('gone', 'NotFoundError'));
     const bytes = this.bytes;
     return Promise.resolve({
       size: bytes.length,
@@ -117,6 +119,11 @@ export class FakeDir {
 
 /** An empty fake folder, and the switch that makes its writes fail. */
 export function fakeFolder(name: string) {
-  const fs = { failWrites: new Set<string>(), failRemoves: new Set<string>(), noMove: false };
+  const fs = {
+    failWrites: new Set<string>(),
+    failRemoves: new Set<string>(),
+    gone: new Set<string>(),
+    noMove: false,
+  };
   return { root: new FakeDir(name, fs), fs };
 }

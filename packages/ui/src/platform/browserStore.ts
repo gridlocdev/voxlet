@@ -73,16 +73,21 @@ export class BrowserStore implements MemoStore {
   async list(dir: string): Promise<Entry[]> {
     const handle = await this.#dir(dir, false).catch(() => null);
     if (!handle) return [];
-    const out: Entry[] = [];
+    const found: Promise<Entry | null>[] = [];
     for await (const [name, h] of handle.entries()) {
       const path = dir ? `${dir}/${name}` : name;
-      if (h.kind === 'directory') out.push({ path, name, kind: 'dir', size: 0, modified: 0 });
-      else {
-        const f = await (h as FileSystemFileHandle).getFile();
-        out.push({ path, name, kind: 'file', size: f.size, modified: f.lastModified });
-      }
+      if (h.kind === 'directory')
+        found.push(Promise.resolve({ path, name, kind: 'dir', size: 0, modified: 0 }));
+      else
+        found.push(
+          (h as FileSystemFileHandle).getFile().then(
+            (f): Entry => ({ path, name, kind: 'file', size: f.size, modified: f.lastModified }),
+            // Gone since the folder was listed (another tab removed it): it isn't there.
+            () => null,
+          ),
+        );
     }
-    return out;
+    return (await Promise.all(found)).filter((e) => e !== null);
   }
 
   async read(path: string): Promise<FileData> {
