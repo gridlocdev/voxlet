@@ -60,6 +60,24 @@ test.describe('Command menu and shortcuts', () => {
     await expect(commandMenu(page).getByRole('combobox')).toHaveValue('Settings');
   });
 
+  test('the Keyboard Shortcuts window’s section titles stand above their rows', async ({ page }) => {
+    await openApp(page);
+    await runCommand(page, 'Keyboard Shortcuts');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
+    await expect(dialog).toBeVisible();
+    const look = await dialog.evaluate((d) => {
+      const style = (el: Element | null) => getComputedStyle(el!);
+      const title = style(d.querySelector('.vx-shortcuts h3'));
+      const row = style(d.querySelector('.vx-shortcut dt'));
+      return {
+        larger: parseFloat(title.fontSize) >= parseFloat(row.fontSize),
+        bolder: Number(title.fontWeight) > Number(row.fontWeight),
+        sameColor: title.color === row.color,
+      };
+    });
+    expect(look).toEqual({ larger: true, bolder: true, sameColor: true });
+  });
+
   test('the Keyboard Shortcuts window lists the shortcuts', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+Slash');

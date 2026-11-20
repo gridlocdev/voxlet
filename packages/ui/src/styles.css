@@ -443,12 +443,16 @@ kbd {
 }
 .vx-shortcuts section {
   break-inside: avoid;
-  margin-bottom: 16px;
+  margin-bottom: 22px;
 }
+/* Section titles stand above their rows: as large as a row, bolder, and underlined by a rule. */
 .vx-shortcuts h3 {
   margin: 0 0 6px;
-  font-size: 12px;
-  color: var(--vx-text-2);
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--vx-line);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--vx-text);
 }
 .vx-shortcuts dl {
   margin: 0;
