@@ -76,7 +76,10 @@ async function findModel(
   modelDir?: string,
 ): Promise<string | null> {
   if (set) return (await readable(set)) ? set : null;
-  const candidates = [env.VOXLET_WHISPER_MODEL, path.join(homedir(), '.cache', 'voxlet', DEFAULT_MODEL)];
+  const candidates = [
+    env.VOXLET_WHISPER_MODEL,
+    path.join(env.HOME || homedir(), '.cache', 'voxlet', DEFAULT_MODEL),
+  ];
   for (const file of candidates) if (file && (await readable(file))) return file;
   if (!modelDir) return null;
   const names = await readdir(modelDir).then(

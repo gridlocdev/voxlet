@@ -162,8 +162,8 @@ describe('voxlet (PRD §20)', () => {
       now: () => NOW,
     });
     expect(code).toBe(EXIT.error);
-    // ffmpeg may be on this machine in Homebrew's folders.
-    expect(err).toMatch(/Transcription needs whisper-cli, (ffmpeg, )?model\./);
+    // whisper-cli and ffmpeg may be on this machine in Homebrew's folders; HOME has no model.
+    expect(err).toMatch(/Transcription needs (whisper-cli, )?(ffmpeg, )?model\./);
   });
 
   it('exits 2 for bad usage and 1 for a memo it can’t find', async () => {

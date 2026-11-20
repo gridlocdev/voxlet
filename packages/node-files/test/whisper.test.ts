@@ -29,12 +29,14 @@ afterEach(() => {
 
 describe('transcribing with whisper.cpp (PRD §15)', () => {
   it('finds the tools on PATH and the model in a folder, and says which are missing', async () => {
-    expect(await findWhisper({}, { PATH: FAKE }, FAKE)).toEqual({ ok: true, tools });
-    expect(await findWhisper({ whisperCli: '/nowhere/whisper-cli' }, { PATH: FAKE }, '/nowhere')).toEqual({
+    // HOME is a folder with no model in it, so a model downloaded on this machine is never found instead.
+    const env = { PATH: FAKE, HOME: '/nowhere' };
+    expect(await findWhisper({}, env, FAKE)).toEqual({ ok: true, tools });
+    expect(await findWhisper({ whisperCli: '/nowhere/whisper-cli' }, env, '/nowhere')).toEqual({
       ok: false,
       missing: ['whisper-cli', 'model'],
     });
-    expect(await findWhisper({}, { PATH: FAKE, VOXLET_WHISPER_MODEL: tools.model })).toEqual({
+    expect(await findWhisper({}, { ...env, VOXLET_WHISPER_MODEL: tools.model })).toEqual({
       ok: true,
       tools,
     });
