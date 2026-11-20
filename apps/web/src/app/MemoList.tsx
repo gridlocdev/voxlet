@@ -1,6 +1,7 @@
 import { formatDuration, formatListDate, type Memo } from '@voxlet/core';
 import { LIVE_BARS } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
+import { memoRowId } from './rowId.ts';
 import { MEMO_DRAG } from './SidebarPane.tsx';
 import { Bars, Waveform } from './Waveform.tsx';
 
@@ -116,7 +117,7 @@ export function MemoList({ app }: { readonly app: AppController }) {
         role="listbox"
         tabIndex={0}
         aria-label="Recordings"
-        aria-activedescendant={selected ? `vx-memo-${selected}` : undefined}
+        aria-activedescendant={selected ? memoRowId(selected) : undefined}
         class="vx-memos"
       >
         {memos.map((m) => {
@@ -124,7 +125,7 @@ export function MemoList({ app }: { readonly app: AppController }) {
           return (
             <div
               key={m.key}
-              id={`vx-memo-${m.key}`}
+              id={memoRowId(m.key)}
               role="option"
               aria-selected={m.key === selected}
               ref={m.key === selected ? reveal : null}
