@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   baseNameFor,
+  freeFolderName,
   buildMemos,
   computePeaks,
   formatDuration,
@@ -31,6 +32,13 @@ describe('names (PRD §3.1)', () => {
   it('numbers a base name that is taken, ignoring case', () => {
     const taken = new Set(['2026-11-19 1432 grocery list', '2026-11-19 1432 grocery list 2']);
     expect(baseNameFor(stamp, 'Grocery list', taken)).toBe('2026-11-19 1432 Grocery list 3');
+  });
+
+  it('counts a name listed from the disk in another Unicode form as taken', () => {
+    // macOS lists “Café” with the accent as its own character; the same title typed has it joined to the “e”.
+    const taken = takenBases(['2026-11-19 1432 Cafe\u0301.webm'], '');
+    expect(baseNameFor(stamp, 'Caf\u00e9', taken)).toBe('2026-11-19 1432 Caf\u00e9 2');
+    expect(freeFolderName('Caf\u00e9', ['Cafe\u0301'])).toBe('Caf\u00e9 2');
   });
 
   it('replaces characters files can’t hold and cuts long titles', () => {

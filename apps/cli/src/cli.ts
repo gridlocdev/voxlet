@@ -11,6 +11,7 @@ import {
   isAudioExtension,
   localStamp,
   matchesWords,
+  nameKey,
   readMetadata,
   searchWords,
   splitPath,
@@ -108,8 +109,8 @@ function findMemo(library: Library, name: string | undefined): Memo {
   const memos = library.memos.peek();
   const byId = memos.find((m) => m.id === name || m.key === name);
   if (byId) return byId;
-  const lower = name.toLowerCase();
-  const byTitle = memos.filter((m) => m.title.toLowerCase() === lower);
+  const lower = nameKey(name);
+  const byTitle = memos.filter((m) => nameKey(m.title) === lower);
   if (byTitle.length === 1) return byTitle[0]!;
   if (byTitle.length > 1)
     throw new CliError(
@@ -245,10 +246,8 @@ async function recover(c: Context): Promise<void> {
   let found: TrashItem | undefined;
   for (const item of items) if ((await trashedId(c.library, item)) === name) found = item;
   if (!found) {
-    const lower = name.toLowerCase();
-    const byTitle = items.filter(
-      (i) => i.title.toLowerCase() === lower || i.trashBase.toLowerCase() === lower,
-    );
+    const lower = nameKey(name);
+    const byTitle = items.filter((i) => nameKey(i.title) === lower || nameKey(i.trashBase) === lower);
     if (byTitle.length > 1)
       throw new CliError(`${byTitle.length} deleted memos are called “${name}”; name one by its id.`);
     found = byTitle[0];

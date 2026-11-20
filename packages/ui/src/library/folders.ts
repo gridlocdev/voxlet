@@ -8,6 +8,7 @@ import {
   folderName,
   freeFolderName,
   memoFolders,
+  nameKey,
   planMove,
   takenBases,
   type Memo,
@@ -97,10 +98,10 @@ export async function renameFolder(store: MemoStore, from: string, typed: string
   const name = folderName(typed);
   if (!name || name === from) return from;
   const others = (await foldersIn(store)).filter((f) => f !== from);
-  if (others.some((f) => f.toLowerCase() === name.toLowerCase()))
+  if (others.some((f) => nameKey(f) === nameKey(name)))
     throw new Error(`A folder named “${name}” already exists.`);
-  if (name.toLowerCase() === from.toLowerCase()) {
-    // Only the case changes, and most disks call that the same name: go by way of a folder of the app's own.
+  if (nameKey(name) === nameKey(from)) {
+    // Only the case or Unicode form changes, and most disks call that the same name: go by way of a folder of the app's own.
     const between = `${PRIVATE_DIR}/renaming`;
     await ensureDir(store, PRIVATE_DIR);
     await inOrder([

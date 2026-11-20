@@ -62,28 +62,34 @@ export function titleForName(title: string): string {
   return kept.join('').replace(/[. ]+$/, '') || DEFAULT_TITLE;
 }
 
+/**
+ * How names are compared: the disks Voxlet writes to treat names that differ only in case or in Unicode form
+ * (an accent typed as one character or two) as the same file (§3.1).
+ */
+export const nameKey = (name: string): string => name.normalize('NFC').toLowerCase();
+
 /** A title as typed, trimmed and cut to 200 characters; empty when nothing is left. */
 export function cleanTitle(title: string): string {
   return [...title.trim().replace(/\s+/g, ' ')].slice(0, MAX_TITLE).join('').trim();
 }
 
-/** The base name for a memo, with ` 2`, ` 3`… when `taken` (lower-cased bases in the folder) has it. */
+/** The base name for a memo, with ` 2`, ` 3`… when `taken` (bases in the folder, as `nameKey`s) has it. */
 export function baseNameFor(stamp: LocalStamp, title: string, taken: ReadonlySet<string>): string {
   const first = `${stampText(stamp)} ${titleForName(title)}`;
-  if (!taken.has(first.toLowerCase())) return first;
+  if (!taken.has(nameKey(first))) return first;
   for (let n = 2; ; n++) {
     const next = `${first} ${n}`;
-    if (!taken.has(next.toLowerCase())) return next;
+    if (!taken.has(nameKey(next))) return next;
   }
 }
 
 /** `New Recording`, or `New Recording N` with the lowest N not in use (§3.1). */
 export function newTitle(titles: Iterable<string>): string {
-  const used = new Set([...titles].map((t) => t.toLowerCase()));
-  if (!used.has(DEFAULT_TITLE.toLowerCase())) return DEFAULT_TITLE;
+  const used = new Set([...titles].map(nameKey));
+  if (!used.has(nameKey(DEFAULT_TITLE))) return DEFAULT_TITLE;
   for (let n = 2; ; n++) {
     const t = `${DEFAULT_TITLE} ${n}`;
-    if (!used.has(t.toLowerCase())) return t;
+    if (!used.has(nameKey(t))) return t;
   }
 }
 

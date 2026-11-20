@@ -4,7 +4,7 @@
  */
 import type { Memo } from './library.ts';
 import { writeMetadata, type MemoMetadata } from './metadata.ts';
-import { splitPath, titleForName } from './names.ts';
+import { nameKey, splitPath, titleForName } from './names.ts';
 
 /** The name New Folder starts with. */
 export const DEFAULT_FOLDER = 'New Folder';
@@ -20,11 +20,11 @@ export function folderName(typed: string): string | null {
 
 /** `name`, or `name 2`, `name 3`… when a folder in `taken` has it, whatever the case. */
 export function freeFolderName(name: string, taken: Iterable<string>): string {
-  const used = new Set([...taken].map((t) => t.toLowerCase()));
-  if (!used.has(name.toLowerCase())) return name;
+  const used = new Set([...taken].map(nameKey));
+  if (!used.has(nameKey(name))) return name;
   for (let n = 2; ; n++) {
     const next = `${name} ${n}`;
-    if (!used.has(next.toLowerCase())) return next;
+    if (!used.has(nameKey(next))) return next;
   }
 }
 
@@ -57,7 +57,7 @@ export function planMove(memo: Memo, folder: string, taken: ReadonlySet<string>,
   if (!memo.meta || !memo.metaPath || !memo.audioPath || memo.folder === folder) return null;
   const old = splitPath(memo.metaPath).base;
   let base = old;
-  for (let n = 2; taken.has(base.toLowerCase()); n++) base = `${old} ${n}`;
+  for (let n = 2; taken.has(nameKey(base)); n++) base = `${old} ${n}`;
   const moves: FileMove[] = [{ from: memo.audioPath, to: nameIn(folder, memo.audioPath, base) }];
   if (memo.transcriptPath)
     moves.push({ from: memo.transcriptPath, to: nameIn(folder, memo.transcriptPath, base) });

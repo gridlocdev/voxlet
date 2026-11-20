@@ -3,7 +3,7 @@
  * and the CLI's import all make memos through this.
  */
 import { newMemoId, writeMetadata, type MemoMetadata } from './metadata.ts';
-import { baseNameFor, extensionForMime, type LocalStamp } from './names.ts';
+import { baseNameFor, extensionForMime, nameKey, type LocalStamp } from './names.ts';
 
 export interface NewMemo {
   readonly startedAt: Date;
@@ -47,7 +47,7 @@ export function newMemoFiles(m: NewMemo, taken: ReadonlySet<string>): NewMemoFil
   return { meta, audioPath: `${dir}${audio}`, metaPath: `${dir}${base}.json`, metaText: writeMetadata(meta) };
 }
 
-/** Lower-cased base names in use in `folder`, from the folder's file paths. */
+/** Base names (as `nameKey`s) in use in `folder`, from the folder's file paths. */
 export function takenBases(paths: readonly string[], folder: string): Set<string> {
   const out = new Set<string>();
   for (const p of paths) {
@@ -55,7 +55,7 @@ export function takenBases(paths: readonly string[], folder: string): Set<string
     if ((slash < 0 ? '' : p.slice(0, slash)) !== folder) continue;
     const name = p.slice(slash + 1);
     const dot = name.lastIndexOf('.');
-    out.add((dot > 0 ? name.slice(0, dot) : name).toLowerCase());
+    out.add(nameKey(dot > 0 ? name.slice(0, dot) : name));
   }
   return out;
 }

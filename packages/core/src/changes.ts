@@ -8,6 +8,7 @@ import { readMetadata, writeMetadata, type MemoMetadata } from './metadata.ts';
 import {
   baseNameFor,
   cleanTitle,
+  nameKey,
   splitPath,
   stampOf,
   stampText,
@@ -55,7 +56,7 @@ export interface RenamePlan {
 
 /**
  * The plan for giving `memo` the title `typed`, or null when there's nothing to do (empty, or the same title).
- * `taken`: lower-cased base names in the memo's folder. `localStamp` gives the date and time for a base name that
+ * `taken`: base names (as `nameKey`s) in the memo's folder. `localStamp` gives the date and time for a base name that
  * has none.
  */
 export function planRename(
@@ -70,9 +71,9 @@ export function planRename(
   const old = splitPath(memo.metaPath).base;
   const stamp = stampOf(old) ?? localStamp(new Date(memo.created));
   const first = `${stampText(stamp)} ${titleForName(title)}`;
-  // A name that differs only in case is the same file on most disks: keep the old one.
-  const others = new Set([...taken].filter((b) => b !== old.toLowerCase()));
-  const base = first.toLowerCase() === old.toLowerCase() ? old : baseNameFor(stamp, title, others);
+  // A name that differs only in case or Unicode form is the same file: keep the old one.
+  const others = new Set([...taken].filter((b) => b !== nameKey(old)));
+  const base = nameKey(first) === nameKey(old) ? old : baseNameFor(stamp, title, others);
   const moves: Move[] = [];
   if (base !== old) {
     moves.push({ from: memo.audioPath, to: rename(memo.audioPath, base) });
@@ -108,16 +109,16 @@ export interface TrashItem extends TrashInfo {
 
 /** The trash base for a memo: its own base, or `<base> (2)`… when the trash has that already. */
 export function trashBaseFor(base: string, taken: ReadonlySet<string>): string {
-  if (!taken.has(base.toLowerCase())) return base;
+  if (!taken.has(nameKey(base))) return base;
   for (let n = 2; ; n++) {
     const next = `${base} (${n})`;
-    if (!taken.has(next.toLowerCase())) return next;
+    if (!taken.has(nameKey(next))) return next;
   }
 }
 
-/** Lower-cased trash bases in use, from the trash's file names. */
+/** Trash bases in use (as `nameKey`s) in use, from the trash's file names. */
 export function trashBases(names: readonly string[]): Set<string> {
-  return new Set(names.map((n) => trashBaseOf(n).toLowerCase()));
+  return new Set(names.map((n) => nameKey(trashBaseOf(n))));
 }
 
 function trashBaseOf(name: string): string {

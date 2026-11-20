@@ -8,6 +8,7 @@ export {
   cleanTitle,
   extensionForMime,
   isAudioExtension,
+  nameKey,
   newTitle,
   splitPath,
   stampOf,
