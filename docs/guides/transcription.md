@@ -8,7 +8,19 @@ Voxlet turns a memo's speech into text with [whisper.cpp](https://github.com/ggm
 - `ffmpeg`, which turns the memo's audio into the 16 kHz WAV whisper reads.
 - A whisper model file (`ggml-*.bin`). `ggml-large-v3-turbo.bin` is a good default; smaller models such as `ggml-base.en.bin` are faster and less accurate.
 
-On a Mac with Homebrew:
+On a Mac with Homebrew, from the repo:
+
+```bash
+just install-transcription
+```
+
+```bash
+just download-model
+```
+
+`just download-model` fetches `ggml-large-v3-turbo.bin` (about 1.6 GB) into `~/.cache/voxlet`, where Voxlet finds it with no setting. `just download-model small` fetches `ggml-base.en.bin` (about 150 MB, English only); set its path in Settings, or in `VOXLET_WHISPER_MODEL`. A download that is cut short carries on where it stopped the next time.
+
+Without the repo:
 
 ```bash
 brew install whisper-cpp ffmpeg

@@ -115,6 +115,40 @@ install-desktop: package-desktop-dir
     "$lsregister" -f "$target"
     echo "Installed $target"
 
+# ── Transcription ─────────────────────────────────────────────────────────
+
+# whisper.cpp (whisper-cli) and ffmpeg, from Homebrew. See docs/guides/transcription.md.
+[group('transcription')]
+[macos]
+install-transcription:
+    brew install whisper-cpp ffmpeg
+
+# A whisper model into ~/.cache/voxlet: `large` (large-v3-turbo, about 1.6 GB, found with no setting) or `small` (base.en, about 150 MB, English only).
+[group('transcription')]
+download-model which="large":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{ which }}" in
+      large) file=ggml-large-v3-turbo.bin ;;
+      small) file=ggml-base.en.bin ;;
+      *) echo "Pick a model: large or small." >&2; exit 1 ;;
+    esac
+    dir="$HOME/.cache/voxlet"
+    target="$dir/$file"
+    if [ -f "$target" ]; then
+      echo "Already there: $target"
+    else
+      mkdir -p "$dir"
+      # Into a .part file first (resumed if a download was cut short), so a half-downloaded model is never used.
+      curl --fail --location --continue-at - --output "$target.part" \
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$file"
+      mv "$target.part" "$target"
+      echo "Downloaded $target"
+    fi
+    if [ "$file" != ggml-large-v3-turbo.bin ]; then
+      echo "Voxlet looks for ggml-large-v3-turbo.bin by default: set this model's path in Settings, or VOXLET_WHISPER_MODEL=$target."
+    fi
+
 # ── Quality ───────────────────────────────────────────────────────────────
 
 # Everything CI checks: format, lint, typecheck, tests, build.
