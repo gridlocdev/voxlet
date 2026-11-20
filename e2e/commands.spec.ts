@@ -39,6 +39,19 @@ test.describe('Command menu and shortcuts', () => {
     await expect(page.locator('.vx-memos')).toBeFocused();
   });
 
+  test('the Appearance choice in Settings is only as wide as its buttons', async ({ page }) => {
+    await openApp(page);
+    await runCommand(page, 'Settings');
+    const choice = page.getByRole('radiogroup', { name: 'Appearance' });
+    await expect(choice).toBeVisible();
+    const gap = await choice.evaluate((group) => {
+      const buttons = [...group.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+      return group.getBoundingClientRect().right - Math.max(...buttons.map((b) => b.right));
+    });
+    // The track ends just past the last button (its 2px padding), not at the dialog's edge.
+    expect(gap).toBeLessThan(4);
+  });
+
   test('keys typed right after ⌘K reach its field', async ({ page }) => {
     await openApp(page);
     // No wait for the field: a person types straight on, and the first letters must not be lost.

@@ -360,6 +360,10 @@ kbd {
   justify-self: start;
   margin: 0;
 }
+/* A grid cell stretches its item; the choice keeps to its buttons' width. */
+.vx-field > .vx-segmented {
+  justify-self: start;
+}
 
 /* Command menu */
 .vx-palette {
