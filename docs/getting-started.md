@@ -1,0 +1,33 @@
+# Getting started
+
+You can run Voxlet in a browser, as a desktop app, or as a server on a NAS that any browser on your network opens.
+
+## What you need
+
+- macOS, Windows or Linux for the desktop app; a current browser for the web version (Safari records MP4 instead of WebM).
+- To run from source: Node 22.18 or later and [just](https://github.com/casey/just). `just setup` installs pnpm through corepack and every dependency.
+- For transcription: whisper.cpp, ffmpeg and a model. See [Transcription](guides/transcription.md).
+
+## Run it from source
+
+```bash
+just setup     # install dependencies
+just desktop   # the desktop app, keeping memos in a folder (Documents/Voxlet by default)
+just web       # the browser version on http://localhost:5173, keeping memos in that browser's own storage
+```
+
+## Install the desktop app
+
+On macOS, `just install-desktop` packages the app and puts it in `/Applications`; the old copy goes to the Trash. `just package-desktop` builds a `.dmg` and `.zip` in `apps/desktop/release` instead. The build is signed ad hoc, so it runs on the Mac that built it.
+
+## Run it on a NAS
+
+```bash
+just docker-build
+```
+
+Then start it with `compose.example.yaml` as a guide. The server keeps memos in the folder you mount and serves the web version on port 8812. See [Voxlet on a NAS](guides/nas.md) for the token, the settings and HTTPS, which browsers need before they let a page on another machine record.
+
+## First run
+
+The desktop app offers `Documents/Voxlet` as its memo folder the first time it starts; **Open Memo Folder…** (**⌘O**) picks another. Press **⌘N** to record. macOS asks once for the microphone. The memo appears at the top of the list as an audio file and a `.json` file in the folder, named by its date, time and title. Settings live with the app on each device, not in the folder.

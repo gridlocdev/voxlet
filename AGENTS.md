@@ -41,6 +41,7 @@ Read these before you change anything:
 - **Check UI headlessly.** Nothing may appear on the owner's screen: no window, dialog, popup menu, permission prompt, sound or other app. Use `just drive`, `just e2e` or `just e2e-desktop` (headless Chromium and Playwright), never `open` or a visible browser. The desktop app takes `--headless` (or `VOXLET_HEADLESS=1`): no window or Dock icon, muted, a throwaway profile, and every native prompt recorded on the main process's `globalThis.voxletHeadless` instead of shown (`apps/desktop/src/headless.ts`). A new native dialog, menu or `shell` call goes through it too. An uncaught exception or unhandled rejection in a headless main process is written to stderr and exits with 1 (`apps/desktop/src/crashGuard.ts`, imported first in `main.ts`), so Electron never shows its error dialog. Close every Electron process a test starts and check that none are left, as `closeApp` in `e2e/desktop.spec.ts` does. Use fixture data only.
 - A behaviour change comes with a test. A bug fix leaves a test that would have caught it.
 - Markdown: one line per paragraph, no hard wraps.
+- Use the terms in [GLOSSARY.md](GLOSSARY.md) in code, docs and commit messages, and add a term there when a new concept appears.
 
 ## Commands
 
