@@ -161,7 +161,7 @@ function start(nas: NasServer | null): void {
   // Answer the window's close before anything else can fail: closing saves a recording first (§5.4).
   native?.onCloseRequested(() => {
     native.closeAnswer('hold');
-    shown.prepareToClose().then(
+    shown.recordings.prepareToClose().then(
       (go) => native.closeAnswer(go ? 'close' : 'stay'),
       (e: unknown) => {
         console.error('Couldn’t get ready to close:', e);
@@ -171,7 +171,7 @@ function start(nas: NasServer | null): void {
   });
 
   // Sleep stops a recording and saves what was captured (§5.4).
-  native?.onSuspend(() => void shown.suspend());
+  native?.onSuspend(() => void shown.recordings.suspend());
 
   // The theme lives on <html>, so dialogs and the body follow it too (PRD §21).
   effect(() => {
@@ -207,7 +207,7 @@ function start(nas: NasServer | null): void {
   // The browser can't wait for a save while the tab closes, so it asks the user instead (§5.4).
   if (!native)
     addEventListener('beforeunload', (e) => {
-      if (shown.unsafeToClose) e.preventDefault();
+      if (shown.recordings.unsafeToClose) e.preventDefault();
     });
 
   if (native) {

@@ -7,13 +7,11 @@ import { MIME_BY_EXTENSION, isAudioExtension, splitPath, type Memo } from '@voxl
 import {
   Player,
   Recorder,
-  RecordingError,
   SKIP_MS,
   after,
   stepSpeed,
   type InputDevice,
   type Library,
-  type Recording,
   type Settings,
   type SettingsStorage,
   type SyncRemote,
@@ -32,7 +30,7 @@ import { Recovery } from './recovery.ts';
 import { Edits, message } from './edits.ts';
 import { Sidebar } from './sidebar.ts';
 import { Syncing } from './syncing.ts';
-import { Spools } from './spools.ts';
+import { Recordings } from './recordings.ts';
 import { Transcribing } from './transcribing.ts';
 
 export type DialogKind = 'commands' | 'shortcuts' | 'settings' | 'trash' | 'move';
@@ -61,9 +59,6 @@ export interface ControllerOptions {
   readonly transcriber?: Transcriber | null;
 }
 
-/** Where a recording is saved: a memo folder, and the folder in it (`''` for Unfiled). */
-type Target = { readonly library: Library; readonly folder: string };
-
 function mimeOf(path: string): string {
   const { ext } = splitPath(path);
   return isAudioExtension(ext) ? MIME_BY_EXTENSION[ext] : 'application/octet-stream';
@@ -88,8 +83,8 @@ export class AppController {
   readonly selected = signal<string | null>(null);
   /** The microphones Settings offers, read each time it opens. */
   readonly inputs = signal<readonly InputDevice[]>([]);
-  /** Recordings whose save failed, kept until a save works (PRD §5.4). Never dropped. */
-  readonly unsaved = signal<readonly Recording[]>([]);
+  /** Starting, stopping and saving recordings, and the ones whose save failed (§5). */
+  readonly recordings: Recordings;
   /** Recordings the app stopped before saving, found in the folder: the recovery dialog asks about them (§5.4). */
   readonly recovery: Recovery;
   /** Rename, delete, trash, conflicts and undo (§8 to §10, §13). */
@@ -118,19 +113,13 @@ export class AppController {
 
   readonly #storage: SettingsStorage;
   readonly #now: () => number;
-  readonly #mic: MicAccess | null;
   readonly #cantRecord: string | null;
   readonly #listInputs: () => Promise<readonly InputDevice[]>;
   #clearNotice: (() => void) | null = null;
   /** Bumped on each selection, so a slow read for an older one doesn't load over a newer one. */
   #loading = 0;
-  /** The stop and save under way, from stop() until the files are written or the recording is kept unsaved. */
-  #stopping: Promise<void> | null = null;
-  /** Where the recording in progress goes: the memo folder open when it started, and the sidebar's folder. */
-  #target: Target | null = null;
   /** Every stop and save under way; closing waits for all of them. */
   readonly #pending = new Set<Promise<void>>();
-  readonly #spools: Spools;
 
   constructor(options: ControllerOptions) {
     this.version = options.version;
@@ -139,7 +128,6 @@ export class AppController {
     this.folders = options.folders ?? null;
     this.#storage = options.settings;
     this.#now = options.now ?? Date.now;
-    this.#mic = options.mic ?? null;
     this.#listInputs = options.listInputs ?? (() => Promise.resolve([]));
     this.recorder = options.recorder ?? new Recorder();
     this.player = options.player ?? new Player();
@@ -153,16 +141,26 @@ export class AppController {
       this.settings.value = s;
       this.player.follow(s);
     });
-    this.recorder.onForcedStop = (reason) => void this.stopRecording(reason);
-    this.#spools = new Spools(
-      () => this.#target?.library.store,
-      (e) =>
-        this.say(`Recording goes on, but isn’t kept safe against a crash: ${message(e)}`, { tone: 'error' }),
-    );
-    this.recorder.onChunk = (chunk, source) => this.#spools.add(chunk, source);
+    this.recordings = new Recordings({
+      recorder: this.recorder,
+      mic: options.mic ?? null,
+      timeZone: this.timeZone,
+      library: () => this.library.peek(),
+      settings: () => this.settings.peek(),
+      recordBlocked: () => this.recordBlocked.peek(),
+      recordFolder: () => this.sidebar.recordFolder(),
+      pausePlayback: () => this.player.pause(),
+      say: (text, opts) => this.say(text, opts),
+      announce: (text) => (this.announcement.value = text),
+      select: (key) => this.select(key),
+      transcribe: (key) => void this.transcribing.transcribe(key, true),
+      track: (work) => this.#track(work),
+      pending: () => [...this.#pending],
+      whenSaved: () => this.whenSaved(),
+    });
     this.recovery = new Recovery({
       library: () => this.library.peek(),
-      ownSpools: () => this.#spools.ids(),
+      ownSpools: () => this.recordings.spoolIds(),
       now: () => this.#now(),
       timeZone: this.timeZone,
       say: (text, options) => this.say(text, options),
@@ -322,78 +320,7 @@ export class AppController {
     this.say(`Couldn’t open the folder: ${message(e)}`, { tone: 'error' });
   }
 
-  // ── Recording (PRD §5) ──────────────────────────────────────────────────
-
-  /** ⌘N: starts a recording, or stops and saves the one going. */
-  async toggleRecording(): Promise<void> {
-    const state = this.recorder.state.peek();
-    if (state === 'recording' || state === 'paused') return this.stopRecording();
-    if (state !== 'idle') return;
-    const blocked = this.recordBlocked.peek();
-    if (blocked) {
-      this.say(blocked, { tone: 'error' });
-      return;
-    }
-    const mic = this.#mic;
-    if (mic && !(await mic.ask())) {
-      this.say('Voxlet can’t use the microphone.', {
-        tone: 'error',
-        action: { label: 'Open Privacy Settings', run: () => mic.openSettings() },
-      });
-      return;
-    }
-    this.player.pause();
-    const s = this.settings.peek();
-    try {
-      const library = this.library.peek();
-      this.#target = library && { library, folder: this.sidebar.recordFolder() };
-      const { usedDefault } = await this.recorder.start({
-        deviceId: s.inputDevice,
-        echoCancellation: s.echoCancellation,
-        noiseSuppression: s.noiseSuppression,
-        autoGain: s.autoGain,
-      });
-      if (usedDefault)
-        this.say(`Using the default microphone; ${s.inputLabel ?? 'the chosen microphone'} isn’t connected.`);
-      else this.announcement.value = 'Recording.';
-    } catch (e) {
-      this.say(e instanceof RecordingError ? e.message : `Couldn’t start recording: ${message(e)}`, {
-        tone: 'error',
-      });
-    }
-  }
-
-  /** ⌘⇧P: pauses or resumes the recording. */
-  togglePause(): void {
-    const state = this.recorder.state.peek();
-    if (state === 'recording') {
-      this.recorder.pause();
-      this.announcement.value = 'Recording paused.';
-    } else if (state === 'paused') {
-      this.recorder.resume();
-      this.announcement.value = 'Recording.';
-    }
-  }
-
-  /**
-   * Stops and saves; `reason` says why when the user didn't stop it (§5.1, §5.4). While a stop is already under
-   * way this waits for it, so a second ⌘N, Space or close never loses the first.
-   */
-  stopRecording(reason?: string): Promise<void> {
-    const state = this.recorder.state.peek();
-    if (state !== 'recording' && state !== 'paused') return this.#stopping ?? Promise.resolve();
-    const stopping = this.#track(this.#stopAndSave(reason));
-    this.#stopping = stopping;
-    void stopping.then(() => {
-      if (this.#stopping === stopping) this.#stopping = null;
-    });
-    return stopping;
-  }
-
-  /** The computer is going to sleep: stop and save what was captured (§5.4). */
-  suspend(): Promise<void> {
-    return this.stopRecording('Recording stopped: the computer went to sleep.');
-  }
+  // ── Work under way ──────────────────────────────────────────────────────
 
   /** Counts `work` as under way until it settles. It never rejects: failures become notices. */
   #track(work: Promise<void>): Promise<void> {
@@ -405,111 +332,10 @@ export class AppController {
     return work;
   }
 
-  async #stopAndSave(reason?: string): Promise<void> {
-    const target = this.#target;
-    this.#target = null;
-    let recording;
-    try {
-      recording = await this.recorder.stop();
-    } catch (e) {
-      this.say(message(e), { tone: 'error' });
-      await this.#spools.drop(this.#spools.take());
-      return;
-    }
-    const spool = this.#spools.take();
-    if (!recording) {
-      this.say('Recording too short.');
-      await this.#spools.drop(spool);
-      return;
-    }
-    if (spool) this.#spools.keep(recording, spool);
-    await this.#save(recording, reason, target);
-  }
-
-  /** Saves one recording; on failure keeps it with Try Again, so nothing recorded is lost. */
-  async #save(recording: Recording, reason?: string, target?: Target | null): Promise<boolean> {
-    const keep = () => {
-      if (!this.unsaved.peek().includes(recording)) this.unsaved.value = [...this.unsaved.peek(), recording];
-    };
-    // Try Again saves into the folder open now; a fresh recording into the one it was started in.
-    const library = target?.library ?? this.library.peek();
-    if (!library) {
-      keep();
-      this.#sayUnsaved('no memo folder is open');
-      return false;
-    }
-    try {
-      const key = await library.save(recording, {
-        folder: target?.folder ?? '',
-        ...(this.timeZone ? { timeZone: this.timeZone } : {}),
-      });
-      this.unsaved.value = this.unsaved.peek().filter((r) => r !== recording);
-      await this.#spools.saved(recording);
-      if (this.settings.peek().autoTranscribe) void this.transcribing.transcribe(key, true);
-      if (library !== this.library.peek()) {
-        this.say(`Saved into “${library.store.name}”.`);
-        return true;
-      }
-      await this.select(key);
-      const title = library.find(key)?.title ?? 'the recording';
-      if (reason) this.say(reason, { sticky: true });
-      else this.say(`Saved “${title}”.`);
-      return true;
-    } catch (e) {
-      keep();
-      this.#sayUnsaved(message(e));
-      return false;
-    }
-  }
-
-  #sayUnsaved(why: string): void {
-    this.say(`The recording couldn’t be saved: ${why}`, {
-      tone: 'error',
-      action: { label: 'Try Again', run: () => void this.saveUnsaved() },
-    });
-  }
-
-  /** Try Again: saves every recording kept after a failed save, oldest first. Waits for a save under way. */
-  saveUnsaved(): Promise<void> {
-    const before = [...this.#pending];
-    return this.#track(
-      (async () => {
-        await Promise.all(before);
-        for (const recording of this.unsaved.peek()) if (!(await this.#save(recording))) return;
-      })(),
-    );
-  }
-
-  /** True while closing would lose a recording: one is going, being saved, or kept after a failed save. */
-  get unsafeToClose(): boolean {
-    return this.recorder.state.peek() !== 'idle' || this.#pending.size > 0 || this.unsaved.peek().length > 0;
-  }
-
-  /** The unsaved recordings the last close warned about; closing again with the same ones throws them away. */
-  #warnedOnClose: readonly Recording[] | null = null;
-
-  /**
-   * Closing the window (§5.4): stops and saves a recording in progress. True when the window may close: nothing is
-   * left unsaved, or the user already closed once with the same recordings unsaved and was warned.
-   */
-  async prepareToClose(): Promise<boolean> {
-    if (this.recording.peek()) await this.stopRecording();
-    if (await this.whenSaved()) return true;
-    const unsaved = this.unsaved.peek();
-    if (this.#warnedOnClose === unsaved) return true;
-    this.#warnedOnClose = unsaved;
-    const what = unsaved.length === 1 ? 'A recording' : `${unsaved.length} recordings`;
-    this.say(`${what} couldn’t be saved. Close again to throw away, or try again.`, {
-      tone: 'error',
-      action: { label: 'Try Again', run: () => void this.saveUnsaved() },
-    });
-    return false;
-  }
-
   /** Waits for a stop or save under way; true when nothing recorded is left unsaved (closing may go on). */
   async whenSaved(): Promise<boolean> {
     while (this.#pending.size > 0) await Promise.all([...this.#pending]);
-    return this.unsaved.peek().length === 0;
+    return this.recordings.unsaved.peek().length === 0;
   }
 
   // ── The list and the player (PRD §6) ────────────────────────────────────
@@ -548,7 +374,7 @@ export class AppController {
 
   /** Space: stops a recording, or plays and pauses the selected memo (the newest when none is). */
   async playPause(): Promise<void> {
-    if (this.recording.peek()) return this.stopRecording();
+    if (this.recording.peek()) return this.recordings.stop();
     if (!this.player.current.peek()) {
       const key = this.selected.peek() ?? this.sidebar.visible.peek()[0]?.key ?? null;
       if (!key) return;

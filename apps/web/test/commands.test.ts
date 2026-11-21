@@ -9,10 +9,10 @@ afterEach(() => vi.unstubAllGlobals());
 describe('recording (PRD §5)', () => {
   it('saves a recording as a memo, selects it and says so', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.recorder.state.value).toBe('recording');
     t.mic.advance(3000);
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.recorder.state.value).toBe('idle');
     expect(t.mic.track.stopped).toBe(true);
     const memos = t.app.memos.value;
@@ -32,7 +32,7 @@ describe('recording (PRD §5)', () => {
     const write = vi.spyOn(t.store, 'write').mockRejectedValueOnce(new Error('The disk is full.'));
     await record(t, 2000);
     expect(t.app.memos.value).toEqual([]);
-    expect(t.app.unsaved.value).toHaveLength(1);
+    expect(t.app.recordings.unsaved.value).toHaveLength(1);
     expect(t.app.notice.value).toMatchObject({
       text: 'The recording couldn’t be saved: The disk is full.',
       tone: 'error',
@@ -41,20 +41,20 @@ describe('recording (PRD §5)', () => {
     expect(await t.app.whenSaved()).toBe(false);
     write.mockRestore();
     t.app.notice.value!.action!.run();
-    await t.app.saveUnsaved(); // a second Try Again waits for the first instead of saving twice
-    expect(t.app.unsaved.value).toEqual([]);
+    await t.app.recordings.saveUnsaved(); // a second Try Again waits for the first instead of saving twice
+    expect(t.app.recordings.unsaved.value).toEqual([]);
     expect(t.app.memos.value.map((m) => m.title)).toEqual(['New Recording']);
     expect(await t.app.whenSaved()).toBe(true);
   });
 
   it('saves into the folder the recording started in, even if another opened since', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(2000);
     const other = new MemoryStore('Other');
     t.app.attach(new Library(other));
-    await t.app.toggleRecording();
-    expect(t.app.unsaved.value).toEqual([]);
+    await t.app.recordings.toggle();
+    expect(t.app.recordings.unsaved.value).toEqual([]);
     expect((await t.store.list('')).length).toBeGreaterThan(0);
     expect(await other.list('')).toEqual([]);
     expect(t.app.notice.value?.text).toBe('Saved into “Memos”.');
@@ -62,46 +62,46 @@ describe('recording (PRD §5)', () => {
 
   it('says closing would lose a recording while one is going, saving or unsaved', async () => {
     const t = await makeApp();
-    expect(t.app.unsafeToClose).toBe(false);
-    await t.app.toggleRecording();
-    expect(t.app.unsafeToClose).toBe(true);
+    expect(t.app.recordings.unsafeToClose).toBe(false);
+    await t.app.recordings.toggle();
+    expect(t.app.recordings.unsafeToClose).toBe(true);
     t.mic.advance(2000);
     const write = vi.spyOn(t.store, 'write').mockRejectedValueOnce(new Error('offline'));
-    const saving = t.app.toggleRecording();
-    expect(t.app.unsafeToClose).toBe(true);
+    const saving = t.app.recordings.toggle();
+    expect(t.app.recordings.unsafeToClose).toBe(true);
     await saving;
-    expect(t.app.unsafeToClose).toBe(true);
+    expect(t.app.recordings.unsafeToClose).toBe(true);
     write.mockRestore();
-    await t.app.saveUnsaved();
-    expect(t.app.unsafeToClose).toBe(false);
+    await t.app.recordings.saveUnsaved();
+    expect(t.app.recordings.unsafeToClose).toBe(false);
   });
 
   it('closing saves the recording in progress, then lets the window close', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(2000);
-    expect(await t.app.prepareToClose()).toBe(true);
+    expect(await t.app.recordings.prepareToClose()).toBe(true);
     expect(t.app.memos.value).toHaveLength(1);
   });
 
   it('closing with an unsaved recording stays open once, then closes on the second try', async () => {
     const t = await makeApp();
     vi.spyOn(t.store, 'write').mockRejectedValue(new Error('The disk is full.'));
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(2000);
-    expect(await t.app.prepareToClose()).toBe(false);
+    expect(await t.app.recordings.prepareToClose()).toBe(false);
     expect(t.app.notice.value).toMatchObject({
       text: 'A recording couldn’t be saved. Close again to throw away, or try again.',
       action: { label: 'Try Again' },
     });
-    expect(await t.app.prepareToClose()).toBe(true);
+    expect(await t.app.recordings.prepareToClose()).toBe(true);
   });
 
   it('a second stop while the first is saving waits for it, and saves once', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(2000);
-    const first = t.app.toggleRecording();
+    const first = t.app.recordings.toggle();
     const second = t.app.playPause();
     const closing = t.app.whenSaved();
     await Promise.all([first, second]);
@@ -126,21 +126,21 @@ describe('recording (PRD §5)', () => {
 
   it('leaves paused time out of the length', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(1000);
     t.catalog.run('record.pause');
     expect(t.app.recorder.state.value).toBe('paused');
     t.mic.advance(5000);
     t.catalog.run('record.pause');
     t.mic.advance(1000);
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.memos.value[0]!.durationMs).toBe(2000);
   });
 
   it('says why when the microphone is refused', async () => {
     const t = await makeApp();
     t.mic.refuse = Object.assign(new Error('denied'), { name: 'NotAllowedError' });
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.recorder.state.value).toBe('idle');
     expect(t.app.notice.value).toMatchObject({
       tone: 'error',
@@ -154,7 +154,7 @@ describe('recording (PRD §5)', () => {
       {},
       { mic: { ask: () => Promise.resolve(false), openSettings: () => void opened++ } },
     );
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.recorder.state.value).toBe('idle');
     expect(t.app.notice.value?.action?.label).toBe('Open Privacy Settings');
     t.app.notice.value!.action!.run();
@@ -163,7 +163,7 @@ describe('recording (PRD §5)', () => {
 
   it('saves what it has when the microphone goes away', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(2000);
     t.mic.track.dispatchEvent(new Event('ended'));
     await vi.waitFor(() => expect(t.app.memos.value).toHaveLength(1));
@@ -173,7 +173,7 @@ describe('recording (PRD §5)', () => {
   it('can’t record when the page can’t (plain http)', async () => {
     const t = await makeApp({}, { cantRecord: 'Recording needs HTTPS.' });
     expect(t.catalog.isEnabled(t.catalog.get('record.toggle')!)).toBe(false);
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.notice.value?.text).toBe('Recording needs HTTPS.');
   });
 });
@@ -208,7 +208,7 @@ describe('the list and the player (PRD §6)', () => {
 
   it('Space stops and saves a recording', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(1500);
     await t.app.playPause();
     expect(t.app.memos.value).toHaveLength(1);

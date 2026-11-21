@@ -16,18 +16,18 @@ const names = async (t: { store: { list(dir: string): Promise<{ name: string }[]
 describe('crash safety (PRD §5.4)', () => {
   it('writes a recording into the folder as it goes, and removes that once it is saved', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.recorder!.chunk(new Uint8Array([1, 2]));
     t.mic.advance(2000);
     await vi.waitFor(async () => expect(await names(t, SPOOL_DIR)).toHaveLength(2));
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.memos.value).toHaveLength(1);
     expect(await names(t, SPOOL_DIR)).toEqual([]);
   });
 
   it('keeps the spool of a recording whose save failed, and doesn’t offer it back as unfinished', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.recorder!.chunk(new Uint8Array([1, 2]));
     t.mic.advance(2000);
     await vi.waitFor(async () => expect(await names(t, SPOOL_DIR)).toHaveLength(2));
@@ -37,14 +37,14 @@ describe('crash safety (PRD §5.4)', () => {
       .mockImplementation((path, ...rest) =>
         path.startsWith(SPOOL_DIR) ? real(path, ...rest) : Promise.reject(new Error('The disk is full.')),
       );
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     write.mockRestore();
-    expect(t.app.unsaved.value).toHaveLength(1);
+    expect(t.app.recordings.unsaved.value).toHaveLength(1);
     expect(await names(t, SPOOL_DIR)).toHaveLength(2);
     t.app.attach(new Library(t.store));
     await t.app.whenSaved();
     expect(t.app.recovery.leftover.value).toBeNull();
-    await t.app.saveUnsaved();
+    await t.app.recordings.saveUnsaved();
     expect(await names(t, SPOOL_DIR)).toEqual([]);
   });
 
@@ -91,9 +91,9 @@ describe('crash safety (PRD §5.4)', () => {
 describe('sleep (PRD §5.4)', () => {
   it('stops and saves the recording, and says why', async () => {
     const t = await makeApp();
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     t.mic.advance(2000);
-    await t.app.suspend();
+    await t.app.recordings.suspend();
     expect(t.app.memos.value).toHaveLength(1);
     expect(t.app.notice.value?.text).toBe('Recording stopped: the computer went to sleep.');
   });
@@ -103,7 +103,7 @@ describe('input device (PRD §5.3)', () => {
   it('records from the default microphone when the chosen one isn’t connected, and says so', async () => {
     const t = await makeApp({ inputDevice: 'usb-1', inputLabel: 'Desk Mic' });
     t.mic.unplugged = ['usb-1'];
-    await t.app.toggleRecording();
+    await t.app.recordings.toggle();
     expect(t.app.recorder.state.value).toBe('recording');
     expect(t.app.notice.value?.text).toBe('Using the default microphone; Desk Mic isn’t connected.');
   });

@@ -189,9 +189,9 @@ export async function makeApp(
 
 /** Records `ms` of (fake) audio and saves it. */
 export async function record(t: TestApp, ms: number): Promise<void> {
-  await t.app.toggleRecording();
+  await t.app.recordings.toggle();
   t.mic.advance(ms);
-  await t.app.toggleRecording();
+  await t.app.recordings.toggle();
 }
 
 /** The desktop app's folder chooser, doing nothing: for the commands only the desktop app has. */

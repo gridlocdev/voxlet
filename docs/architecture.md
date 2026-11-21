@@ -29,7 +29,7 @@ Every read returns a version (a SHA-256 of the bytes) for each file, and every w
 
 ## Recording
 
-The recorder (`packages/ui/src/audio/recorder.ts`) runs `MediaRecorder` and hands over a chunk every second. The window writes each chunk into `.voxlet/recording/` in the memo folder at once, so a crash loses at most a second. On stop the engine fixes the WebM's duration and cues, computes the peaks, and the store saves the memo. A leftover recording opens the recovery dialog on the next start.
+The recorder (`packages/ui/src/audio/recorder.ts`) runs `MediaRecorder` and hands over a chunk every second. `apps/web/src/app/recordings.ts` starts and stops it for the window, saves each recording, and keeps one whose save failed for **Try Again**. The window writes each chunk into `.voxlet/recording/` in the memo folder at once, so a crash loses at most a second. On stop the engine fixes the WebM's duration and cues, computes the peaks, and the store saves the memo. A leftover recording opens the recovery dialog on the next start.
 
 ## Commands
 

@@ -35,7 +35,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+n'],
       keywords: 'record start stop microphone voice memo',
       enabled: () => app.recording.value || !app.recordBlocked.value,
-      run: () => app.toggleRecording(),
+      run: () => app.recordings.toggle(),
     },
     {
       id: 'record.pause',
@@ -46,7 +46,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       keywords: 'resume hold',
       enabled: () => app.recording.value,
       checked: () => app.recorder.state.value === 'paused',
-      run: () => app.togglePause(),
+      run: () => app.recordings.togglePause(),
     },
     // Only the desktop app opens folders on disk; the browser keeps its memos in its own storage.
     ...(app.folders
