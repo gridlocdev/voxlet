@@ -520,8 +520,8 @@ export class AppController {
     this.selected.value = key;
     const library = this.library.peek();
     const memo = key && library ? library.find(key) : undefined;
+    if (!memo?.audioPath || this.player.current.peek() !== memo.key) this.player.unload();
     if (!memo || !library || !memo.audioPath) {
-      this.player.unload();
       if (memo && !memo.audioPath) this.say(`“${memo.title}” has no audio file.`, { tone: 'error' });
       return;
     }
