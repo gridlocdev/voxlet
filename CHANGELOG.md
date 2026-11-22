@@ -1,22 +1,27 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-11-22)
 
-### Added
+The first release.
 
-- Record voice memos from the microphone with ⌘N, pause and resume with ⇧⌘P, and see the time and input level in the toolbar.
-- Memos are saved as Opus in WebM (MP4 in Safari) with a JSON file beside it, named by date, time and title. Recordings under half a second are dropped.
-- The memo list, newest first, with dates, lengths and waveforms; ↓ and ↑ move the selection.
-- The player: Space plays and pauses, ← and → skip 15 seconds, [ and ] set the speed, and the waveform is the scrubber.
-- The command menu (⌘K), the Keyboard Shortcuts window (⌘/) and Settings (⌘,) with the theme, the microphone and its processing.
-- The desktop app: a memo folder (Documents/Voxlet by default), the native menu bar and the macOS microphone prompt.
-- Unfinished recordings are kept as they are recorded and offered back after a crash; a lost microphone or sleep stops and saves the recording.
-- Rename in place, delete to Recently Deleted (kept 30 days), undo and redo with ⌘Z and ⇧⌘Z, and a choice when another app changed a memo meanwhile.
-- Trim WebM memos without re-encoding (⌘T); the old audio goes to Recently Deleted.
-- Folders in a sidebar (⇧⌘S): new, rename, delete, and Move to Folder (⇧⌘M or drag). ⌘F searches titles and transcripts.
-- Skip silence while playing, and the live waveform while recording.
-- The NAS server and its Docker image: the web client and the memo folder for every browser on your network.
-- Sync between the desktop app's folder and a NAS server.
-- Transcription with whisper.cpp in the desktop app and on the NAS server, with search words marked in the text.
-- The `voxlet` command: list, show, search, rename, move, delete, recover, trim, transcribe and import.
-- The app icon.
+### What's new
+
+- **Record with one key.** **⌘N** starts and stops a recording, **⇧⌘P** pauses it, and the toolbar shows the time and the input level as you go.
+- **Ordinary audio files.** Each memo is an Opus file in WebM (MP4 in Safari) with a small `.json` file beside it, named by its date, time and title, so any other app can open it. Recordings under half a second are dropped.
+- **Nothing lost.** A recording is kept on disk as it's made and offered back after a crash. A lost microphone or sleep stops it and saves it.
+- **A list you drive from the keyboard.** Memos are newest first with their dates, lengths and waveforms; **↓** and **↑** move through them.
+- **The player.** **Space** plays and pauses, **←** and **→** skip 15 seconds, **[** and **]** change the speed, the waveform is the scrubber, and **Skip Silence** jumps over the quiet parts.
+- **Edit and tidy.** Rename in place, **Trim** WebM memos without re-encoding (**⌘T**), sort memos into folders in the sidebar (**⇧⌘S**, **⇧⌘M** or drag), and search titles and transcripts with **⌘F**.
+- **Safe deletes and undo.** Deleted memos go to **Recently Deleted** for 30 days, **⌘Z** and **⇧⌘Z** undo and redo, and if another app changed a memo meanwhile, you choose which version to keep.
+- **The command menu.** **⌘K** finds every command, **⌘/** shows the keyboard shortcuts, and **⌘,** opens Settings for the theme, the microphone and its processing.
+- **The desktop app** for macOS, Windows and Linux keeps memos in a folder you pick (`Documents/Voxlet` by default) and has a native menu bar.
+- **Transcription** with whisper.cpp, in the desktop app and on the NAS server, with your search words marked in the text.
+- **A NAS server** in a Docker image serves Voxlet and your memo folder to every browser on your network, and the desktop app can sync its folder with it.
+- **The `voxlet` command** lists, shows, searches, renames, moves, deletes, recovers, trims, transcribes and imports memos from a terminal.
+
+### Download
+
+- **macOS:** `Voxlet-1.0.0-mac-arm64.dmg` for Apple silicon or `Voxlet-1.0.0-mac-x64.dmg` for Intel. Drag Voxlet to Applications. The build isn't notarized by Apple, so the first time macOS won't open it: choose **Open Anyway** in System Settings → Privacy & Security.
+- **Windows:** the installer, `Voxlet-1.0.0-win-x64.exe`.
+- **Linux:** `Voxlet-1.0.0-linux-x86_64.AppImage`. Make it executable and run it: `chmod +x Voxlet-1.0.0-linux-x86_64.AppImage && ./Voxlet-1.0.0-linux-x86_64.AppImage`.
+- **In the browser:** [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/), keeping memos in that browser's own storage.

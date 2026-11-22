@@ -351,7 +351,7 @@ const COMMANDS: Readonly<Record<string, (c: Context) => Promise<void>>> = {
 };
 
 /** Runs one command line; returns the exit code. */
-export async function run(argv: readonly string[], io: CliIo, version = '0.1.0'): Promise<number> {
+export async function run(argv: readonly string[], io: CliIo, version = '1.0.0'): Promise<number> {
   let parsed;
   try {
     parsed = parseArgs({

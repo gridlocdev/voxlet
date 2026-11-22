@@ -10,13 +10,15 @@ Voxlet records voice memos and keeps each one as an ordinary audio file in a fol
 
 ## Getting started
 
-You need Node 22.18 or later and [just](https://github.com/casey/just). Then run the desktop app from source:
+Download the desktop app for macOS, Windows or Linux from [Releases](https://github.com/gridlocdev/voxlet/releases), or use it in the browser at [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/).
+
+To run it from source, you need Node 22.18 or later and [just](https://github.com/casey/just):
 
 ```bash
 just setup && just desktop
 ```
 
-See [Getting started](docs/getting-started.md) for the browser version, the NAS server and installing the desktop app.
+See [Getting started](docs/getting-started.md) for the NAS server and the first run.
 
 ## Learn more
 
