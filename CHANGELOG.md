@@ -7,6 +7,10 @@
 - **Record what your computer plays.** In the desktop app on macOS 14.2 or later and on Windows, the **Record from…** dropdown beside the record button chooses **Microphone**, **System Audio** or **Microphone + System Audio**. Record a video's sound, or both sides of a call mixed into one memo, in stereo and at a higher quality than voice memos. The same choice is in Settings, the File menu and ⌘K. macOS asks once for permission, and if it was refused, **Open Privacy Settings** goes straight to the setting.
 - Each memo's details now say what it was recorded from.
 
+### Bugs fixed
+
+- When the desktop app, the NAS server or the command line all saved the same memo just after one of them had crashed mid-save, two of them could write it at once. Now only one does.
+
 ## 1.1.0 (2026-11-22)
 
 ### What's new

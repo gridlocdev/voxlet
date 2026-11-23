@@ -145,6 +145,27 @@ describe('lock files', () => {
     expect((await readdir(dir)).filter((n) => n !== 'a.json')).toEqual([]);
   });
 
+  it('never lets two saves in at once while several take over a stale lock, round after round', async () => {
+    const file = path.join(dir, 'a.json');
+    const lock = lockPathOf(file);
+    let inside = 0;
+    let most = 0;
+    const save = () =>
+      withLockFile(file, async () => {
+        most = Math.max(most, ++inside);
+        await new Promise((r) => setImmediate(r));
+        inside--;
+      });
+    for (let round = 0; round < 12; round++) {
+      await writeFile(lock, '99999');
+      const old = new Date(Date.now() - 11_000);
+      await utimes(lock, old, old);
+      await Promise.all([save(), save(), save(), save(), save()]);
+    }
+    expect(most).toBe(1);
+    expect((await readdir(dir)).filter((n) => n !== 'a.json')).toEqual([]);
+  });
+
   it('keeps its lock fresh while a long save runs', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const file = path.join(dir, 'a.json');

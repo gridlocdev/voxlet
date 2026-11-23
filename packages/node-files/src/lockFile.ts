@@ -4,8 +4,7 @@
  * so a lock older than 10 s was left by a process that died, and is taken over.
  */
 import { constants } from 'node:fs';
-import { randomBytes } from 'node:crypto';
-import { link, open, rename, rm, stat, utimes } from 'node:fs/promises';
+import { open, rm, stat, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { sleep } from './atomic.ts';
 import { FolderError } from './errors.ts';
@@ -64,7 +63,7 @@ async function take(lock: string, file: string, now: () => number): Promise<void
     }
     const held = await stat(lock).catch(() => null);
     if (held && now() - held.mtimeMs > LOCK_STALE_MS) {
-      await removeStale(lock, held.ino, held.mtimeMs);
+      await removeStale(lock, held.ino, held.mtimeMs, now);
       continue;
     }
     if (now() - started > LOCK_WAIT_MS)
@@ -74,23 +73,30 @@ async function take(lock: string, file: string, now: () => number): Promise<void
 }
 
 /**
- * Removes the stale lock that was seen, but never a fresh one another save made after taking it over: the lock
- * is moved aside (only one mover can win), and put back if it isn't the one that was seen.
+ * Removes the stale lock that was seen, but never a fresh one another save made after taking it over. Takeovers
+ * go one at a time behind `.<name>.takeover.lock`: under it the lock is looked at again and removed only if it is
+ * still the stale one. A fresh lock can't appear meanwhile, as it's only made once the stale one is gone. Moving
+ * the lock aside and back instead left a moment with no lock, in which a third save could get in.
  */
-async function removeStale(lock: string, ino: number, mtimeMs: number): Promise<void> {
-  // A temp file's name, so a crash here leaves nothing that lists or blocks.
-  const aside = `${lock}.${randomBytes(6).toString('hex')}.tmp`;
-  if (
-    !(await rename(lock, aside).then(
-      () => true,
-      () => false,
-    ))
-  )
+async function removeStale(lock: string, ino: number, mtimeMs: number, now: () => number): Promise<void> {
+  const guard = lock.replace(/\.lock$/, '.takeover.lock');
+  const handle = await open(guard, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o644).catch(
+    (e: unknown) => {
+      if (!isCode(e, 'EEXIST')) throw e;
+      return null;
+    },
+  );
+  if (!handle) {
+    // Another save is taking it over. A guard left by one that died blocks no one for long.
+    const left = await stat(guard).catch(() => null);
+    if (left && now() - left.mtimeMs > LOCK_STALE_MS) await rm(guard, { force: true });
     return;
-  const moved = await stat(aside).catch(() => null);
-  if (moved && (moved.ino !== ino || moved.mtimeMs !== mtimeMs))
-    await link(aside, lock).catch((e: unknown) =>
-      console.warn('Couldn’t put back a lock taken in error:', e),
-    );
-  await rm(aside, { force: true });
+  }
+  try {
+    await handle.close();
+    const still = await stat(lock).catch(() => null);
+    if (still && still.ino === ino && still.mtimeMs === mtimeMs) await rm(lock, { force: true });
+  } finally {
+    await rm(guard, { force: true });
+  }
 }
