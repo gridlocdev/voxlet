@@ -48,7 +48,7 @@ export function Toolbar({ app, catalog }: { readonly app: AppController; readonl
       >
         <span class="vx-record-dot" />
       </button>
-      {app.recorder.systemAudio && <RecordFromSelect app={app} header class="vx-record-from" />}
+      {app.recorder.systemAudio && <RecordFromSelect app={app} toolbar />}
       {recording && (
         <>
           <span class="vx-rec-time" aria-hidden="true">
