@@ -15,6 +15,8 @@ export const LIVE_BARS = 40;
 export const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'] as const;
 /** Opus at 48 kbit/s keeps speech clear at about 0.35 MB a minute. */
 export const BITS_PER_SECOND = 48_000;
+/** Opus's bit rate when the system audio is recorded (§5.5): stereo music and film sound, not just a voice. */
+export const SYSTEM_BITS_PER_SECOND = 128_000;
 /** MediaRecorder hands over a chunk this often, so a crash loses at most this much (§5.4). */
 export const CHUNK_MS = 1000;
 /** Shorter recordings are dropped (§5.1). */
@@ -304,12 +306,13 @@ export class Recorder {
         stream = micStream!;
         context.createMediaStreamSource(stream).connect(analyser);
       } else {
-        // One mono track of everything (§5.5). The microphone's processing was asked of getUserMedia, so it
+        // One stereo track of everything (§5.5): summed to mono, music and film sound lose what is panned or
+        // out of phase. The microphone (mono) goes to both sides. Its processing was asked of getUserMedia, so it
         // applies to the microphone alone; the system audio goes in as it is.
         const mix = context.createGain();
         for (const input of inputs) context.createMediaStreamSource(input).connect(mix);
         const out = context.createMediaStreamDestination();
-        out.channelCount = 1;
+        out.channelCount = 2;
         out.channelCountMode = 'explicit';
         out.channelInterpretation = 'speakers';
         mix.connect(out);
@@ -320,7 +323,7 @@ export class Recorder {
       }
       const recorder = this.#host.makeRecorder(stream, {
         mimeType: mime,
-        audioBitsPerSecond: BITS_PER_SECOND,
+        audioBitsPerSecond: source === 'mic' ? BITS_PER_SECOND : SYSTEM_BITS_PER_SECOND,
       });
       const chunks: Blob[] = [];
       const chunkSource: ChunkSource = { startedAt: new Date(), mime };

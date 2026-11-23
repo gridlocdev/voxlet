@@ -1,6 +1,7 @@
 import {
   Recorder,
   SYSTEM_AUDIO_REFUSED,
+  SYSTEM_BITS_PER_SECOND,
   SystemAudioError,
   browserRecorderHost,
   type RecorderHost,
@@ -24,6 +25,8 @@ describe('Recorder: system audio (PRD §5.5)', () => {
     mic.advance(2000);
     const recording = await recorder.stop();
     expect(recording).toMatchObject({ source: 'system', durationMs: 2000 });
+    expect(mic.recorderOptions?.audioBitsPerSecond).toBe(SYSTEM_BITS_PER_SECOND);
+    expect(mic.mixChannels).toBe(2);
     expect(mic.systemTrack.stopped).toBe(true);
   });
 
@@ -34,6 +37,8 @@ describe('Recorder: system audio (PRD §5.5)', () => {
     expect(mic.opened).toBe(1);
     mic.advance(1500);
     expect((await recorder.stop())?.source).toBe('both');
+    expect(mic.recorderOptions?.audioBitsPerSecond).toBe(SYSTEM_BITS_PER_SECOND);
+    expect(mic.mixChannels).toBe(2);
     expect(mic.track.stopped).toBe(true);
     expect(mic.systemTrack.stopped).toBe(true);
   });
@@ -103,7 +108,10 @@ describe('desktopRecorderHost (PRD §5.5)', () => {
       base(),
     );
     const got = await host.getSystemAudio!();
-    expect(getDisplayMedia).toHaveBeenCalledWith({ video: true, audio: true });
+    expect(getDisplayMedia).toHaveBeenCalledWith({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
+    });
     expect(video.stop).toHaveBeenCalled();
     expect(got.getAudioTracks()).toEqual([audio]);
     expect(got.getVideoTracks()).toEqual([]);

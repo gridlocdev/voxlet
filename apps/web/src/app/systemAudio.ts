@@ -2,6 +2,17 @@
 import { SYSTEM_AUDIO_REFUSED, SystemAudioError, browserRecorderHost, type RecorderHost } from '@voxlet/ui';
 import type { SystemAudioAccess } from './native.ts';
 
+/**
+ * What the computer plays, as it plays it (PRD §5.5): none of the call processing meant for a microphone, which
+ * would duck, gate and thin out music, and both channels.
+ */
+export const SYSTEM_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+  channelCount: 2,
+};
+
 /** The test tone a headless run records in place of the system audio. */
 const TONE_HZ = 440;
 
@@ -31,7 +42,10 @@ export function desktopRecorderHost(
         if (tone.state === 'suspended') await tone.resume();
         return out.stream;
       }
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: SYSTEM_AUDIO_CONSTRAINTS,
+      });
       for (const track of stream.getVideoTracks()) {
         track.stop();
         stream.removeTrack(track);

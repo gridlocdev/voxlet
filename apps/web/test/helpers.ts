@@ -106,6 +106,10 @@ export interface FakeMic {
   readonly systemTrack: FakeTrack;
   /** Rejects the next system audio request with this, as a refusal does. */
   refuseSystem: Error | null;
+  /** The options the last MediaRecorder was made with. */
+  readonly recorderOptions: MediaRecorderOptions | undefined;
+  /** How many channels the last mix of microphone and system audio has (§5.5). */
+  readonly mixChannels: number | undefined;
   /** The MediaRecorder made last. */
   readonly recorder: FakeMediaRecorder | null;
 }
@@ -124,6 +128,8 @@ export function fakeMic(
   const track = new FakeTrack();
   const systemTrack = new FakeTrack();
   let made: FakeMediaRecorder | null = null;
+  let recorderOptions: MediaRecorderOptions | undefined;
+  let destination: { channelCount?: number } | undefined;
   const node = { connect: () => undefined };
   const mic: FakeMic = {
     refuse: null,
@@ -136,6 +142,12 @@ export function fakeMic(
     },
     get recorder() {
       return made;
+    },
+    get recorderOptions() {
+      return recorderOptions;
+    },
+    get mixChannels() {
+      return destination?.channelCount;
     },
     advance: (ms) => {
       clock += ms;
@@ -156,14 +168,21 @@ export function fakeMic(
           }
         : {}),
       isTypeSupported: (t) => t === 'audio/mp4',
-      makeRecorder: () => (made = new FakeMediaRecorder(bytes)) as unknown as MediaRecorder,
+      makeRecorder: (_stream, options) => {
+        recorderOptions = options;
+        return (made = new FakeMediaRecorder(bytes)) as unknown as MediaRecorder;
+      },
       makeContext: () =>
         ({
           createAnalyser: () => ({ fftSize: 1024, getFloatTimeDomainData: () => undefined }),
           state: 'running',
           createMediaStreamSource: () => node,
           createGain: () => node,
-          createMediaStreamDestination: () => ({ ...node, stream: streamOf(new FakeTrack()) }),
+          createMediaStreamDestination: () => {
+            const out = { ...node, stream: streamOf(new FakeTrack()), channelCount: 1 };
+            destination = out;
+            return out;
+          },
           decodeAudioData: () => Promise.reject(new Error('no decoder in tests')),
           close: () => Promise.resolve(),
         }) as unknown as AudioContext,

@@ -85,6 +85,7 @@ export {
 } from './platform/index.ts';
 export {
   BITS_PER_SECOND,
+  SYSTEM_BITS_PER_SECOND,
   CHUNK_MS,
   MAX_DECODE_MS,
   MAX_RECORDING_MS,
