@@ -46,8 +46,12 @@ export interface Command extends CommandSpec {
   readonly sequences: readonly KeySequence[];
 }
 
-/** Where keyboard focus is: a text field, another control (a button, a menu), or the memo list / nothing. */
-export type KeyFocus = 'text' | 'control' | 'list';
+/**
+ * Where keyboard focus is: a text field, a dropdown, another control (a button, a menu), or the memo list / nothing.
+ * A dropdown keeps its own plain keys (arrows, letters, Space) but lets every ⌘/Ctrl shortcut run, so choosing
+ * Record from and pressing ⌘N records.
+ */
+export type KeyFocus = 'text' | 'choice' | 'control' | 'list';
 
 export type KeyResult =
   { readonly kind: 'run'; readonly command: Command } | { readonly kind: 'wait' } | null;
@@ -136,7 +140,8 @@ export class CommandCatalog {
     const pending = this.#pending;
     this.#pending = null;
     // A sequence never finishes in a text field: g in the list, then i typed into search, types i.
-    if (pending && focus !== 'text' && now - pending.at <= SEQUENCE_MS) {
+    const typing = focus === 'text' || focus === 'choice';
+    if (pending && !typing && now - pending.at <= SEQUENCE_MS) {
       for (const c of this.all)
         for (const seq of c.sequences) {
           const [a, b] = seq;
@@ -152,7 +157,7 @@ export class CommandCatalog {
         const [only] = seq;
         if (seq.length !== 1 || !only) continue;
         if (focus === 'control' && !only.mod && (only.key === 'space' || only.key === 'enter')) continue;
-        if (focus === 'text' && !only.mod && !only.ctrl) continue;
+        if (typing && !only.mod && !only.ctrl) continue;
         const rank = matchRank(only, e, mac);
         if (rank > 0 && rank < bestRank) {
           best = c;
@@ -161,7 +166,7 @@ export class CommandCatalog {
       }
     }
     if (best) return { kind: 'run', command: best };
-    if (focus !== 'text')
+    if (!typing)
       for (const c of this.all)
         for (const seq of c.sequences) {
           const [a] = seq;

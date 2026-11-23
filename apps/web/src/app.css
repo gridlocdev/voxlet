@@ -60,6 +60,13 @@
   height: 12px;
   border-radius: 3px;
 }
+/* Record from, beside the record button (§5.5): as narrow as its choice, and quieter than a form field. */
+.vx-record-from {
+  flex: none;
+  max-width: 200px;
+  height: 28px;
+  font-size: 13px;
+}
 .vx-rec-time {
   min-width: 56px;
   color: var(--vx-record);

@@ -6,7 +6,7 @@ What Voxlet does today, the way you'd name it. Each section has browser scenario
 
 Press **⌘N** or the red button to record from the microphone, and again to stop. The toolbar shows the time and the input level while it records; **⇧⌘P** pauses. A recording is saved as an Opus WebM file (MP4 in Safari) with a small `.json` file beside it, named by its date, time and title. Recordings shorter than half a second are dropped.
 
-In the desktop app on macOS 14.2 or later and on Windows, **Record from** in Settings chooses what a recording records: **Microphone**, **System Audio** (what the computer plays, such as a video) or **Microphone + System Audio** (both mixed together, for a call). The ⌘K commands **Record from Microphone**, **Record from System Audio** and **Record from Microphone + System Audio** change the same setting. The first time you record both, Voxlet reminds you to use headphones, so the other side isn't recorded twice. If the system audio stops during a recording, Voxlet stops and saves what it has.
+In the desktop app on macOS 14.2 or later and on Windows, **Record from…**, the dropdown beside the record button, chooses what a recording records: **Microphone**, **System Audio** (what the computer plays, such as a video) or **Microphone + System Audio** (both mixed together, for a call). The ⌘K commands **Record from Microphone**, **Record from System Audio** and **Record from Microphone + System Audio** change the same setting, as does **Record from** in Settings. The choice can't change during a recording. The first time you record both, Voxlet reminds you to use headphones, so the other side isn't recorded twice. If the system audio stops during a recording, Voxlet stops and saves what it has.
 
 ## The memo list
 

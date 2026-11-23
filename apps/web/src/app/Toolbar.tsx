@@ -1,6 +1,7 @@
 import { formatDuration } from '@voxlet/core';
 import { Icon, type CommandCatalog } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
+import { RecordFromSelect } from './RecordFrom.tsx';
 
 /** "Title (key)" for a toolbar tooltip, from the command's first shortcut. */
 export function tip(catalog: CommandCatalog, id: string, title?: string): string {
@@ -11,8 +12,8 @@ export function tip(catalog: CommandCatalog, id: string, title?: string): string
 }
 
 /**
- * The toolbar row (PRD §6.1): the record button with the running time while recording, pause, then the folder
- * name. In the desktop app on macOS it is the title bar too, and its empty space drags the window.
+ * The toolbar row (PRD §6.1): the record button, Record from in the desktop app (§5.5), the running time and pause
+ * while recording, then the folder name. In the desktop app on macOS it is the title bar too, and its empty space drags the window.
  */
 export function Toolbar({ app, catalog }: { readonly app: AppController; readonly catalog: CommandCatalog }) {
   const state = app.recorder.state.value;
@@ -47,6 +48,7 @@ export function Toolbar({ app, catalog }: { readonly app: AppController; readonl
       >
         <span class="vx-record-dot" />
       </button>
+      {app.recorder.systemAudio && <RecordFromSelect app={app} header class="vx-record-from" />}
       {recording && (
         <>
           <span class="vx-rec-time" aria-hidden="true">

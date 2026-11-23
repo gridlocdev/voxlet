@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  CommandCatalog,
   DEFAULT_SETTINGS,
   keyFocus,
   localSettings,
@@ -85,5 +86,36 @@ describe('settings (PRD §14)', () => {
     expect(keyFocus(element('button'))).toBe('list');
     expect(keyFocus(element('button', ':focus-visible'))).toBe('control');
     expect(keyFocus(element('input'))).toBe('text');
+  });
+
+  it('lets ⌘ shortcuts run from a dropdown, and leaves its plain keys to it', () => {
+    expect(keyFocus(element('select'))).toBe('choice');
+    const catalog = new CommandCatalog([
+      {
+        id: 'record',
+        title: 'New Recording',
+        description: 'Records.',
+        group: 'File',
+        shortcuts: ['mod+n'],
+        run: () => undefined,
+      },
+      {
+        id: 'next',
+        title: 'Next Memo',
+        description: 'Selects the next memo.',
+        group: 'View',
+        shortcuts: ['down'],
+        run: () => undefined,
+      },
+    ]);
+    const key = (key: string, metaKey = false) =>
+      catalog.forEvent(
+        { key, code: '', metaKey, ctrlKey: false, altKey: false, shiftKey: false },
+        'choice',
+        0,
+        true,
+      );
+    expect(key('n', true)).toMatchObject({ kind: 'run', command: { id: 'record' } });
+    expect(key('ArrowDown')).toBeNull();
   });
 });

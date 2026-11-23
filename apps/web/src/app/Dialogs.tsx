@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { RECORDING_SOURCES, formatDuration, formatListDate, type TrashItem } from '@voxlet/core';
+import { formatDuration, formatListDate, type TrashItem } from '@voxlet/core';
 import {
   Dialog,
   ListPopup,
@@ -15,6 +15,7 @@ import type { AppController } from './controller.ts';
 import type { FolderPrompt } from './host.ts';
 import type { Conflict } from './edits.ts';
 import { DeleteFolderDialog, MoveDialog } from './FolderDialogs.tsx';
+import { RecordFromSelect } from './RecordFrom.tsx';
 import { shortcutGroups } from './shortcuts.ts';
 import { SyncConflictDialog, SyncSettings } from './SyncDialogs.tsx';
 import { TranscribeSettings } from './TranscribeSettings.tsx';
@@ -368,18 +369,7 @@ function SettingsDialog({ app }: { readonly app: AppController }) {
       {app.recorder.systemAudio && (
         <label class="vx-field">
           <span>Record from</span>
-          <select
-            value={s.recordFrom}
-            disabled={app.recording.value}
-            onChange={(e) => {
-              const from = RECORDING_SOURCES.find((v) => v === e.currentTarget.value);
-              if (from) app.update({ recordFrom: from });
-            }}
-          >
-            <option value="mic">Microphone</option>
-            <option value="system">System Audio</option>
-            <option value="both">Microphone + System Audio</option>
-          </select>
+          <RecordFromSelect app={app} />
         </label>
       )}
       <label class="vx-field">

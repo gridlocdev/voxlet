@@ -301,16 +301,24 @@ test.describe('Desktop app', () => {
         const errors = watchErrors(window);
         await window.getByRole('button', { name: 'Use Documents/Voxlet' }).click();
         await waitForApp(window);
+        // Record from, beside the record button, is the same choice as in Settings.
+        const recordFrom = window.locator('.vx-toolbar').getByRole('combobox', { name: 'Record from' });
+        await recordFrom.selectOption('system');
         await window.keyboard.press('ControlOrMeta+Comma');
-        await window
-          .getByRole('dialog', { name: 'Settings' })
-          .getByLabel('Record from')
-          .selectOption('system');
+        const settings = window.getByRole('dialog', { name: 'Settings' });
+        await expect(settings.getByLabel('Record from')).toHaveValue('system');
+        // Escape closes the dialog once focus has moved into it.
+        await expect(settings.locator(':focus')).toHaveCount(1);
         await window.keyboard.press('Escape');
+        await expect(settings).toBeHidden();
+        // ⌘N still records with the dropdown focused, though its own keys stay with it.
+        await recordFrom.focus();
+        if (process.env.VOXLET_SHOT) await window.screenshot({ path: process.env.VOXLET_SHOT });
 
         // No microphone is asked for: only the system audio, which headless is a test tone.
         await window.keyboard.press('ControlOrMeta+KeyN');
         await expect(window.locator('.vx-status')).toContainText(/Recording/);
+        await expect(recordFrom, 'off while recording').toBeDisabled();
         await window.waitForTimeout(1500);
         await window.keyboard.press('ControlOrMeta+KeyN');
         await expect(window.getByRole('option', { name: /New Recording/ })).toBeVisible();
@@ -321,6 +329,8 @@ test.describe('Desktop app', () => {
         };
         expect(saved.source).toBe('system');
         expect(saved.durationMs).toBeGreaterThan(1000);
+        await expect(window.locator('.vx-status')).toContainText('Saved');
+        await expect(recordFrom, 'on again once saved').toBeEnabled();
 
         // Refused, as the system would: the window says so and Open Privacy Settings opens nothing.
         await app.evaluate(() => {
