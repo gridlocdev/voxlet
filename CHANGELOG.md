@@ -1,10 +1,20 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-11-22)
 
 ### What's new
 
-- **Open a folder of memos in Firefox and Safari.** **Open Memo Folder…** works in browsers without the folder picker: the folder opens read-only, so you can list, play and search its memos, and commands that would change it are off and say why. **Use Memos in This Browser** goes back to the browser's own storage.
+- **Open a folder of memos in any browser.** **Open Memo Folder…** (**⌘O**) now works in the browser too. In Chrome and Edge you can record and edit in the folder you pick. Firefox and Safari can only read a folder, so Voxlet opens it read-only: you can list, play, skip and search its memos, and the commands that would change it are turned off and say why. You pick the folder again on each visit.
+- **Use Memos in This Browser** goes back to the memos kept in the browser's own storage, which is still where Voxlet starts.
+
+### Download
+
+- **macOS:** `Voxlet-1.1.0-mac-arm64.dmg` for Apple silicon or `Voxlet-1.1.0-mac-x64.dmg` for Intel. Drag Voxlet to Applications. The build isn't notarized by Apple, so the first time macOS won't open it: choose **Open Anyway** in System Settings → Privacy & Security.
+- **Windows:** the installer, `Voxlet-1.1.0-win-x64.exe`.
+- **Linux:** `Voxlet-1.1.0-linux-x86_64.AppImage`. Make it executable and run it: `chmod +x Voxlet-1.1.0-linux-x86_64.AppImage && ./Voxlet-1.1.0-linux-x86_64.AppImage`.
+- **In the browser:** [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/), keeping memos in that browser's own storage.
+
+**Full Changelog**: https://github.com/gridlocdev/voxlet/compare/v1.0.0...v1.1.0
 
 ## 1.0.0 (2026-11-22)
 
