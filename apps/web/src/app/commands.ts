@@ -2,6 +2,7 @@
  * Every command in the app (PRD §17). The keyboard, ⌘K, the menu bar, toolbar buttons, the Keyboard Shortcuts
  * window and docs/controls.md all come from this list.
  */
+import type { RecordingSource } from '@voxlet/core';
 import { CommandCatalog, type CommandSpec } from '@voxlet/ui';
 import type { AppController, DialogKind } from './controller.ts';
 
@@ -22,6 +23,18 @@ const TRIM_COMMANDS = new Set([
   'playback.forward',
   'help.commands',
 ]);
+
+/** The Record from commands (§5.5): source, the words in the title, what it records, and search words. */
+const RECORD_FROM: readonly (readonly [RecordingSource, string, string, string])[] = [
+  ['mic', 'Microphone', 'your voice', 'source input voice'],
+  ['system', 'System Audio', 'the sound the computer plays', 'source computer sound video call loopback'],
+  [
+    'both',
+    'Microphone + System Audio',
+    'your voice and the sound the computer plays, as for a call',
+    'source call meeting both mix',
+  ],
+];
 
 export function buildCommands(app: AppController): CommandCatalog {
   const inFolder = () => app.sidebar.view.value.kind === 'folder';
@@ -51,6 +64,19 @@ export function buildCommands(app: AppController): CommandCatalog {
       checked: () => app.recorder.state.value === 'paused',
       run: () => app.recordings.togglePause(),
     },
+    // What a new recording records from (§5.5): only where the system audio can be had.
+    ...(app.recorder.systemAudio
+      ? RECORD_FROM.map(([source, title, what, keywords]): CommandSpec => ({
+          id: `record.from.${source}`,
+          title: `Record from ${title}`,
+          description: `New recordings record ${what}.`,
+          group: 'File',
+          keywords,
+          enabled: () => !app.recording.value,
+          checked: () => app.settings.value.recordFrom === source,
+          run: () => app.update({ recordFrom: source }),
+        }))
+      : []),
     // The desktop app and a plain browser open folders; the NAS server's page shows the server's folder (§18).
     ...(app.folders
       ? [

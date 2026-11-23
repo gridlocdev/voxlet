@@ -7,6 +7,7 @@ import './crashGuard.ts';
 import {
   app,
   BrowserWindow,
+  desktopCapturer,
   dialog,
   ipcMain,
   Menu,
@@ -20,7 +21,7 @@ import {
   systemPreferences,
 } from 'electron';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { release, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Channels, type NativeMenuItem } from './bridge.ts';
@@ -38,7 +39,13 @@ import { editMenuTemplate, toTemplate, withStandardMenus } from './menu.ts';
 import { nasFetch } from './nas.ts';
 import { Transcriptions, transcribeProblem, whisperSettings } from './transcribe.ts';
 import { appFile, dataPaths, isAppUrl } from './paths.ts';
-import { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';
+import { MIC_PRIVACY_URL, allowPermission, isOurs, micDecision, type MicStatus } from './permissions.ts';
+import {
+  SYSTEM_AUDIO_PRIVACY_URL,
+  SystemAudioGate,
+  systemAudioOffered,
+  type SystemAudioAnswer,
+} from './systemAudio.ts';
 import { loadSavedWindow, placeWindow, saveWindow, type SavedWindow } from './windowState.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,6 +68,12 @@ if (headless) {
   app.dock?.hide();
   (globalThis as { voxletHeadless?: HeadlessLog }).voxletHeadless = headlessLog!;
 }
+/** Whether Voxlet offers recording the system audio here (PRD §5.5). */
+const systemAudio = systemAudioOffered(process.platform, release(), headless);
+// macOS hands Chromium the system's audio capture for screen sharing only when asked to.
+if (systemAudio && !headless && process.platform === 'darwin')
+  app.commandLine.appendSwitch('enable-features', 'MacCatapLoopbackAudioForScreenShare');
+const systemAudioGate = new SystemAudioGate();
 
 /** Whether a process is still running. */
 function alive(pid: number): boolean {
@@ -170,6 +183,7 @@ function createWindow(): BrowserWindow {
       additionalArguments: [
         `--voxlet-version=${app.getVersion()}`,
         `--voxlet-chrome=${unified ? 'unified' : 'native'}`,
+        `--voxlet-system-audio=${systemAudio ? '1' : '0'}`,
       ],
     },
   });
@@ -284,6 +298,20 @@ async function askForMic(): Promise<boolean> {
   return decision === 'granted';
 }
 
+/**
+ * Lets the page's next getDisplayMedia call have the system audio (PRD §5.5). macOS asks the user itself the first
+ * time, and a refusal shows as that call failing. Headless, nothing is asked and the page records a test tone.
+ */
+function allowSystemAudio(): SystemAudioAnswer {
+  if (!systemAudio) return 'denied';
+  if (headlessLog) {
+    headlessLog.note('system-audio-prompt', headlessLog.refuseSystemAudio ? 'refused' : 'test tone');
+    return headlessLog.refuseSystemAudio ? 'denied' : 'tone';
+  }
+  systemAudioGate.allow(Date.now());
+  return 'granted';
+}
+
 function registerIpc(): void {
   ipcMain.on(Channels.setMenu, (e, items: readonly NativeMenuItem[]) => {
     if (!trusted(e) || !Array.isArray(items)) return;
@@ -329,6 +357,10 @@ function registerIpc(): void {
     if (trusted(e)) transcriptions.cancel(job);
   });
   ipcMain.handle(Channels.micAsk, (e) => (trusted(e) ? askForMic() : false));
+  ipcMain.handle(Channels.systemAudioAllow, (e) => (trusted(e) ? allowSystemAudio() : 'denied'));
+  ipcMain.on(Channels.systemAudioSettings, (e) => {
+    if (trusted(e) && process.platform === 'darwin') openExternal(SYSTEM_AUDIO_PRIVACY_URL);
+  });
   ipcMain.on(Channels.micSettings, (e) => {
     if (trusted(e) && process.platform === 'darwin') openExternal(MIC_PRIVACY_URL);
   });
@@ -353,10 +385,30 @@ else {
     // Only our page may use the microphone, and nothing may use the camera (PRD §5.2).
     const ses = session.defaultSession;
     ses.setPermissionRequestHandler((wc, permission, done, details) => {
+      const url = details.requestingUrl ?? wc.getURL();
+      if (permission === 'display-capture') {
+        done(isOurs(url) && systemAudioGate.open(Date.now()));
+        return;
+      }
       const media = 'mediaTypes' in details ? details.mediaTypes : undefined;
-      done(allowPermission(permission, details.requestingUrl ?? wc.getURL(), media));
+      done(allowPermission(permission, url, media));
     });
     ses.setPermissionCheckHandler((_wc, permission, origin) => allowPermission(permission, origin));
+    // System audio (PRD §5.5): only the request the page was just allowed gets it, as the audio of the whole
+    // screen. The page stops the video track at once; nothing of the screen is recorded.
+    ses.setDisplayMediaRequestHandler((request, answer) => {
+      if (!isOurs(request.securityOrigin) || !systemAudioGate.take(Date.now())) {
+        answer({});
+        return;
+      }
+      desktopCapturer.getSources({ types: ['screen'] }).then(
+        (sources) => (sources[0] ? answer({ video: sources[0], audio: 'loopback' }) : answer({})),
+        (e: unknown) => {
+          console.error('Couldn’t list the screens for system audio:', e);
+          answer({});
+        },
+      );
+    });
     await folders.start();
     registerIpc();
     lastWindow = await loadSavedWindow(windowFile);

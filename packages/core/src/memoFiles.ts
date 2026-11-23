@@ -2,7 +2,7 @@
  * A new memo's files (PRD §3.1, §3.2): what to write, and where, for a finished recording. The app, the server
  * and the CLI's import all make memos through this.
  */
-import { newMemoId, writeMetadata, type MemoMetadata } from './metadata.ts';
+import { newMemoId, writeMetadata, type MemoMetadata, type RecordingSource } from './metadata.ts';
 import { baseNameFor, extensionForMime, nameKey, type LocalStamp } from './names.ts';
 
 export interface NewMemo {
@@ -13,6 +13,8 @@ export interface NewMemo {
   readonly mime: string;
   readonly durationMs: number;
   readonly peaks: string;
+  /** What it was recorded from (§5.5); left out for audio that wasn't recorded here (an import). */
+  readonly source?: RecordingSource;
   /** 0 to 0xffffff, for the id. */
   readonly random: number;
   /** `''` for Unfiled. */
@@ -39,6 +41,7 @@ export function newMemoFiles(m: NewMemo, taken: ReadonlySet<string>): NewMemoFil
     audio,
     mime: m.mime,
     peaks: m.peaks,
+    ...(m.source ? { source: m.source } : {}),
     transcript: null,
     modified: at,
     extra: {},

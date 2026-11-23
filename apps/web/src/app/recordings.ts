@@ -3,7 +3,15 @@
  * a recording whose save failed (Try Again), and what closing the window does with one going.
  */
 import { signal } from '@preact/signals';
-import { RecordingError, type Library, type Recorder, type Recording, type Settings } from '@voxlet/ui';
+import {
+  RecordingError,
+  SystemAudioError,
+  type Library,
+  type Recorder,
+  type Recording,
+  type Settings,
+} from '@voxlet/ui';
+import type { RecordingSource } from '@voxlet/core';
 import { message } from './edits.ts';
 import type { MicAccess, Notice } from './host.ts';
 import { Spools } from './spools.ts';
@@ -12,9 +20,12 @@ import { Spools } from './spools.ts';
 export interface RecordingsHost {
   readonly recorder: Recorder;
   readonly mic: MicAccess | null;
+  /** Opens the system's privacy settings for system audio (§5.5); null where there are none. */
+  readonly systemAudioSettings: (() => void) | null;
   readonly timeZone: string | undefined;
   library(): Library | null;
   settings(): Settings;
+  update(patch: Partial<Settings>): void;
   /** Why New Recording is off, or null when it's on. */
   recordBlocked(): string | null;
   /** The sidebar's folder, where a new recording goes. */
@@ -63,6 +74,11 @@ export class Recordings {
     return this.#spools.ids();
   }
 
+  /** What a new recording records from (§5.5): the setting, or the microphone where system audio isn't offered. */
+  source(): RecordingSource {
+    return this.#host.recorder.systemAudio ? this.#host.settings().recordFrom : 'mic';
+  }
+
   /** ⌘N: starts a recording, or stops and saves the one going. */
   async toggle(): Promise<void> {
     const state = this.#host.recorder.state.peek();
@@ -73,8 +89,9 @@ export class Recordings {
       this.#host.say(blocked, { tone: 'error' });
       return;
     }
+    const source = this.source();
     const mic = this.#host.mic;
-    if (mic && !(await mic.ask())) {
+    if (source !== 'system' && mic && !(await mic.ask())) {
       this.#host.say('Voxlet can’t use the microphone.', {
         tone: 'error',
         action: { label: 'Open Privacy Settings', run: () => mic.openSettings() },
@@ -86,18 +103,34 @@ export class Recordings {
     try {
       const library = this.#host.library();
       this.#target = library && { library, folder: this.#host.recordFolder() };
-      const { usedDefault } = await this.#host.recorder.start({
-        deviceId: s.inputDevice,
-        echoCancellation: s.echoCancellation,
-        noiseSuppression: s.noiseSuppression,
-        autoGain: s.autoGain,
-      });
-      if (usedDefault)
+      const { usedDefault } = await this.#host.recorder.start(
+        {
+          deviceId: s.inputDevice,
+          echoCancellation: s.echoCancellation,
+          noiseSuppression: s.noiseSuppression,
+          autoGain: s.autoGain,
+        },
+        source,
+      );
+      if (source === 'both' && !s.headphonesTold) {
+        // Once: without headphones, the microphone also hears the other side from the speakers.
+        this.#host.update({ headphonesTold: true });
+        this.#host.say('Use headphones so the other side isn’t recorded twice.', { sticky: true });
+      } else if (usedDefault)
         this.#host.say(
           `Using the default microphone; ${s.inputLabel ?? 'the chosen microphone'} isn’t connected.`,
         );
       else this.#host.announce('Recording.');
     } catch (e) {
+      this.#target = null;
+      const settings = this.#host.systemAudioSettings;
+      if (e instanceof SystemAudioError && e.refused && settings) {
+        this.#host.say(e.message, {
+          tone: 'error',
+          action: { label: 'Open Privacy Settings', run: settings },
+        });
+        return;
+      }
       this.#host.say(e instanceof RecordingError ? e.message : `Couldn’t start recording: ${message(e)}`, {
         tone: 'error',
       });

@@ -1,6 +1,8 @@
 /**
  * Per-device settings (PRD §14): kept in this browser profile or this desktop app, never in the memo folder.
  */
+import { RECORDING_SOURCES, type RecordingSource } from '@voxlet/core';
+
 export const THEMES = ['auto', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -19,6 +21,10 @@ export interface Settings {
   readonly echoCancellation: boolean;
   readonly noiseSuppression: boolean;
   readonly autoGain: boolean;
+  /** What New Recording records from (§5.5). */
+  readonly recordFrom: RecordingSource;
+  /** The headphones notice was shown, for the first Microphone + System Audio recording (§5.5). */
+  readonly headphonesTold: boolean;
   /** Skip Silence while playing (§6.4). */
   readonly skipSilence: boolean;
   /** The sidebar of folders (§6.1). */
@@ -43,6 +49,8 @@ export const DEFAULT_SETTINGS: Settings = {
   echoCancellation: false,
   noiseSuppression: false,
   autoGain: true,
+  recordFrom: 'mic',
+  headphonesTold: false,
   skipSilence: false,
   sidebar: true,
   syncServer: '',
@@ -90,6 +98,8 @@ export function parseSettings(raw: unknown): Settings {
     echoCancellation: pick(o.echoCancellation, bool, d.echoCancellation),
     noiseSuppression: pick(o.noiseSuppression, bool, d.noiseSuppression),
     autoGain: pick(o.autoGain, bool, d.autoGain),
+    recordFrom: pick(o.recordFrom, oneOf(RECORDING_SOURCES), d.recordFrom),
+    headphonesTold: pick(o.headphonesTold, bool, d.headphonesTold),
     skipSilence: pick(o.skipSilence, bool, d.skipSilence),
     sidebar: pick(o.sidebar, bool, d.sidebar),
     syncServer: pick(o.syncServer, text, d.syncServer),

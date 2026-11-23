@@ -48,6 +48,8 @@ export interface ControllerOptions {
   readonly folders?: FolderChooser;
   readonly mic?: MicAccess;
   readonly recorder?: Recorder;
+  /** Opens the system's privacy settings for system audio (§5.5). Absent where there are none to open. */
+  readonly systemAudioSettings?: () => void;
   readonly player?: Player;
   /** The microphones to offer in Settings (§5.3); none when left out. */
   readonly listInputs?: () => Promise<readonly InputDevice[]>;
@@ -146,9 +148,11 @@ export class AppController {
     this.recordings = new Recordings({
       recorder: this.recorder,
       mic: options.mic ?? null,
+      systemAudioSettings: options.systemAudioSettings ?? null,
       timeZone: this.timeZone,
       library: () => this.library.peek(),
       settings: () => this.settings.peek(),
+      update: (patch) => this.update(patch),
       recordBlocked: () => this.recordBlocked.peek(),
       recordFolder: () => this.sidebar.recordFolder(),
       pausePlayback: () => this.player.pause(),

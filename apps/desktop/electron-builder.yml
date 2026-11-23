@@ -26,6 +26,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     NSMicrophoneUsageDescription: Voxlet records voice memos from your microphone.
+    NSAudioCaptureUsageDescription: Voxlet records the sound your Mac plays when you choose System Audio.
 linux:
   icon: build/icon.png
   target: [AppImage]

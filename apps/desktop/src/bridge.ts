@@ -15,6 +15,8 @@ export const Channels = {
   folderUseDefault: 'voxlet:folder-use-default',
   micAsk: 'voxlet:mic-ask',
   micSettings: 'voxlet:mic-settings',
+  systemAudioAllow: 'voxlet:system-audio-allow',
+  systemAudioSettings: 'voxlet:system-audio-settings',
   nasFetch: 'voxlet:nas-fetch',
   transcribe: 'voxlet:transcribe',
   transcribeCheck: 'voxlet:transcribe-check',

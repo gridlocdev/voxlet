@@ -100,18 +100,40 @@ export interface FakeMic {
   /** Microphones that aren't connected: asking for one by id fails as getUserMedia does. */
   unplugged: string[];
   readonly track: FakeTrack;
+  /** How many times the microphone was opened. */
+  readonly opened: number;
+  /** The system audio's track, when the host offers system audio (§5.5). */
+  readonly systemTrack: FakeTrack;
+  /** Rejects the next system audio request with this, as a refusal does. */
+  refuseSystem: Error | null;
   /** The MediaRecorder made last. */
   readonly recorder: FakeMediaRecorder | null;
 }
 
-export function fakeMic(bytes: () => Uint8Array = () => new Uint8Array([1, 2, 3, 4])): FakeMic {
+/** A stream of one fake track. */
+function streamOf(track: FakeTrack): MediaStream {
+  return { getAudioTracks: () => [track], getTracks: () => [track] } as unknown as MediaStream;
+}
+
+export function fakeMic(
+  bytes: () => Uint8Array = () => new Uint8Array([1, 2, 3, 4]),
+  options: { readonly systemAudio?: boolean } = {},
+): FakeMic {
   let clock = 0;
+  let opened = 0;
   const track = new FakeTrack();
+  const systemTrack = new FakeTrack();
   let made: FakeMediaRecorder | null = null;
+  const node = { connect: () => undefined };
   const mic: FakeMic = {
     refuse: null,
+    refuseSystem: null,
     unplugged: [],
     track,
+    systemTrack,
+    get opened() {
+      return opened;
+    },
     get recorder() {
       return made;
     },
@@ -124,17 +146,24 @@ export function fakeMic(bytes: () => Uint8Array = () => new Uint8Array([1, 2, 3,
         const asked = (c.audio as MediaTrackConstraints).deviceId as { exact: string } | undefined;
         if (asked && mic.unplugged.includes(asked.exact))
           return Promise.reject(new DOMException('No such device', 'OverconstrainedError'));
-        return Promise.resolve({
-          getAudioTracks: () => [track],
-          getTracks: () => [track],
-        } as unknown as MediaStream);
+        opened++;
+        return Promise.resolve(streamOf(track));
       },
+      ...(options.systemAudio
+        ? {
+            getSystemAudio: () =>
+              mic.refuseSystem ? Promise.reject(mic.refuseSystem) : Promise.resolve(streamOf(systemTrack)),
+          }
+        : {}),
       isTypeSupported: (t) => t === 'audio/mp4',
       makeRecorder: () => (made = new FakeMediaRecorder(bytes)) as unknown as MediaRecorder,
       makeContext: () =>
         ({
           createAnalyser: () => ({ fftSize: 1024, getFloatTimeDomainData: () => undefined }),
-          createMediaStreamSource: () => ({ connect: () => undefined }),
+          state: 'running',
+          createMediaStreamSource: () => node,
+          createGain: () => node,
+          createMediaStreamDestination: () => ({ ...node, stream: streamOf(new FakeTrack()) }),
           decodeAudioData: () => Promise.reject(new Error('no decoder in tests')),
           close: () => Promise.resolve(),
         }) as unknown as AudioContext,

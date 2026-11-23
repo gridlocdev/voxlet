@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { formatDuration, formatListDate, type TrashItem } from '@voxlet/core';
+import { RECORDING_SOURCES, formatDuration, formatListDate, type TrashItem } from '@voxlet/core';
 import {
   Dialog,
   ListPopup,
@@ -365,6 +365,23 @@ function SettingsDialog({ app }: { readonly app: AppController }) {
           ))}
         </div>
       </div>
+      {app.recorder.systemAudio && (
+        <label class="vx-field">
+          <span>Record from</span>
+          <select
+            value={s.recordFrom}
+            disabled={app.recording.value}
+            onChange={(e) => {
+              const from = RECORDING_SOURCES.find((v) => v === e.currentTarget.value);
+              if (from) app.update({ recordFrom: from });
+            }}
+          >
+            <option value="mic">Microphone</option>
+            <option value="system">System Audio</option>
+            <option value="both">Microphone + System Audio</option>
+          </select>
+        </label>
+      )}
       <label class="vx-field">
         <span>Microphone</span>
         <select value={s.inputDevice ?? ''} onChange={(e) => app.chooseInput(e.currentTarget.value || null)}>

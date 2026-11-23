@@ -109,6 +109,33 @@ describe('metadata (PRD §3.2)', () => {
     expect(readMetadata(writeMetadata(read.meta))).toEqual(read);
   });
 
+  it('keeps what a memo was recorded from, and a source it doesn’t know as an unknown key (§5.5)', () => {
+    const system = newMemoFiles(
+      {
+        startedAt: new Date('2026-11-19T14:32:01.512Z'),
+        stamp,
+        title: 'Call',
+        mime: 'audio/webm;codecs=opus',
+        durationMs: 1000,
+        peaks: '',
+        random: 1,
+        folder: '',
+        source: 'system',
+      },
+      new Set(),
+    );
+    expect(system.metaText).toContain('"source": "system"');
+    const read = readMetadata(system.metaText);
+    expect(read).toMatchObject({ kind: 'ok', meta: { source: 'system' } });
+    expect(files.metaText).not.toContain('"source"');
+    const odd = readMetadata(system.metaText.replace('"system"', '"radio"'));
+    expect(odd.kind).toBe('ok');
+    if (odd.kind !== 'ok') return;
+    expect(odd.meta.source).toBeUndefined();
+    expect(odd.meta.extra).toEqual({ source: 'radio' });
+    expect(writeMetadata(odd.meta)).toContain('"source": "radio"');
+  });
+
   it('reads times another tool wrote with an offset as the same instant in UTC', () => {
     const text = JSON.stringify({
       voxlet: 1,

@@ -162,6 +162,7 @@ export class Edits {
           startedAt: new Date(meta.created),
           durationMs: meta.durationMs,
           peaks: meta.peaks,
+          ...(meta.source ? { source: meta.source } : {}),
         },
         {
           folder: c.memo.folder,

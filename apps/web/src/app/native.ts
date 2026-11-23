@@ -57,6 +57,19 @@ export interface VoxletNative {
     /** Opens System Settings at Privacy & Security › Microphone. */
     openSettings(): void;
   };
+  /** Recording what the computer plays (§5.5). Absent where the system can't capture it. */
+  readonly systemAudio?: SystemAudioAccess;
+}
+
+/** The desktop app's part in recording system audio (§5.5). */
+export interface SystemAudioAccess {
+  /**
+   * Lets the page's next getDisplayMedia call have the system audio. 'tone': a headless run, which records a test
+   * tone instead; 'denied': it can't be had.
+   */
+  allow(): Promise<'granted' | 'tone' | 'denied'>;
+  /** Opens System Settings at Privacy & Security › Screen & System Audio Recording. */
+  openSettings(): void;
 }
 
 /** Settings' paths for whisper-cli, ffmpeg and the model; empty looks for them. */

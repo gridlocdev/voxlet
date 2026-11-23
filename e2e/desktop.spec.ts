@@ -1,12 +1,14 @@
 // Desktop smoke test: the built Electron app starts headless (no window, Dock icon or system dialog) on a throwaway
 // profile, asks for a memo folder once and lists the memos in it. `just e2e-desktop` builds it first. Headless,
-// the app never asks macOS for the microphone, so this can't record from a real one.
+// the app never asks macOS for the microphone, so this can't record from a real one, and system audio is a test
+// tone, so it never records what the computer plays.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   utimesSync,
@@ -270,6 +272,74 @@ test.describe('Desktop app', () => {
             .filter((f) => f.startsWith('2026'))
             .sort(),
         ).toEqual([`${base}.json`, `${base}.txt`, `${base}.wav`]);
+        expect(errors).toEqual([]);
+      } finally {
+        await closeApp(app, profile);
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('records the system audio, a test tone when headless, and a refusal offers Privacy Settings (PRD §5.5)', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'voxlet-e2e-')));
+    const profile = path.join(temp, 'profile');
+    const folder = path.join(temp, 'Documents', 'Voxlet');
+    try {
+      const app = await electron.launch({
+        cwd: DESKTOP,
+        args: ['out/main.js'],
+        env: {
+          ...process.env,
+          VOXLET_HEADLESS: '1',
+          VOXLET_USER_DATA: profile,
+          VOXLET_DOCUMENTS: path.join(temp, 'Documents'),
+        },
+      });
+      try {
+        const window = await app.firstWindow();
+        const errors = watchErrors(window);
+        await window.getByRole('button', { name: 'Use Documents/Voxlet' }).click();
+        await waitForApp(window);
+        await window.keyboard.press('ControlOrMeta+Comma');
+        await window
+          .getByRole('dialog', { name: 'Settings' })
+          .getByLabel('Record from')
+          .selectOption('system');
+        await window.keyboard.press('Escape');
+
+        // No microphone is asked for: only the system audio, which headless is a test tone.
+        await window.keyboard.press('ControlOrMeta+KeyN');
+        await expect(window.locator('.vx-status')).toContainText(/Recording/);
+        await window.waitForTimeout(1500);
+        await window.keyboard.press('ControlOrMeta+KeyN');
+        await expect(window.getByRole('option', { name: /New Recording/ })).toBeVisible();
+        const meta = readdirSync(folder).find((f) => f.endsWith('.json'))!;
+        const saved = JSON.parse(readFileSync(path.join(folder, meta), 'utf8')) as {
+          source?: string;
+          durationMs: number;
+        };
+        expect(saved.source).toBe('system');
+        expect(saved.durationMs).toBeGreaterThan(1000);
+
+        // Refused, as the system would: the window says so and Open Privacy Settings opens nothing.
+        await app.evaluate(() => {
+          (
+            globalThis as { voxletHeadless?: { refuseSystemAudio: boolean } }
+          ).voxletHeadless!.refuseSystemAudio = true;
+        });
+        await window.keyboard.press('ControlOrMeta+KeyN');
+        await expect(
+          window.getByRole('status').filter({ hasText: 'Voxlet can’t record system audio.' }),
+        ).toHaveCount(1);
+        await window.getByRole('button', { name: 'Open Privacy Settings' }).click();
+        await expect
+          .poll(() => suppressed(app))
+          .toEqual([
+            { kind: 'system-audio-prompt', detail: 'test tone' },
+            { kind: 'system-audio-prompt', detail: 'refused' },
+            { kind: 'open-external', detail: expect.stringContaining('Privacy_ScreenCapture') as unknown },
+          ]);
         expect(errors).toEqual([]);
       } finally {
         await closeApp(app, profile);

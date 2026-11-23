@@ -12,6 +12,8 @@ Plain keys (Space, the arrows, the brackets) work when you aren't typing in a bo
 | Pause or resume the recording     | **⇧⌘P**                  | **Ctrl+Shift+P**             |
 | Stop and save while recording     | **␣**                    | **Space**                    |
 
+In the desktop app, **Record from Microphone**, **Record from System Audio** and **Record from Microphone + System Audio** in the File menu and ⌘K choose what the next recording records. They have no shortcut.
+
 ## The list
 
 | Action | macOS | Windows / Linux |

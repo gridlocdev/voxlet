@@ -24,7 +24,8 @@ export function headlessPaths(
   return { ...paths, userData, documents: paths.documents ?? path.join(userData, 'Documents'), temp };
 }
 
-export type SuppressedKind = 'folder-dialog' | 'context-menu' | 'open-external' | 'microphone-prompt';
+export type SuppressedKind =
+  'folder-dialog' | 'context-menu' | 'open-external' | 'microphone-prompt' | 'system-audio-prompt';
 
 export interface Suppressed {
   readonly kind: SuppressedKind;
@@ -36,6 +37,8 @@ export class HeadlessLog {
   readonly suppressed: Suppressed[] = [];
   /** The folder the next Open Memo Folder dialog answers; null answers as if cancelled. Tests set it. */
   chooseFolder: string | null = null;
+  /** Whether asking for system audio is refused, as if the system said no. Tests set it. */
+  refuseSystemAudio = false;
 
   note(kind: SuppressedKind, detail: string): void {
     this.suppressed.push({ kind, detail });

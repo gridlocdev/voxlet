@@ -7,6 +7,7 @@ import {
   NasStore,
   NasTranscriber,
   NativeStore,
+  Recorder,
   browserInputs,
   every,
   listenForKeys,
@@ -22,6 +23,7 @@ import { App } from './app/App.tsx';
 import { browserFolders } from './app/browserFolders.ts';
 import { buildCommands } from './app/commands.ts';
 import { desktopTranscriber } from './app/desktopTranscriber.ts';
+import { desktopRecorderHost } from './app/systemAudio.ts';
 import { AppController } from './app/controller.ts';
 import type { FolderChooser } from './app/host.ts';
 import { TokenPrompt } from './app/TokenPrompt.tsx';
@@ -138,6 +140,12 @@ function start(nas: NasServer | null): void {
     listInputs: browserInputs,
     ...(folders ? { folders } : {}),
     ...(native ? { mic: native.mic } : {}),
+    ...(native?.systemAudio
+      ? {
+          recorder: new Recorder(desktopRecorderHost(native.systemAudio)),
+          systemAudioSettings: () => native.systemAudio!.openSettings(),
+        }
+      : {}),
     ...(native
       ? {
           syncRemote: (url: string, token: string | null) =>

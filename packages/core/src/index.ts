@@ -20,11 +20,13 @@ export {
 } from './names.ts';
 export {
   METADATA_VERSION,
+  RECORDING_SOURCES,
   newMemoId,
   readMetadata,
   writeMetadata,
   type MemoMetadata,
   type MetadataRead,
+  type RecordingSource,
   type TranscriptInfo,
 } from './metadata.ts';
 export {

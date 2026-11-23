@@ -172,6 +172,7 @@ export class Library {
           mime: recording.mime,
           durationMs: recording.durationMs,
           peaks: recording.peaks,
+          ...(recording.source ? { source: recording.source } : {}),
           random: options.random ?? randomId(),
           folder,
         },

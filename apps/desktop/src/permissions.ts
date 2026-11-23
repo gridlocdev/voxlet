@@ -11,7 +11,7 @@ export const MIC_PRIVACY_URL = 'x-apple.systempreferences:com.apple.preference.s
 const MIC_PERMISSIONS = new Set(['media', 'audioCapture']);
 
 /** Our page, given as an origin (`app://voxlet`) or a full URL. */
-function ours(origin: string | undefined): boolean {
+export function isOurs(origin: string | undefined): boolean {
   return origin === 'app://voxlet' || isAppUrl(origin);
 }
 
@@ -24,7 +24,7 @@ export function allowPermission(
   origin: string | undefined,
   mediaTypes?: readonly string[],
 ): boolean {
-  if (!MIC_PERMISSIONS.has(permission) || !ours(origin)) return false;
+  if (!MIC_PERMISSIONS.has(permission) || !isOurs(origin)) return false;
   if (permission === 'media' && mediaTypes !== undefined)
     return mediaTypes.length > 0 && mediaTypes.every((t) => t === 'audio');
   return true;

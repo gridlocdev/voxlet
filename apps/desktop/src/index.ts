@@ -10,7 +10,14 @@ export {
   type SavedWindow,
 } from './windowState.ts';
 export { Folders, loadFolderChoice, saveFolderChoice, type FolderInfo } from './folders.ts';
-export { MIC_PRIVACY_URL, allowPermission, micDecision, type MicStatus } from './permissions.ts';
+export { MIC_PRIVACY_URL, allowPermission, isOurs, micDecision, type MicStatus } from './permissions.ts';
+export {
+  ALLOW_MS,
+  SYSTEM_AUDIO_PRIVACY_URL,
+  SystemAudioGate,
+  systemAudioOffered,
+  type SystemAudioAnswer,
+} from './systemAudio.ts';
 export {
   HEADLESS_PREFIX,
   HeadlessLog,

@@ -14,6 +14,10 @@ export interface TranscriptInfo {
   readonly beforeTrim?: true;
 }
 
+/** What a memo was recorded from (§5.5). A memo without it was recorded from the microphone. */
+export const RECORDING_SOURCES = ['mic', 'system', 'both'] as const;
+export type RecordingSource = (typeof RECORDING_SOURCES)[number];
+
 export interface MemoMetadata {
   readonly id: string;
   readonly title: string;
@@ -25,6 +29,8 @@ export interface MemoMetadata {
   readonly mime: string;
   /** 400 peak levels, base64 (§3.2); empty until computed. */
   readonly peaks: string;
+  /** What it was recorded from (§5.5); absent for memos made before 1.2, which were all `mic`. */
+  readonly source?: RecordingSource;
   readonly transcript: TranscriptInfo | null;
   /** ISO 8601, UTC. */
   readonly modified: string;
@@ -46,6 +52,7 @@ const KNOWN = new Set([
   'audio',
   'mime',
   'peaks',
+  'source',
   'transcript',
   'modified',
 ]);
@@ -95,6 +102,9 @@ export function readMetadata(text: string): MetadataRead {
   if (!created) return { kind: 'corrupt', reason: 'No "created" time.' };
   const extra: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(o)) if (!KNOWN.has(k)) extra[k] = v;
+  const source = RECORDING_SOURCES.find((s) => s === o.source);
+  // A source this version doesn't know is kept as it was, like any other unknown value.
+  if (o.source !== undefined && !source) extra.source = o.source;
   const duration = typeof o.durationMs === 'number' && Number.isFinite(o.durationMs) ? o.durationMs : 0;
   return {
     kind: 'ok',
@@ -106,6 +116,7 @@ export function readMetadata(text: string): MetadataRead {
       audio: o.audio,
       mime: isString(o.mime) ? o.mime : '',
       peaks: isString(o.peaks) ? o.peaks : '',
+      ...(source ? { source } : {}),
       transcript: transcriptOf(o.transcript),
       modified: utcTime(o.modified) ?? created,
       extra,
@@ -125,9 +136,11 @@ export function writeMetadata(meta: MemoMetadata): string {
     mime: meta.mime,
     peaks: meta.peaks,
   };
+  if (meta.source) out.source = meta.source;
   if (meta.transcript) out.transcript = meta.transcript;
   out.modified = meta.modified;
-  for (const [k, v] of Object.entries(meta.extra)) if (!KNOWN.has(k)) out[k] = v;
+  for (const [k, v] of Object.entries(meta.extra))
+    if (!KNOWN.has(k) || (k === 'source' && !meta.source)) out[k] = v;
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 

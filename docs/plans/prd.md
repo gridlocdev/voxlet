@@ -18,7 +18,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - Cloud transcription, translation, summaries.
 - iOS app (a later release, on the Capacitor pattern the sibling apps use).
 - Nested folders: one level only (§3.1).
-- Recording from two microphones at once, stereo recording, input gain control. (Microphone plus system audio on desktop is planned for 1.1, §5.5.)
+- Recording from two microphones at once, stereo recording, input gain control. (Microphone plus system audio on desktop came in 1.2, §5.5.)
 
 ## §3 Data
 
@@ -111,16 +111,18 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - On start, a leftover in-progress recording (one not written to in the last 10 seconds, so not another window's) opens the recovery dialog, "A recording didn't finish", with its start time and length: **Save It** (default; fixes the duration as in §4 and saves it as a memo) or **Discard** (moves its audio to `.voxlet/trash/` as "Unfinished recording <id>"). Escape asks again on the next start.
 - A lost microphone (the track ends) stops the recording and saves what was captured, with "Recording stopped: the microphone was disconnected." On desktop, sleep does the same, with "Recording stopped: the computer went to sleep."
 
-### §5.5 System audio (desktop, 1.1)
+### §5.5 System audio (desktop, 1.2)
 
 - Desktop only. Offered on macOS 14.2 and later, where Electron 45 captures system audio through a Core Audio tap, and on Windows, where it uses WASAPI loopback. Linux, older macOS and the browser and NAS pages don't show the choice.
 - **Record from** has three values: **Microphone** (the default, as in 1.0), **System Audio** (what the computer plays) and **Microphone + System Audio** (both mixed into one mono track, for calls). It's chosen in Settings (§14), from a menu on the record button, or with the ⌘K commands **Record from Microphone**, **Record from System Audio** and **Record from Microphone + System Audio**. All three change the same setting, and the choice stays until it's changed again. It can't change during a recording.
-- How it's captured: before a system-audio recording starts, the page asks the main process to allow one display-media request. The main process's `setDisplayMediaRequestHandler` answers that one request, from the app's own origin only, with the first screen source and `audio: 'loopback'`. Every other request is denied. The page calls `getDisplayMedia`, stops the video track at once and keeps the audio.
+- How it's captured: before a system-audio recording starts, the page asks the main process to allow one display-media request. The main process's `setDisplayMediaRequestHandler` answers that one request, from the app's own origin only, with the first screen source and `audio: 'loopback'`. Every other request is denied, and so is a request that comes more than 10 seconds after it was allowed. The page calls `getDisplayMedia`, stops the video track at once and keeps the audio. On macOS the main process turns on Chromium's `MacCatapLoopbackAudioForScreenShare` feature, which gives screen sharing the system's audio.
 - Mixing: Web Audio joins the microphone and the system audio into one `MediaStreamAudioDestinationNode` with one channel, and `MediaRecorder` records that. The level meter and live waveform show the mix. The audio-processing switches (§4) apply to the microphone only; system audio is never processed.
-- Permission: the app's `Info.plist` carries `NSAudioCaptureUsageDescription` ("Voxlet records the sound your Mac plays when you choose System Audio."). If capture is refused, the notice says "Voxlet can't record system audio." with **Open Privacy Settings**. Slice 1 of the 1.1 plan settles how a refusal shows and which Settings pane to open.
+- Permission: the app's `Info.plist` carries `NSAudioCaptureUsageDescription` ("Voxlet records the sound your Mac plays when you choose System Audio."). If capture is refused, the notice says "Voxlet can't record system audio." with **Open Privacy Settings**, which opens Privacy & Security › Screen & System Audio Recording. The system audio is asked for before the microphone, so a refusal leaves nothing open.
 - If the system audio ends during a recording (permission withdrawn, output device gone), the recording stops and saves with "Recording stopped: system audio ended." A lost microphone in the mixed mode stops it as in §5.4.
 - Feedback: with **Microphone + System Audio** and speakers rather than headphones, the microphone also hears the speakers. The first such recording shows the notice "Use headphones so the other side isn't recorded twice." once.
-- The memo's details record the source as `source`: `mic`, `system` or `both`. Memos without it are `mic`. Crash safety (§5.4) is unchanged: the chunks come from the one recorder.
+- The memo's details record the source as `source`: `mic`, `system` or `both`. Memos without it are `mic`, and a value Voxlet doesn't know is kept as it is. Crash safety (§5.4) is unchanged: the chunks come from the one recorder.
+- Headless runs (automated checks) never capture what the computer plays: the main process answers with a test tone instead, and records the request where a prompt would have been.
+- 1.2 status: there is no menu on the record button; the three commands are in the File menu of the menu bar and in ⌘K. Not yet checked by hand on a real Mac: the permission prompt, what a refusal looks like to the page (an error is assumed; silence would record an empty memo), whether the Privacy pane above is the right one, whether the screen source also needs Screen Recording permission, and whether the ad-hoc signed build keeps the permission after a rebuild.
 
 ## §6 List and playback
 

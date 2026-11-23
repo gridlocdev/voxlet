@@ -8,6 +8,7 @@ const arg = (name: string) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? '';
 const version = arg('voxlet-version');
 const chrome = arg('voxlet-chrome') === 'unified' ? 'unified' : 'native';
+const systemAudio = arg('voxlet-system-audio') === '1';
 
 contextBridge.exposeInMainWorld('voxletNative', {
   version,
@@ -46,4 +47,12 @@ contextBridge.exposeInMainWorld('voxletNative', {
     ask: () => ipcRenderer.invoke('voxlet:mic-ask'),
     openSettings: () => ipcRenderer.send('voxlet:mic-settings'),
   },
+  ...(systemAudio
+    ? {
+        systemAudio: {
+          allow: () => ipcRenderer.invoke('voxlet:system-audio-allow'),
+          openSettings: () => ipcRenderer.send('voxlet:system-audio-settings'),
+        },
+      }
+    : {}),
 });
