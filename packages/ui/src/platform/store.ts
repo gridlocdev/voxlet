@@ -39,6 +39,11 @@ export interface MemoStore {
   readonly where?: string;
   /** "Stored in this browser" (§3.7): the folder isn't one the user can see on disk. */
   readonly isPrivate: boolean;
+  /**
+   * Why nothing in the folder can be changed, when it can't: a folder the browser only lets Voxlet read (§18).
+   * Every write rejects with this as its message.
+   */
+  readonly readOnly?: string;
   /** The entries directly in `dir` (`''` for the folder itself). A missing folder lists as empty. */
   list(dir: string): Promise<Entry[]>;
   read(path: string): Promise<FileData>;

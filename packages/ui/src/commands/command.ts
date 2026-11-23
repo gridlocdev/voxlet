@@ -26,6 +26,8 @@ export interface CommandSpec {
   readonly keywords?: string;
   readonly run: () => void | Promise<void>;
   readonly enabled?: () => boolean;
+  /** Why the command is off for now, shown where it's listed; a reason turns it off like `enabled` false. */
+  readonly whyDisabled?: () => string | null;
   /** Left out of the command menu (the command menu itself, say). */
   readonly hidden?: boolean;
   /** In an event's right-click menu. */
@@ -88,7 +90,12 @@ export class CommandCatalog {
   }
 
   isEnabled(c: Command): boolean {
-    return c.enabled?.() ?? true;
+    return (c.enabled?.() ?? true) && !c.whyDisabled?.();
+  }
+
+  /** Why `c` is off, when its command gives a reason. */
+  whyDisabled(c: Command): string | null {
+    return c.whyDisabled?.() ?? null;
   }
 
   /** Runs `id` if it is enabled and the gate lets it. */

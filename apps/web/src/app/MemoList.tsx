@@ -34,6 +34,7 @@ function reveal(row: HTMLElement | null): void {
 /** Double-clicking a title edits it (§8.1); elsewhere on the row it plays. */
 function startRename(e: MouseEvent, app: AppController, key: string): void {
   e.stopPropagation();
+  if (app.readOnly.peek()) return;
   void app.select(key).then(() => app.edits.startRename());
 }
 
@@ -160,7 +161,7 @@ export function MemoList({
                 listbox.current?.focus();
                 void app.select(m.key).then(() => setMenu(at));
               }}
-              draggable={m.status === 'ok' && m.key !== renaming}
+              draggable={m.status === 'ok' && m.key !== renaming && !app.readOnly.value}
               onDragStart={(e) => e.dataTransfer?.setData(MEMO_DRAG, m.key)}
             >
               <div class="vx-memo-text">

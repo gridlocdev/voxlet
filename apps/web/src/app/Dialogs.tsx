@@ -218,6 +218,7 @@ function DeleteForeverDialog({ app, item }: { readonly app: AppController; reado
 interface Entry extends MenuEntry {
   readonly keys: string;
   readonly enabled: boolean;
+  readonly why: string | null;
 }
 
 /** ⌘K: every command, recent ones first (PRD §17). */
@@ -235,6 +236,7 @@ function CommandMenu({ app, catalog }: { readonly app: AppController; readonly c
           keywords: `${c.keywords ?? ''} ${c.description}`,
           keys: catalog.keys(c).join(' '),
           enabled: catalog.isEnabled(c),
+          why: catalog.whyDisabled(c),
         })),
     [catalog],
   );
@@ -273,7 +275,7 @@ function CommandMenu({ app, catalog }: { readonly app: AppController; readonly c
           onClick={() => pick(i)}
         >
           <span class="vx-palette-title">{e.title}</span>
-          <span class="vx-palette-group">{e.group}</span>
+          <span class="vx-palette-group">{e.why ?? e.group}</span>
           {e.keys && <kbd>{e.keys}</kbd>}
         </li>
       ))}

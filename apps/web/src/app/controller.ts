@@ -104,11 +104,13 @@ export class AppController {
   );
   readonly selectedMemo = computed(() => this.memos.value.find((m) => m.key === this.selected.value) ?? null);
   readonly recording = computed(() => this.recorder.state.value !== 'idle');
+  /** Why nothing in the open folder can be changed, or null when it can (PRD §18). */
+  readonly readOnly = computed<string | null>(() => this.library.value?.store.readOnly ?? null);
   /** Why New Recording is off, or null when it's on. */
   readonly recordBlocked = computed<string | null>(() => {
     if (this.#cantRecord) return this.#cantRecord;
     if (!this.library.value) return 'No memo folder is open.';
-    return null;
+    return this.readOnly.value;
   });
 
   readonly #storage: SettingsStorage;
@@ -282,12 +284,12 @@ export class AppController {
     this.sync?.restart();
   }
 
-  /** ⌘O in the desktop app: another memo folder. */
+  /** ⌘O: another memo folder. */
   openFolder(): void {
     this.folders?.choose().catch((e: unknown) => this.#couldNotOpen(e));
   }
 
-  /** The first-start offer's default: Documents/Voxlet. */
+  /** The default folder: Documents/Voxlet in the desktop app, the browser's own storage in a browser. */
   useDefaultFolder(): void {
     this.folders?.useDefault().catch((e: unknown) => this.#couldNotOpen(e));
   }

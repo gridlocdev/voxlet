@@ -50,7 +50,10 @@ export { PopupMenu } from './components/PopupMenu.tsx';
 export {
   BrowserStore,
   ConflictError,
+  FileListStore,
   MemoryStore,
+  READ_ONLY_FOLDER,
+  canPickFolderFiles,
   NativeStore,
   NotFoundError,
   NasAuthError,

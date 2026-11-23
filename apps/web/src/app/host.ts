@@ -16,6 +16,8 @@ export const NOTICE_ACTION_MS = 12_000;
 export interface FolderChooser {
   choose(): Promise<void>;
   useDefault(): Promise<void>;
+  /** The browser, where the default is the memos kept in the browser's own storage (PRD §18). */
+  readonly inBrowser?: boolean;
 }
 
 /** The desktop app has no folder yet (first start), or the last one is gone (PRD §18). */

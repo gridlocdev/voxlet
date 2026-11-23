@@ -231,7 +231,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 | New Recording / Stop Recording       | ⌘N       | File     |
 | Pause / Resume Recording             | ⌘⇧P      | File     |
 | New Folder                           | ⌘⇧N      | File     |
-| Open Memo Folder… (desktop)          | ⌘O       | File     |
+| Open Memo Folder…                    | ⌘O       | File     |
 | Sync Now (desktop)                   | ⌘⇧Y      | File     |
 | Undo / Redo                          | ⌘Z / ⇧⌘Z | Edit     |
 | Rename                               | Enter    | Edit     |
@@ -255,6 +255,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - Desktop: **Open Memo Folder…** (⌘O); the last one reopens (`folder.json` in the app's data folder). First start asks **Use Documents/Voxlet** (created when chosen) or **Choose Folder…**. A remembered folder that's gone is named in the same question; nothing is created in its place.
 - Browser: memos live in the browser's private folder (the origin-private file system, same layout as on disk), with "Stored in this browser" in the status bar. Voxlet asks the browser to keep that storage (`navigator.storage.persist()`). A browser with no site storage keeps memos in memory for that window only and says so. **Export…** downloads a memo's audio.
+- Browser folder: **Open Memo Folder…** (⌘O) picks a folder on disk by what the browser can do. With `showDirectoryPicker` (Chrome, Edge) the folder is read and written like the desktop's. Without it, `<input type="file" webkitdirectory>` (Firefox, Safari) hands over a snapshot that Voxlet opens read-only: listing, playing, skipping, speed, Skip Silence and search work; every command that writes (record, rename, trim, move, delete, folders, transcribe, undo, redo, Recently Deleted) is off and gives the reason, and there is no trash purge, recovery or rename mending. With neither, a notice names the desktop app and the NAS server. A picked folder is forgotten when the page closes; every visit starts in the browser's own storage, and **Use Memos in This Browser** goes back to it.
 - NAS: the folder the server is started with (§19).
 
 ## §19 NAS server

@@ -35,6 +35,8 @@ export class Recovery {
   check(library: Library): Promise<void> {
     this.#queue = [];
     this.leftover.value = null;
+    // An unfinished recording in a read-only folder can't be saved, so there's nothing to offer.
+    if (library.store.readOnly) return Promise.resolve();
     return this.#host.track(this.#find(library));
   }
 

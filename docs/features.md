@@ -30,6 +30,10 @@ The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders a
 
 **⌘K** finds and runs any command by name. **⌘/** shows every shortcut. **⌘,** opens Settings: the theme, the microphone and its processing.
 
+## Memo folders in the browser
+
+In a browser, Voxlet keeps memos in the browser's own storage until you pick a folder. **Open Memo Folder** (**⌘O**) opens a folder on disk: in Chrome and Edge you can record and edit there as usual. Firefox and Safari can only read a folder you pick, so Voxlet opens it read-only: you can list, play, skip, change the speed and search its memos, and every command that would change it is off, with the reason shown in ⌘K and on the record button. You pick the folder again on each visit. **Use Memos in This Browser** goes back to the browser's own storage. To record into a folder from Firefox or Safari, use the desktop app or the NAS server.
+
 ## NAS server
 
 Run Voxlet on a NAS (Docker, or `node` on any machine) and open it from any browser on your network: it shows, plays, records, renames, trims and files the memos in the NAS's folder. The page asks for the server's token once. Recording from another machine needs HTTPS; see [the NAS guide](guides/nas.md).

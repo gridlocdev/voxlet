@@ -18,7 +18,7 @@ Get the desktop app from [Releases](https://github.com/gridlocdev/voxlet/release
 
 ## Use it in the browser
 
-Open [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/). Memos stay in that browser's own storage, on your machine.
+Open [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/). Memos stay in that browser's own storage, on your machine. To open a folder of memos on disk, press **⌘O** (**Open Memo Folder…**). Chrome and Edge can record and edit in it; Firefox and Safari can only read it, so you can listen and search but not change it, and you pick it again each visit. **Use Memos in This Browser** goes back to the browser's storage.
 
 ## Run it from source
 

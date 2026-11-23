@@ -80,6 +80,8 @@ export class Edits {
     this.renaming.value = null;
     this.conflict.value = null;
     this.#setTrim(null);
+    // A read-only folder keeps its trash as it is.
+    if (library.store.readOnly) return Promise.resolve();
     return this.#host.track(
       library
         .purgeTrash(new Date(this.#host.now()))

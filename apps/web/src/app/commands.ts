@@ -25,6 +25,8 @@ const TRIM_COMMANDS = new Set([
 
 export function buildCommands(app: AppController): CommandCatalog {
   const inFolder = () => app.sidebar.view.value.kind === 'folder';
+  /** Every command that changes the folder is off while it's open read-only, and says why. */
+  const readOnly = () => (app.readOnly.value ? 'The folder is open read-only' : null);
   const hasAudio = () => !!app.player.current.value || !!app.selectedMemo.value?.audioPath;
   const specs: CommandSpec[] = [
     {
@@ -35,6 +37,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+n'],
       keywords: 'record start stop microphone voice memo',
       enabled: () => app.recording.value || !app.recordBlocked.value,
+      whyDisabled: readOnly,
       run: () => app.recordings.toggle(),
     },
     {
@@ -48,18 +51,31 @@ export function buildCommands(app: AppController): CommandCatalog {
       checked: () => app.recorder.state.value === 'paused',
       run: () => app.recordings.togglePause(),
     },
-    // Only the desktop app opens folders on disk; the browser keeps its memos in its own storage.
+    // The desktop app and a plain browser open folders; the NAS server's page shows the server's folder (§18).
     ...(app.folders
       ? [
           {
             id: 'file.openFolder',
             title: 'Open Memo Folder…',
-            description: 'Use another folder of memos.',
+            description: 'Use another folder of memos. Some browsers can only read a folder you pick.',
             group: 'File',
             shortcuts: ['mod+o'],
             keywords: 'folder directory switch location',
             enabled: () => !app.recording.value,
             run: () => app.openFolder(),
+          } satisfies CommandSpec,
+        ]
+      : []),
+    ...(app.folders?.inBrowser
+      ? [
+          {
+            id: 'file.useBrowser',
+            title: 'Use Memos in This Browser',
+            description: 'Go back to the memos kept in this browser’s own storage.',
+            group: 'File',
+            keywords: 'folder storage local private default',
+            enabled: () => !app.recording.value && !app.library.value?.store.isPrivate,
+            run: () => app.useDefaultFolder(),
           } satisfies CommandSpec,
         ]
       : []),
@@ -95,6 +111,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: [],
       keywords: 'trash bin recover restore deleted',
       enabled: () => !!app.library.value,
+      whyDisabled: readOnly,
       run: () => app.toggle('trash'),
     },
     {
@@ -105,6 +122,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+shift+n'],
       keywords: 'folder directory create add',
       enabled: () => !!app.library.value,
+      whyDisabled: readOnly,
       run: () => app.sidebar.newFolder(),
     },
     {
@@ -115,6 +133,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: [],
       keywords: 'folder name directory',
       enabled: () => inFolder() && !app.recording.value,
+      whyDisabled: readOnly,
       run: () => app.sidebar.startRename(),
     },
     {
@@ -125,6 +144,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: [],
       keywords: 'folder remove trash directory',
       enabled: () => inFolder() && !app.recording.value,
+      whyDisabled: readOnly,
       run: () => app.sidebar.askDelete(),
     },
     {
@@ -135,6 +155,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+z'],
       keywords: 'revert back',
       enabled: () => app.edits.canUndo.value,
+      whyDisabled: readOnly,
       run: () => app.edits.undo(),
     },
     {
@@ -145,6 +166,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+shift+z'],
       keywords: 'again',
       enabled: () => app.edits.canRedo.value,
+      whyDisabled: readOnly,
       run: () => app.edits.redo(),
     },
     {
@@ -155,6 +177,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['enter'],
       keywords: 'title name',
       enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
+      whyDisabled: readOnly,
       run: () => app.edits.startRename(),
     },
     {
@@ -166,6 +189,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       keywords: 'cut shorten crop',
       enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
       checked: () => !!app.edits.trim.value,
+      whyDisabled: readOnly,
       run: () => app.edits.startTrim(),
     },
     {
@@ -176,6 +200,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+backspace'],
       keywords: 'remove trash',
       enabled: () => !!app.selectedMemo.value,
+      whyDisabled: readOnly,
       run: () => app.edits.delete(),
     },
     {
@@ -186,6 +211,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       shortcuts: ['mod+shift+m'],
       keywords: 'folder file organise organize',
       enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
+      whyDisabled: readOnly,
       run: () => app.toggle('move'),
     },
     {
@@ -199,6 +225,7 @@ export function buildCommands(app: AppController): CommandCatalog {
         const memo = app.selectedMemo.value;
         return !!memo?.audioPath && !app.transcribing.busy(memo.key);
       },
+      whyDisabled: readOnly,
       run: () => {
         const memo = app.selectedMemo.peek();
         if (memo) void app.transcribing.transcribe(memo.key);
@@ -226,6 +253,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       group: 'Edit',
       keywords: 'remove transcript text',
       enabled: () => !!app.selectedMemo.value?.meta?.transcript && !app.recording.value,
+      whyDisabled: readOnly,
       run: () => {
         const memo = app.selectedMemo.peek();
         if (memo) void app.transcribing.deleteTranscript(memo.key);

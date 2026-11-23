@@ -68,7 +68,7 @@ function Place(props: {
     <li
       class={`vx-place${current ? ' vx-place-current' : ''}`}
       onDragOver={(e) => {
-        if (drop !== undefined && e.dataTransfer?.types.includes(MEMO_DRAG)) {
+        if (drop !== undefined && !app.readOnly.peek() && e.dataTransfer?.types.includes(MEMO_DRAG)) {
           e.preventDefault();
           e.currentTarget.classList.add('vx-drop');
         }
@@ -77,7 +77,7 @@ function Place(props: {
       onDrop={(e) => {
         e.currentTarget.classList.remove('vx-drop');
         const key = e.dataTransfer?.getData(MEMO_DRAG);
-        if (drop === undefined || !key) return;
+        if (drop === undefined || !key || app.readOnly.peek()) return;
         e.preventDefault();
         void app.sidebar.move(key, drop);
       }}
@@ -93,7 +93,7 @@ function Place(props: {
           class="vx-place-button"
           aria-current={current ? 'true' : undefined}
           onClick={() => app.sidebar.show(view)}
-          onDblClick={() => view.kind === 'folder' && app.sidebar.startRename()}
+          onDblClick={() => view.kind === 'folder' && !app.readOnly.peek() && app.sidebar.startRename()}
         >
           <Icon name={props.icon} />
           <span class="vx-place-label">{props.label}</span>

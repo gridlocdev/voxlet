@@ -3,9 +3,7 @@ import { render } from 'preact';
 import '@voxlet/ui/styles.css';
 import './app.css';
 import {
-  BrowserStore,
   Library,
-  MemoryStore,
   NasStore,
   NasTranscriber,
   NativeStore,
@@ -13,9 +11,7 @@ import {
   every,
   listenForKeys,
   localSettings,
-  persistStorage,
   nasInfo,
-  privateFolder,
   saveNasToken,
   savedNasToken,
   servedByNas,
@@ -23,6 +19,7 @@ import {
   type Transcriber,
 } from '@voxlet/ui';
 import { App } from './app/App.tsx';
+import { browserFolders } from './app/browserFolders.ts';
 import { buildCommands } from './app/commands.ts';
 import { desktopTranscriber } from './app/desktopTranscriber.ts';
 import { AppController } from './app/controller.ts';
@@ -50,20 +47,6 @@ async function openStore(app: AppController, store: MemoStore): Promise<void> {
   const library = new Library(store);
   app.attach(library);
   await app.refresh();
-}
-
-/** The browser's private folder, or memory when the browser keeps no site storage (PRD §18). */
-async function startBrowser(app: AppController): Promise<void> {
-  const folder = await privateFolder();
-  if (!folder) {
-    await openStore(app, new MemoryStore('This window'));
-    app.say('This browser doesn’t let Voxlet keep anything, so memos last only while this window is open.', {
-      tone: 'error',
-    });
-    return;
-  }
-  void persistStorage();
-  await openStore(app, new BrowserStore(folder, true));
 }
 
 /**
@@ -138,8 +121,15 @@ function transcriber(
 
 function start(nas: NasServer | null): void {
   let app: AppController | null = null;
-  const folders = native ? desktopFolders(native, () => app!) : null;
   const nasStore = nas ? new NasStore(nas.name, nas.token) : null;
+  const folders = native
+    ? desktopFolders(native, () => app!)
+    : nasStore
+      ? null
+      : browserFolders({
+          open: (store) => openStore(app!, store),
+          say: (text, options) => app!.say(text, options),
+        });
   app = new AppController({
     transcriber: transcriber(nasStore, nas, () => app!),
     settings: localSettings(),
@@ -188,7 +178,7 @@ function start(nas: NasServer | null): void {
   });
 
   listenForKeys(window, catalog, () => shown.blocked());
-  const opening = folders ? folders.start() : nasStore ? openStore(app, nasStore) : startBrowser(app);
+  const opening = folders ? folders.start() : nasStore ? openStore(app, nasStore) : Promise.resolve();
   opening.catch((e: unknown) => {
     console.error(e);
     shown.say(`Couldn’t open the memos: ${e instanceof Error ? e.message : String(e)}`, { tone: 'error' });

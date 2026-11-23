@@ -98,7 +98,7 @@ export class Library {
       const text = transcriptTexts.get(m.transcriptPath!);
       if (text !== undefined) transcripts.set(m.key, text);
     }
-    if (!this.#mended) {
+    if (!this.#mended && !this.store.readOnly) {
       this.#mended = true;
       if (await mendRenames(this.store, memos)) return this.refresh();
       if (scan !== this.#scan) return;

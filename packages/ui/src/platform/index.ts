@@ -16,6 +16,7 @@ export {
   type WriteOptions,
 } from './store.ts';
 export { MemoryStore } from './memoryStore.ts';
+export { FileListStore, READ_ONLY_FOLDER, canPickFolderFiles } from './fileListStore.ts';
 export { BrowserStore, persistStorage, privateFolder } from './browserStore.ts';
 export { NativeStore, type NativeFiles, type NativeResult } from './nativeStore.ts';
 export {

@@ -63,6 +63,7 @@ export function PopupMenu(props: {
               aria-checked={checked}
               class="vx-menu-item"
               disabled={!catalog.isEnabled(c)}
+              title={catalog.whyDisabled(c) ?? undefined}
               onClick={() => {
                 catalog.run(id);
                 props.onClose();

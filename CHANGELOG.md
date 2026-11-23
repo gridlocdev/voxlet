@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **Open a folder of memos in Firefox and Safari.** **Open Memo Folder…** works in browsers without the folder picker: the folder opens read-only, so you can list, play and search its memos, and commands that would change it are off and say why. **Use Memos in This Browser** goes back to the browser's own storage.
+
 ## 1.0.0 (2026-11-22)
 
 The first release.

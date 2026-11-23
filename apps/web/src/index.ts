@@ -17,3 +17,9 @@ export type { NativeFolder, VoxletNative } from './app/native.ts';
 export { ALL, UNFILED, folderView, type View } from './app/sidebar.ts';
 export { NO_TRANSCRIBER } from './app/transcribing.ts';
 export { desktopTranscriber } from './app/desktopTranscriber.ts';
+export {
+  NO_FOLDERS,
+  browserFolders,
+  type BrowserFolders,
+  type BrowserFoldersHost,
+} from './app/browserFolders.ts';
