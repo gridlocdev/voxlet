@@ -61,20 +61,24 @@ export class Recovery {
   save(): Promise<void> {
     return this.#answer(async (library, leftover) => {
       const host = this.#host;
+      let key: string;
       try {
-        const key = await library.save(leftover.recording, host.timeZone ? { timeZone: host.timeZone } : {});
-        await host.select(key);
-        host.say(`Saved “${library.find(key)?.title ?? 'the recording'}”.`);
+        key = await library.save(leftover.recording, host.timeZone ? { timeZone: host.timeZone } : {});
       } catch (e) {
         // The spool stays: the next start asks again.
         host.say(`Couldn’t save the unfinished recording: ${message(e)}`, { tone: 'error' });
         return;
       }
+      // Tidied up before "Saved" shows, so the notice means it's all done.
       try {
         await removeLeftover(library.store, leftover);
       } catch (e) {
+        await host.select(key);
         host.say(`Saved, but couldn’t tidy up the unfinished recording: ${message(e)}`, { tone: 'error' });
+        return;
       }
+      await host.select(key);
+      host.say(`Saved “${library.find(key)?.title ?? 'the recording'}”.`);
     });
   }
 

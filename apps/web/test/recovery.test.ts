@@ -61,6 +61,22 @@ describe('crash safety (PRD §5.4)', () => {
     expect(await names(t, SPOOL_DIR)).toEqual([]);
   });
 
+  it('says Saved only once the unfinished recording is tidied up', async () => {
+    const t = await makeApp({}, {}, LEFTOVER);
+    await t.app.whenSaved();
+    const real = t.store.remove.bind(t.store);
+    const noticesWhileTidying: (string | undefined)[] = [];
+    vi.spyOn(t.store, 'remove').mockImplementation(async (path) => {
+      noticesWhileTidying.push(t.app.notice.value?.text);
+      return real(path);
+    });
+    await t.app.recovery.save();
+    expect(noticesWhileTidying.length).toBeGreaterThan(0);
+    expect(noticesWhileTidying.filter((n) => n?.startsWith('Saved'))).toEqual([]);
+    expect(t.app.notice.value?.text).toBe('Saved “New Recording”.');
+    expect(await names(t, SPOOL_DIR)).toEqual([]);
+  });
+
   it('Discard moves the unfinished recording to the trash', async () => {
     const t = await makeApp({}, {}, LEFTOVER);
     await t.app.whenSaved();
