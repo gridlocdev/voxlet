@@ -5,7 +5,6 @@ import {
   ListPopup,
   THEMES,
   filterEntries,
-  isMac,
   type CommandCatalog,
   type Leftover,
   type MenuEntry,
@@ -16,7 +15,7 @@ import type { FolderPrompt } from './host.ts';
 import type { Conflict } from './edits.ts';
 import { DeleteFolderDialog, MoveDialog } from './FolderDialogs.tsx';
 import { RecordFromSelect } from './RecordFrom.tsx';
-import { shortcutGroups } from './shortcuts.ts';
+import { ShortcutsDialog } from './ShortcutsDialog.tsx';
 import { SyncConflictDialog, SyncSettings } from './SyncDialogs.tsx';
 import { TranscribeSettings } from './TranscribeSettings.tsx';
 
@@ -281,54 +280,6 @@ function CommandMenu({ app, catalog }: { readonly app: AppController; readonly c
         </li>
       ))}
     </ListPopup>
-  );
-}
-
-/** ⌘/: every shortcut, made from the catalog (PRD §17). */
-function ShortcutsDialog({
-  app,
-  catalog,
-}: {
-  readonly app: AppController;
-  readonly catalog: CommandCatalog;
-}) {
-  const groups = shortcutGroups(catalog, isMac);
-  return (
-    <Dialog
-      title="Keyboard Shortcuts"
-      class="vx-dialog-wide"
-      onClose={() => app.close()}
-      actions={
-        <button type="button" class="vx-button vx-button-primary" onClick={() => app.close()}>
-          Close
-        </button>
-      }
-    >
-      <div class="vx-shortcuts">
-        {groups.map((g) => (
-          <section key={g.title}>
-            <h3>{g.title}</h3>
-            <dl>
-              {g.lines.map((l) => (
-                <div key={l.title} class="vx-shortcut">
-                  <dt>{l.title}</dt>
-                  <dd>
-                    {l.keys.map((way, i) => (
-                      <span key={i} class="vx-way">
-                        {i > 0 && <span class="vx-or">or</span>}
-                        {way.map((k, j) => (
-                          <kbd key={j}>{k}</kbd>
-                        ))}
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))}
-      </div>
-    </Dialog>
   );
 }
 

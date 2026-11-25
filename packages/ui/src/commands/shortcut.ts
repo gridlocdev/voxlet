@@ -147,6 +147,46 @@ export function matchRank(s: Shortcut, e: ShortcutEvent, mac = isMac): number {
   return (NAMES[k] ?? k) === s.key && e.shiftKey === s.shift ? 1 : 0;
 }
 
+/** Keys that only change another key: pressed alone, they are no shortcut. */
+const MODIFIER_KEYS = new Set([
+  'Meta',
+  'Control',
+  'Alt',
+  'AltGraph',
+  'Shift',
+  'CapsLock',
+  'Fn',
+  'FnLock',
+  'OS',
+  'Hyper',
+  'Super',
+]);
+
+export function isModifierKey(e: Pick<ShortcutEvent, 'key'>): boolean {
+  return MODIFIER_KEYS.has(e.key);
+}
+
+/** The shortcut a key press is, written the way the catalog writes them, so it can be shown with its key caps. */
+export function eventShortcut(e: ShortcutEvent, mac = isMac): Shortcut {
+  const lower = e.key.toLowerCase();
+  let key: string;
+  if (/^[\x21-\x7e]$/.test(e.key)) key = UNSHIFTED[lower] && e.shiftKey ? UNSHIFTED[lower] : lower;
+  else if ([...e.key].length === 1 && e.key !== ' ')
+    key = /^Key[A-Z]$/.test(e.code)
+      ? e.code.slice(3).toLowerCase()
+      : /^Digit\d$/.test(e.code)
+        ? e.code.slice(5)
+        : (PUNCTUATION[e.code] ?? lower);
+  else key = NAMES[lower] ?? lower;
+  return {
+    key,
+    mod: mac ? e.metaKey : e.ctrlKey,
+    shift: e.shiftKey,
+    alt: e.altKey,
+    ctrl: mac ? e.ctrlKey : false,
+  };
+}
+
 export function matches(s: Shortcut, e: ShortcutEvent, mac = isMac): boolean {
   return matchRank(s, e, mac) > 0;
 }

@@ -481,6 +481,27 @@ kbd {
   margin-right: 2px;
 }
 
+/* Press a Shortcut: the toggle, and what the last key pressed would run. */
+.vx-key-finder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--vx-line);
+}
+.vx-key-finder .vx-button[aria-pressed='true'] {
+  background: var(--vx-accent-soft);
+}
+.vx-key-finder-result {
+  margin: 0;
+  color: var(--vx-text-2);
+}
+.vx-key-finder-result strong {
+  color: var(--vx-text);
+  font-weight: 600;
+}
+
 /* A right-click menu (PopupMenu): placed at the pointer, kept inside the window. */
 .vx-menu-backdrop {
   position: fixed;

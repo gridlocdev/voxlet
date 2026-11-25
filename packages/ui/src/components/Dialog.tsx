@@ -15,18 +15,24 @@ export function Dialog(props: {
   readonly actions?: ComponentChildren;
   readonly onSubmit?: () => void;
   /** Escape, when it means something other than a click outside (a new event's popover, §7.1). */
-  readonly onEscape?: () => void;
+  readonly onEscape?: (e: KeyboardEvent) => void;
   /**
    * A popover: placed beside this element (right, else left, else below) over a clear backdrop, with an arrow
    * at it. The function runs once, when the popover opens; null centres it.
    */
   readonly anchor?: () => Element | null;
+  /** Runs when the dialog leaves the page, however it goes: closed, or replaced by a more urgent question. */
+  readonly onGone?: () => void;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Taken while rendering: the body's own effects run first and may already have moved focus inside.
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
+  const gone = useRef(props.onGone);
+  gone.current = props.onGone;
+  // A layout effect, so its clean-up is in place as soon as the dialog shows, not only after the next frame.
+  useLayoutEffect(() => () => gone.current?.(), []);
   useLayoutEffect(() => {
     const b = box.current;
     const anchor = props.anchor;
@@ -68,7 +74,8 @@ export function Dialog(props: {
           if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
-            (props.onEscape ?? props.onClose)();
+            if (props.onEscape) props.onEscape(e);
+            else props.onClose();
           } else if (props.onSubmit && isSubmitKey(e)) {
             e.preventDefault();
             e.stopPropagation();

@@ -15,7 +15,9 @@ export {
   SEQUENCE_MS,
   formatSequence,
   formatShortcut,
+  eventShortcut,
   isComposingKey,
+  isModifierKey,
   isSubmitKey,
   isUndoKey,
   isMac,
@@ -29,3 +31,4 @@ export {
   type ShortcutEvent,
 } from './shortcut.ts';
 export { keyFocus, listenForKeys } from './keys.ts';
+export { KeyFinder, captureKeys, type CaptureEnd, type KeyLookup } from './keyLookup.ts';

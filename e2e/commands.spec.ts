@@ -88,6 +88,49 @@ test.describe('Command menu and shortcuts', () => {
     await expect(dialog).toBeHidden();
   });
 
+  test('Press a Shortcut names what a key runs, and Escape or Stop always gives the keys back', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await page.keyboard.press('ControlOrMeta+Slash');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
+    const found = dialog.getByRole('status');
+    await dialog.getByRole('button', { name: 'Press a Shortcut…' }).click();
+    const stop = dialog.getByRole('button', { name: 'Stop' });
+    await expect(stop).toBeFocused();
+    // ⌘/ would close the window: here it is only looked up.
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await expect(found).toContainText('runs Keyboard Shortcuts');
+    await expect(dialog).toBeVisible();
+    // Space on the focused Stop button is looked up too, not a click.
+    await page.keyboard.press('Space');
+    await expect(found).toContainText('runs Play / Pause');
+    await expect(stop).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+KeyJ');
+    await expect(found).toContainText('runs no command');
+    // Escape leaves the mode and keeps the window; the next Escape closes it.
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('button', { name: 'Press a Shortcut…' })).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // The Stop button leaves it too, and so does closing the window while it listens.
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await dialog.getByRole('button', { name: 'Press a Shortcut…' }).click();
+    await stop.click();
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await dialog.getByRole('button', { name: 'Press a Shortcut…' }).click();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+KeyN');
+    await expect(page.getByRole('button', { name: 'Stop Recording' })).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+KeyN');
+    expect(errors).toEqual([]);
+  });
+
   test('a recording can’t start while a dialog is open', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+Slash');
