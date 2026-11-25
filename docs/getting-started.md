@@ -30,7 +30,7 @@ just web       # the browser version on http://localhost:5173, keeping memos in 
 
 ## Install the desktop app
 
-On macOS, `just install-desktop` packages the app and puts it in `/Applications`; the old copy goes to the Trash. `just package-desktop` builds a `.dmg` and `.zip` in `apps/desktop/release` instead. The build is signed ad hoc, so it runs on the Mac that built it.
+On macOS, `just install-desktop` packages the app and puts it in `/Applications`; the old copy goes to the Trash. If Voxlet is running, it asks first, quits it the normal way (a recording in progress is saved) and opens it again afterwards. `just package-desktop` builds a `.dmg` and `.zip` in `apps/desktop/release` instead. The build is signed ad hoc, so it runs on the Mac that built it.
 
 ## Run it on a NAS
 
