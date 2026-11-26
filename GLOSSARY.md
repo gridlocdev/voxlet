@@ -14,6 +14,8 @@ Voxlet records voice memos and keeps each **Memo** as plain files in a **Memo fo
 
 **Unfiled**: The **Memos** directly in the **Memo folder**, in no **Folder**. _Avoid_: root (in the interface), inbox
 
+**All Recordings**: The sidebar view of every **Memo** in the **Memo folder**, in every **Folder** and **Unfiled**. _Avoid_: library, everything
+
 **Base name**: The name a **Memo**'s files share: the start date and time, then the **Title**, as in `2026-11-19 1432 Grocery list`. _Avoid_: filename, stem
 
 **Title**: The name the user gives a **Memo**; renaming it renames the files. _Avoid_: name, label
@@ -24,6 +26,10 @@ Voxlet records voice memos and keeps each **Memo** as plain files in a **Memo fo
 
 **Transcript**: The text of a **Memo**, made by whisper.cpp and saved as a `.txt` file beside it. _Avoid_: caption, subtitles, notes
 
+**Source**: What a recording records: **Microphone**, **System Audio** (what the computer plays) or both mixed, chosen with **Record from**. `RecordingSource` in the code. _Avoid_: input, device
+
+**Trim**: Cutting a **Memo**'s audio down to a start and an end; the old audio goes to **Recently Deleted**. _Avoid_: crop, cut, clip
+
 **Recently Deleted**: Where deleted **Memos** wait 30 days before they go for good, kept in `.voxlet/trash/`. "Trash" in the code. _Avoid_: bin, deleted items
 
 ### Saving
@@ -32,7 +38,7 @@ Voxlet records voice memos and keeps each **Memo** as plain files in a **Memo fo
 
 **Version**: A SHA-256 of a file's bytes, read with the file and sent back with each write. _Avoid_: revision, etag, hash (in the interface)
 
-**Conflict**: A write whose **Version** no longer matches the file on disk, which the user settles with **Keep Both**, **Keep Mine** or **Use Theirs**. _Avoid_: merge, clash
+**Conflict**: A write whose **Version** no longer matches the file on disk, or a **Memo** that changed on both sides since the last **Sync**. The user settles it with **Keep Both**, **Keep Mine** or **Use Theirs**. _Avoid_: merge, clash
 
 **Recording spool**: The parts of a recording in progress, written into `.voxlet/recording/` as they arrive, so a crash keeps them for **Recovery**. _Avoid_: buffer, temp recording
 
