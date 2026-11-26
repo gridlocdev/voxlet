@@ -15,6 +15,10 @@ describe('the packaged app', () => {
     expect(fuse('onlyLoadAppFromAsar')).toBe('true');
   });
 
+  it('leaves cookie encryption off: on macOS it adds a Keychain item and can ask the user for access', () => {
+    expect(fuse('enableCookieEncryption')).toBeUndefined();
+  });
+
   it('runs on macOS: an ad-hoc signature goes without the hardened runtime', () => {
     // The hardened runtime loads only frameworks from the app's own team; ad-hoc code has none, so dyld refuses
     // Electron Framework and the app dies before any of its code runs.
