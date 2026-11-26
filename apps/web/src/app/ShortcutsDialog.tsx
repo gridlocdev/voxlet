@@ -1,11 +1,19 @@
 import { useRef, useState } from 'preact/hooks';
-import { Dialog, KeyFinder, captureKeys, isMac, type CommandCatalog, type KeyLookup } from '@voxlet/ui';
+import {
+  CAPTURE_IDLE_MS,
+  Dialog,
+  KeyFinder,
+  captureKeys,
+  isMac,
+  type CommandCatalog,
+  type KeyLookup,
+} from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import { shortcutGroups } from './shortcuts.ts';
 
 /**
  * ⌘/: every shortcut, made from the catalog (PRD §17). **Press a Shortcut** looks keys up instead of running
- * them; Escape or the Stop button ends it, and so does closing the window.
+ * them; Escape or the Stop button ends it, and so do closing the window and half a minute without a key.
  */
 export function ShortcutsDialog({
   app,
@@ -17,12 +25,14 @@ export function ShortcutsDialog({
   const groups = shortcutGroups(catalog, isMac);
   const [listening, setListening] = useState(false);
   const [found, setFound] = useState<KeyLookup | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
   const stop = useRef<(() => void) | null>(null);
   // The Escape that ended listening also reaches the window; that one leaves the window open.
   const endedBy = useRef<KeyboardEvent | null>(null);
   const listen = () => {
     const finder = new KeyFinder(catalog, isMac);
     setFound(null);
+    setTimedOut(false);
     setListening(true);
     stop.current = captureKeys(
       window,
@@ -33,6 +43,7 @@ export function ShortcutsDialog({
       (why, e) => {
         stop.current = null;
         setListening(false);
+        setTimedOut(why === 'timeout');
         endedBy.current = why === 'escape' ? (e ?? null) : null;
       },
     );
@@ -62,7 +73,11 @@ export function ShortcutsDialog({
           {listening ? 'Stop' : 'Press a Shortcut…'}
         </button>
         <p class="vx-key-finder-result" role="status">
-          <FoundKey found={found} listening={listening} />
+          {timedOut ? (
+            <>Stopped after {CAPTURE_IDLE_MS / 1000} seconds without a key.</>
+          ) : (
+            <FoundKey found={found} listening={listening} />
+          )}
         </p>
       </div>
       <div class="vx-shortcuts">

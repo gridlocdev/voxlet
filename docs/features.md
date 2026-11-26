@@ -30,7 +30,7 @@ The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders a
 
 ## Command menu and shortcuts
 
-**⌘K** finds and runs any command by name. **⌘/** shows every shortcut; in that window, **Press a Shortcut…** tells you which command a key runs (or that it runs none) without running it, until you press **Esc** or **Stop**. **⌘,** opens Settings: the theme, the microphone and its processing.
+**⌘K** finds and runs any command by name. **⌘/** shows every shortcut; in that window, **Press a Shortcut…** tells you which command a key runs (or that it runs none) without running it, until you press **Esc** or **Stop**, or for 30 seconds press nothing. **⌘,** opens Settings: the theme, the microphone and its processing.
 
 ## Keyboard focus
 

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  CAPTURE_IDLE_MS,
   CommandCatalog,
   KeyFinder,
   SEQUENCE_MS,
@@ -201,5 +202,32 @@ describe('capturing keys', () => {
     expect(w.listening).toBe(1);
     w.press(cmdN);
     expect(ran).toEqual(['record']);
+  });
+
+  describe('with no key for a while', () => {
+    afterEach(() => void vi.useRealTimers());
+
+    it('stops by itself, and each key starts the wait again', () => {
+      vi.useFakeTimers();
+      const { w, ran, ends } = setup();
+      vi.advanceTimersByTime(CAPTURE_IDLE_MS - 1);
+      w.press(cmdN);
+      vi.advanceTimersByTime(CAPTURE_IDLE_MS - 1);
+      expect(ends).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(ends).toEqual(['timeout']);
+      expect(w.listening).toBe(1);
+      w.press(cmdN);
+      expect(ran).toEqual(['record']);
+    });
+
+    it('leaves no timer behind once stopped another way', () => {
+      vi.useFakeTimers();
+      const { ends, stop } = setup();
+      stop();
+      vi.advanceTimersByTime(CAPTURE_IDLE_MS * 2);
+      expect(ends).toEqual(['stopped']);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

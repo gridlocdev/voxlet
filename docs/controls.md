@@ -1,6 +1,6 @@
 # Controls
 
-Every action is in the menu bar (desktop app), in the **command menu** (**⌘K** on a Mac, **Ctrl+K** on Windows and Linux) and in the **Keyboard Shortcuts** window (**⌘/** or **Ctrl+/**). That window is built from the same list as the menus, so it is always up to date. Its **Press a Shortcut…** button tells you what any key you press would do, without doing it; **Esc** or **Stop** ends it.
+Every action is in the menu bar (desktop app), in the **command menu** (**⌘K** on a Mac, **Ctrl+K** on Windows and Linux) and in the **Keyboard Shortcuts** window (**⌘/** or **Ctrl+/**). That window is built from the same list as the menus, so it is always up to date. Its **Press a Shortcut…** button tells you what any key you press would do, without doing it; **Esc** or **Stop** ends it, and it ends by itself after 30 seconds without a key.
 
 Plain keys (Space, the arrows, the brackets) work when you aren't typing in a box.
 

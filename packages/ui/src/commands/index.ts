@@ -31,4 +31,4 @@ export {
   type ShortcutEvent,
 } from './shortcut.ts';
 export { keyFocus, listenForKeys } from './keys.ts';
-export { KeyFinder, captureKeys, type CaptureEnd, type KeyLookup } from './keyLookup.ts';
+export { CAPTURE_IDLE_MS, KeyFinder, captureKeys, type CaptureEnd, type KeyLookup } from './keyLookup.ts';

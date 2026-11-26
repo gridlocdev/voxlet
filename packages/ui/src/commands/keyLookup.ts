@@ -2,6 +2,7 @@
  * "Press a shortcut" in the Keyboard Shortcuts window (PRD §17): the keys pressed there are looked up in the
  * catalog instead of running anything, and the window says which command they would run.
  */
+import { debounce } from '../schedule.ts';
 import type { Command, CommandCatalog } from './command.ts';
 import {
   SEQUENCE_MS,
@@ -82,15 +83,19 @@ function same(a: Shortcut, b: Shortcut): boolean {
   return a.key === b.key && a.mod === b.mod && a.shift === b.shift && a.alt === b.alt && a.ctrl === b.ctrl;
 }
 
-/** Why capturing stopped: Escape, the caller (a button, the window closing), or the handler throwing. */
-export type CaptureEnd = 'escape' | 'stopped' | 'error';
+/** Why capturing stopped: Escape, the caller (a button, the window closing), the handler throwing, or no key. */
+export type CaptureEnd = 'escape' | 'stopped' | 'error' | 'timeout';
+
+/** How long capturing waits for a key before it gives the keyboard back on its own. */
+export const CAPTURE_IDLE_MS = 30_000;
 
 /**
  * Takes every key press on `target` before anything else sees it (the capture phase, so neither the command
  * keyboard nor a dialog runs it) and hands it to `handle`. Returns the function that stops capturing.
  *
  * It can never trap the keyboard: Escape is never taken (it stops capturing and goes on to the page as usual),
- * and if `handle` throws, capturing stops before the error goes on, so the next key reaches the app.
+ * if `handle` throws, capturing stops before the error goes on, so the next key reaches the app, and after
+ * CAPTURE_IDLE_MS without a key it stops by itself.
  */
 export function captureKeys(
   target: EventTarget,
@@ -98,9 +103,12 @@ export function captureKeys(
   onEnd: (why: CaptureEnd, e?: KeyboardEvent) => void,
 ): () => void {
   let capturing = true;
+  const idle = debounce(CAPTURE_IDLE_MS, () => end('timeout'));
+  idle.call();
   const end = (why: CaptureEnd, e?: KeyboardEvent) => {
     if (!capturing) return;
     capturing = false;
+    idle.cancel();
     target.removeEventListener('keydown', listener, true);
     onEnd(why, e);
   };
@@ -111,6 +119,7 @@ export function captureKeys(
       return;
     }
     if (isComposingKey(e) || isModifierKey(e)) return;
+    idle.call();
     e.preventDefault();
     e.stopPropagation();
     let handled = false;

@@ -7,6 +7,7 @@ export {
   formatSequence,
   formatShortcut,
   KeyFinder,
+  CAPTURE_IDLE_MS,
   captureKeys,
   eventShortcut,
   isComposingKey,
