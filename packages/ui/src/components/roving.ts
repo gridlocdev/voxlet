@@ -13,11 +13,56 @@ export function rovingGroup(el: Element | null): Element | null {
   return el?.closest('[data-roving]') ?? null;
 }
 
+/** Where the keyboard goes when a dialog or popup closes: its opener, and the roving group the opener was in. */
+export interface Return {
+  readonly opener: HTMLElement | null;
+  readonly group: Element | null;
+}
+
+/** Each open dialog's return, so a dialog or popup opened from inside another one (or as it closes) takes it over. */
+const returns = new WeakMap<Element, Return>();
+
+/** The return for a dialog or popup opening now: the focused element's, or the one of the dialog the focus is in. */
+export function returnFor(focused: HTMLElement | null): Return {
+  const owner = focused?.closest('[aria-modal="true"]');
+  return (owner && returns.get(owner)) ?? { opener: focused, group: rovingGroup(focused) };
+}
+
+/** Records the return of the modal dialog `el` is in, for whatever opens from inside it. */
+export function keepReturn(el: Element | null, back: Return): void {
+  const modal = el?.closest('[aria-modal="true"]');
+  if (modal) returns.set(modal, back);
+}
+
+/** The return kept for the modal dialog `el` is in, which may have been handed over since it opened. */
+export function keptReturn(el: Element | null, back: Return): Return {
+  const modal = el?.closest('[aria-modal="true"]');
+  return (modal && returns.get(modal)) ?? back;
+}
+
+/** Whether a return has nowhere to go: the focus had been lost when its dialog opened. */
+function lost(back: Return): boolean {
+  const usable = (el: Element | null) => el?.isConnected === true && el !== el.ownerDocument.body;
+  return !usable(back.group) && !usable(back.opener);
+}
+
 /**
  * Where the keyboard goes back to when a dialog or popup closes: the current item of the group its opener was in
  * (the selection may have moved, or the opener been deleted, while it was open), or else the opener itself.
+ * When `closing` is given, the keyboard only goes back if it is still in it or was lost: another dialog that
+ * opened as this one closed keeps the keyboard, and goes back to this one's place when it closes.
  */
-export function focusBack(opener: HTMLElement | null, group: Element | null): void {
+export function focusBack(opener: HTMLElement | null, group: Element | null, closing?: Element | null): void {
+  if (closing) {
+    const active = closing.ownerDocument.activeElement;
+    if (active && active !== closing.ownerDocument.body && !closing.contains(active)) {
+      // A dialog that opened after this one had already let go of the keyboard takes over where it goes back to.
+      const other = active.closest('[aria-modal="true"]');
+      const theirs = other && returns.get(other);
+      if (other && (!theirs || lost(theirs))) returns.set(other, { opener, group });
+      return;
+    }
+  }
   const back = group?.isConnected ? rovingCurrent(group) : opener;
   if (back?.isConnected && back !== back.ownerDocument.body) back.focus();
 }

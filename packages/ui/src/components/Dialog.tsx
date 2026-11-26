@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isComposingKey, isSubmitKey, isUndoKey } from '../commands/shortcut.ts';
 import { focusables, trapTab } from './focusTrap.ts';
-import { focusBack, rovingGroup } from './roving.ts';
+import { focusBack, keepReturn, keptReturn, returnFor } from './roving.ts';
 
 /**
  * The one modal dialog: labelled by its title, Escape and a click on the backdrop close it, ⌘Enter (Ctrl+Enter)
@@ -28,11 +28,11 @@ export function Dialog(props: {
   const ref = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  // Taken while rendering: the body's own effects run first and may already have moved focus inside.
-  const [previous] = useState(() => document.activeElement as HTMLElement | null);
-  // When the opener was an item of a list or menu, the keyboard goes back to that group's current item: the
-  // selection may have moved, or the item been deleted, while the dialog was open.
-  const [group] = useState(() => rovingGroup(previous));
+  // Taken while rendering: the body's own effects run first and may already have moved focus inside. When the
+  // opener was an item of a list or menu, the keyboard goes back to that group's current item: the selection may
+  // have moved, or the item been deleted, while the dialog was open. A dialog opened from another dialog sends
+  // the keyboard where that one would have: its opener is gone by the time it closes.
+  const [back] = useState(() => returnFor(document.activeElement as HTMLElement | null));
   const gone = useRef(props.onGone);
   gone.current = props.onGone;
   // A layout effect, so its clean-up is in place as soon as the dialog shows, not only after the next frame.
@@ -50,10 +50,12 @@ export function Dialog(props: {
   }, []);
   useEffect(() => {
     const root = ref.current;
+    keepReturn(root, back);
     const first = root && (root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0]);
     if (!root?.contains(document.activeElement)) first?.focus();
     return () => {
-      focusBack(previous, group);
+      const to = keptReturn(root, back);
+      focusBack(to.opener, to.group, root);
     };
   }, []);
   return (

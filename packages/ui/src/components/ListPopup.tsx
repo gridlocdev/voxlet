@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { isComposingKey } from '../commands/shortcut.ts';
-import { focusBack, rovingGroup } from './roving.ts';
+import { focusBack, keepReturn, keptReturn, returnFor } from './roving.ts';
 
 /**
  * Where a key moves the highlight in a list of `count` items: ↓ and Tab go down, ↑ and Shift+Tab go up,
@@ -38,14 +38,16 @@ export function ListPopup(props: {
   const list = useRef<HTMLUListElement>(null);
   // Focus as the field appears, not a frame later: keys typed straight after ⌘K would go elsewhere.
   useLayoutEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const group = rovingGroup(previous);
+    const back = returnFor(document.activeElement as HTMLElement | null);
+    keepReturn(input.current, back);
     input.current?.focus();
     return () => {
       // Back where it was, unless the command picked has already moved the keyboard (Go to Today: the list).
       const now = document.activeElement;
       const moved = now !== null && now !== document.body && now !== input.current;
-      if (!moved) focusBack(previous, group);
+      if (moved) return;
+      const to = keptReturn(input.current, back);
+      focusBack(to.opener, to.group);
     };
   }, []);
   useEffect(() => {

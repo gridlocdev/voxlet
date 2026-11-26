@@ -1,7 +1,16 @@
 // Keyboard focus in the browser build (PRD §21): the app draws one focus ring from its own state, never the
 // browser's, and the keyboard follows the selection. Fixture memos only.
 import type { Page } from '@playwright/test';
-import { expect, openApp, putMemos, runCommand, selectedRow, test, watchErrors } from './fixtures.ts';
+import {
+  commandMenu,
+  expect,
+  openApp,
+  putMemos,
+  runCommand,
+  selectedRow,
+  test,
+  watchErrors,
+} from './fixtures.ts';
 
 const MEMOS = [
   { title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 2 },
@@ -172,6 +181,29 @@ test.describe('Keyboard focus', () => {
     await expect(rows(page)).toHaveCount(3);
     await rows(page).first().focus();
     await focusOnSelection(page, /Groceries/);
+    expect(errors).toEqual([]);
+  });
+  test('a dialog that opens as another closes keeps the keyboard, and Escape closes it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await memo(page, /Song idea/).click();
+    await runCommand(page, 'Settings');
+    await expect(
+      page.getByRole('radiogroup', { name: 'Appearance' }).locator('[aria-checked=true]'),
+    ).toBeFocused();
+    // Escape and ⌘K in one go, so Settings closes and the command menu opens in the same update.
+    await page.evaluate((mac) => {
+      const key = (target: EventTarget, init: KeyboardEventInit) =>
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      key(document.activeElement ?? document.body, { key: 'Escape', code: 'Escape' });
+      key(document.activeElement ?? document.body, { key: 'k', code: 'KeyK', metaKey: mac, ctrlKey: !mac });
+    }, process.platform === 'darwin');
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+    await expect(commandMenu(page).getByRole('combobox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(commandMenu(page)).toBeHidden();
+    await focusOnSelection(page, /Song idea/);
     expect(errors).toEqual([]);
   });
 });
