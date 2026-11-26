@@ -276,11 +276,14 @@
 .vx-memo[aria-selected='true'] {
   background: var(--vx-accent-soft);
 }
-/* The keyboard is on the selected row whenever it is in the list, so the ring is drawn from the selection. */
+/*
+ * The keyboard is on the selected row whenever it is in the list, so the ring is drawn from the selection. As
+ * with every other control, it shows only while the keyboard is in use: a click selects without a ring.
+ */
 .vx-memo:focus-visible {
   outline: none;
 }
-.vx-memos:focus-within .vx-memo[aria-selected='true'] {
+.vx-memos:has(:focus-visible) .vx-memo[aria-selected='true'] {
   outline: 2px solid var(--vx-focus);
   outline-offset: -2px;
 }

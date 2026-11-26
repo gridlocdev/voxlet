@@ -323,9 +323,13 @@ kbd {
   align-items: flex-start;
   padding-top: 12vh;
 }
-/* The box itself takes focus only from a click on its empty space, which keeps the keyboard inside it. */
-.vx-dialog:focus-visible {
-  outline: none;
+/*
+ * The box itself takes focus from a click on its empty space, which keeps the keyboard inside it. It then wears the
+ * ring, so the keyboard is never somewhere you can't see.
+ */
+.vx-dialog:focus {
+  outline: 2px solid var(--vx-focus);
+  outline-offset: 2px;
 }
 .vx-dialog {
   width: 440px;
@@ -545,12 +549,19 @@ kbd {
   font: inherit;
   text-align: left;
 }
-/* The highlighted item is the menu's state; the pointer and the keys move the same highlight. */
+/*
+ * The highlighted item is the menu's state; the pointer and the keys move the same highlight. While the keyboard
+ * is in use it also wears the ring, as the selected row of a list does.
+ */
 .vx-menu-item:focus-visible {
   outline: none;
 }
 .vx-menu-item.vx-current {
   background: var(--vx-accent-soft);
+}
+.vx-menu:has(:focus-visible) .vx-menu-item.vx-current {
+  outline: 2px solid var(--vx-focus);
+  outline-offset: -2px;
 }
 .vx-menu-item:disabled {
   opacity: 0.45;

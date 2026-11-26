@@ -34,7 +34,7 @@ The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders a
 
 ## Keyboard focus
 
-The keyboard is always somewhere you can see: one ring in the accent colour marks it, in light and dark, and the browser's own focus ring never shows. In the memo list the selected row is the list's one **Tab** stop, and the ring moves with the selection, whether you use the arrows, click, undo or run a command. Menus and the **Appearance** choice in Settings work the same way with the arrow keys. When a dialog or menu closes, the keyboard goes back to the selected row, even if the selection changed while it was open.
+The keyboard is always somewhere you can see: one ring in the accent colour marks it, in light and dark, and the browser's own focus ring never shows. In the memo list the selected row is the list's one **Tab** stop, and the keyboard moves with the selection, whether you use the arrows, click, undo or run a command. The ring shows while you use the keyboard; a click selects without one. The sidebar's places, menus and the **Appearance** choice in Settings work the same way: one **Tab** stop, and the arrow keys move the choice. A menu's highlighted item wears the ring too, and so does a dialog when you click its empty space. When a dialog or menu closes, the keyboard goes back to the selected row, even if the selection changed while it was open.
 
 ## Memo folders in the browser
 

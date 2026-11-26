@@ -1,4 +1,4 @@
-import { Icon, after, type CommandCatalog } from '@voxlet/ui';
+import { Icon, after, rovingStep, type CommandCatalog } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
 import { focusList } from './listFocus.ts';
 import { ALL, UNFILED, folderView, type View } from './sidebar.ts';
@@ -49,6 +49,16 @@ function FolderField({ app, name }: { readonly app: AppController; readonly name
   );
 }
 
+/**
+ * The current place's ref: when ↑ or ↓ shows another place, the keyboard moves with it. Only from inside the
+ * places: showing a view from the list, a menu or ⌘K leaves the keyboard where it is.
+ */
+function stayWithPlace(button: HTMLButtonElement | null): void {
+  const active = button?.ownerDocument.activeElement;
+  if (button && active !== button && button.closest('[data-roving]')?.contains(active ?? null))
+    button.focus();
+}
+
 /** One place in the sidebar; a folder (or Unfiled) takes memo rows dropped on it. */
 function Place(props: {
   readonly app: AppController;
@@ -91,6 +101,8 @@ function Place(props: {
           type="button"
           class="vx-place-button"
           aria-current={current ? 'true' : undefined}
+          tabIndex={current ? 0 : -1}
+          ref={current ? stayWithPlace : null}
           onClick={() => app.sidebar.show(view)}
           onDblClick={() => view.kind === 'folder' && !app.readOnly.peek() && app.sidebar.startRename()}
         >
@@ -109,9 +121,22 @@ export function Sidebar({ app, catalog }: { readonly app: AppController; readonl
   if (!library) return null;
   const memos = app.memos.value;
   const inFolder = (folder: string) => memos.filter((m) => m.folder === folder).length;
+  const views = [ALL, UNFILED, ...library.folders.value.map(folderView)];
+  const at = views.findIndex((v) => sameView(v, app.sidebar.view.value));
   return (
     <nav class="vx-sidebar" aria-label="Folders">
-      <ul class="vx-places">
+      <ul
+        class="vx-places"
+        data-roving
+        // One Tab stop, like the list: the arrows show the place above or below, and the keyboard follows.
+        onKeyDown={(e) => {
+          if (!(e.target instanceof HTMLButtonElement)) return;
+          const next = rovingStep(e.key, at, views.length, false);
+          if (next === null) return;
+          e.preventDefault();
+          app.sidebar.show(views[next]!);
+        }}
+      >
         <Place app={app} view={ALL} label="All Recordings" icon="list" count={memos.length} />
         <Place app={app} view={UNFILED} label="Unfiled" icon="square" count={inFolder('')} dropInto="" />
         {library.folders.value.map((f) => (

@@ -66,15 +66,19 @@ async function tabThrough(page: Page, limit: number): Promise<string[]> {
   return seen;
 }
 
-/** The selected row has the keyboard and the only ring in the list. */
-async function focusOnSelection(page: Page, title: RegExp): Promise<void> {
+/** How many of these elements wear a solid ring. */
+const ringed = (items: ReturnType<typeof rows>) =>
+  items.evaluateAll((els) => els.filter((e) => getComputedStyle(e).outlineStyle === 'solid').length);
+
+/**
+ * The selected row has the keyboard, and the only ring in the list while the keyboard is in use (`ring`); after a
+ * click it has none, as no other control shows one after a click.
+ */
+async function focusOnSelection(page: Page, title: RegExp, ring = true): Promise<void> {
   await expect(selectedRow(page)).toHaveCount(1);
   await expect(selectedRow(page)).toContainText(title);
   await expect(selectedRow(page)).toBeFocused();
-  const ringed = await rows(page).evaluateAll(
-    (els) => els.filter((e) => getComputedStyle(e).outlineStyle === 'solid').length,
-  );
-  expect(ringed).toBe(1);
+  expect(await ringed(rows(page))).toBe(ring ? 1 : 0);
 }
 
 test.describe('Keyboard focus', () => {
@@ -106,7 +110,7 @@ test.describe('Keyboard focus', () => {
     await page.keyboard.press('ArrowUp');
     await focusOnSelection(page, /Song idea/);
     await memo(page, /Groceries/).click();
-    await focusOnSelection(page, /Groceries/);
+    await focusOnSelection(page, /Groceries/, false);
 
     await memo(page, /Song idea/).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'Memo' });
@@ -170,7 +174,7 @@ test.describe('Keyboard focus', () => {
     await memo(page, /Song idea/).click({ button: 'right' });
     await page.getByRole('menu', { name: 'Memo' }).getByRole('menuitem', { name: 'Delete' }).click();
     await expect(rows(page)).toHaveCount(2);
-    await focusOnSelection(page, /Café plans/);
+    await focusOnSelection(page, /Café plans/, false);
     await page.keyboard.press('ControlOrMeta+KeyZ');
     await expect(rows(page)).toHaveCount(3);
     await page.keyboard.press('ArrowDown');
@@ -204,6 +208,66 @@ test.describe('Keyboard focus', () => {
     await page.keyboard.press('Escape');
     await expect(commandMenu(page)).toBeHidden();
     await focusOnSelection(page, /Song idea/);
+    expect(errors).toEqual([]);
+  });
+
+  test('the sidebar places are one Tab stop, and ↑ ↓ show the place above or below', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyN');
+    await page.getByRole('textbox', { name: 'Folder name' }).fill('Work');
+    await page.keyboard.press('Enter');
+    const places = page.getByRole('navigation', { name: 'Folders' }).locator('.vx-places');
+    const current = places.locator('[aria-current=true]');
+    await places.getByRole('button', { name: /^All Recordings/ }).click();
+    await expect(places.locator('[tabindex="0"]')).toHaveCount(1);
+    await expect(current).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(current).toContainText('Unfiled');
+    await expect(current).toBeFocused();
+    expect(await focusShown(page)).toMatchObject({ shown: true, browserRing: false });
+    await page.keyboard.press('End');
+    await expect(current).toContainText('Work');
+    await expect(current).toBeFocused();
+    await expect(rows(page)).toHaveCount(0);
+    await page.keyboard.press('Home');
+    await expect(current).toContainText('All Recordings');
+    await expect(rows(page)).toHaveCount(3);
+    // The arrows moved the place, not the memo list behind it.
+    await expect(selectedRow(page)).toHaveCount(0);
+    // Tab leaves the places in one step.
+    await page.keyboard.press('Tab');
+    expect((await focusShown(page)).what).not.toMatch(/Unfiled|Work/);
+    expect(errors).toEqual([]);
+  });
+
+  test('a menu’s current item and the dialog box itself show the ring while they have the keyboard', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await memo(page, /Song idea/).click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: 'Memo' });
+    const items = menu.getByRole('menuitem');
+    // Opened with the mouse: the highlight shows where the keyboard is, without a ring.
+    await expect(menu.locator('.vx-current')).toBeFocused();
+    expect(await ringed(items)).toBe(0);
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.locator('.vx-current')).toBeFocused();
+    expect(await ringed(items)).toBe(1);
+    expect(await focusShown(page)).toMatchObject({ shown: true, browserRing: false });
+    await page.keyboard.press('Escape');
+    await focusOnSelection(page, /Song idea/);
+
+    await runCommand(page, 'Settings');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('heading', { name: 'Settings' }).click();
+    await expect(settings).toBeFocused();
+    expect(await focusShown(page)).toMatchObject({ shown: true, browserRing: false });
+    await page.keyboard.press('Tab');
+    await expect(settings).not.toBeFocused();
     expect(errors).toEqual([]);
   });
 });
