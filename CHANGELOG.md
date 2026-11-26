@@ -8,6 +8,10 @@
 - Each memo's details now say what it was recorded from.
 - **Find out what a key does.** In the **Keyboard Shortcuts** window (**⌘/**), **Press a Shortcut…** shows which command any key you press runs, or that it runs none, without running it. **Esc** or **Stop** ends it.
 
+### Improvements
+
+- **You can always see where the keyboard is.** One focus ring in the accent colour marks it, in light and dark, instead of the browser's own. In the memo list the ring moves with the selection, and after a dialog or menu closes the keyboard is back on the selected row, even if that row changed while it was open. In menus the pointer and the arrow keys move the same highlight, and the **Appearance** choice in Settings takes the arrow keys like any radio group.
+
 ### Bugs fixed
 
 - When the desktop app, the NAS server or the command line all saved the same memo just after one of them had crashed mid-save, two of them could write it at once. Now only one does.

@@ -50,6 +50,7 @@ export {
 export { after, debounce, every, everyFrame, wait } from './schedule.ts';
 export { Dialog } from './components/Dialog.tsx';
 export { focusables, trapIndex, trapTab } from './components/focusTrap.ts';
+export { focusBack, followFocus, rovingCurrent, rovingGroup, rovingStep } from './components/roving.ts';
 export { Icon } from './components/Icon.tsx';
 export { ListPopup, listStep } from './components/ListPopup.tsx';
 export { PopupMenu } from './components/PopupMenu.tsx';

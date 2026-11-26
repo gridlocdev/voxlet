@@ -1,5 +1,6 @@
 import { Icon, after, type CommandCatalog } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
+import { focusList } from './listFocus.ts';
 import { ALL, UNFILED, folderView, type View } from './sidebar.ts';
 import { tip } from './Toolbar.tsx';
 
@@ -17,9 +18,7 @@ function FolderField({ app, name }: { readonly app: AppController; readonly name
     done = true;
     if (value === null) app.sidebar.cancelRename();
     else void app.sidebar.finishRename(value);
-    (
-      document.querySelector<HTMLElement>('.vx-memos') ?? document.querySelector<HTMLElement>('.vx-search')
-    )?.focus();
+    if (!focusList()) document.querySelector<HTMLElement>('.vx-search')?.focus();
   };
   return (
     <input
@@ -172,10 +171,10 @@ export function SearchBox({ app }: { readonly app: AppController }) {
             e.stopPropagation();
             app.sidebar.query.value = '';
             // The list comes back on the next render when nothing matched.
-            after(0, () => document.querySelector<HTMLElement>('.vx-memos')?.focus());
+            after(0, focusList);
           } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
             e.preventDefault();
-            document.querySelector<HTMLElement>('.vx-memos')?.focus();
+            focusList();
           }
         }}
       />

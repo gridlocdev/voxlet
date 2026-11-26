@@ -9,8 +9,7 @@ export function keyFocus(el: Element | null): KeyFocus {
   if (el.closest('select')) return 'choice';
   if (el.closest('input, textarea, [contenteditable=""], [contenteditable="true"]')) return 'text';
   // A button keeps focus after a click, but Space should still play: only a button reached by keyboard takes it.
-  if (el.closest('button, a, [role=button], [role=menuitem], [role=option]'))
-    return focusVisible(el) ? 'control' : 'list';
+  if (el.closest('button, a, [role=button], [role=menuitem]')) return focusVisible(el) ? 'control' : 'list';
   return 'list';
 }
 

@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isComposingKey, isSubmitKey, isUndoKey } from '../commands/shortcut.ts';
-import { trapTab } from './focusTrap.ts';
+import { focusables, trapTab } from './focusTrap.ts';
+import { focusBack, rovingGroup } from './roving.ts';
 
 /**
  * The one modal dialog: labelled by its title, Escape and a click on the backdrop close it, ⌘Enter (Ctrl+Enter)
@@ -29,6 +30,9 @@ export function Dialog(props: {
   const titleId = useId();
   // Taken while rendering: the body's own effects run first and may already have moved focus inside.
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
+  // When the opener was an item of a list or menu, the keyboard goes back to that group's current item: the
+  // selection may have moved, or the item been deleted, while the dialog was open.
+  const [group] = useState(() => rovingGroup(previous));
   const gone = useRef(props.onGone);
   gone.current = props.onGone;
   // A layout effect, so its clean-up is in place as soon as the dialog shows, not only after the next frame.
@@ -46,12 +50,10 @@ export function Dialog(props: {
   }, []);
   useEffect(() => {
     const root = ref.current;
-    const first =
-      root?.querySelector<HTMLElement>('[data-autofocus]') ??
-      root?.querySelector<HTMLElement>('input, select, textarea, button');
+    const first = root && (root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0]);
     if (!root?.contains(document.activeElement)) first?.focus();
     return () => {
-      if (previous?.isConnected && previous !== document.body) previous.focus();
+      focusBack(previous, group);
     };
   }, []);
   return (

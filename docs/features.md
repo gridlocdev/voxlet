@@ -32,6 +32,10 @@ The sidebar (**⇧⌘S** hides it) lists All Recordings, Unfiled, your folders a
 
 **⌘K** finds and runs any command by name. **⌘/** shows every shortcut; in that window, **Press a Shortcut…** tells you which command a key runs (or that it runs none) without running it, until you press **Esc** or **Stop**. **⌘,** opens Settings: the theme, the microphone and its processing.
 
+## Keyboard focus
+
+The keyboard is always somewhere you can see: one ring in the accent colour marks it, in light and dark, and the browser's own focus ring never shows. In the memo list the selected row is the list's one **Tab** stop, and the ring moves with the selection, whether you use the arrows, click, undo or run a command. Menus and the **Appearance** choice in Settings work the same way with the arrow keys. When a dialog or menu closes, the keyboard goes back to the selected row, even if the selection changed while it was open.
+
 ## Memo folders in the browser
 
 In a browser, Voxlet keeps memos in the browser's own storage until you pick a folder. **Open Memo Folder** (**⌘O**) opens a folder on disk: in Chrome and Edge you can record and edit there as usual. Firefox and Safari can only read a folder you pick, so Voxlet opens it read-only: you can list, play, skip, change the speed and search its memos, and every command that would change it is off, with the reason shown in ⌘K and on the record button. You pick the folder again on each visit. **Use Memos in This Browser** goes back to the browser's own storage. To record into a folder from Firefox or Safari, use the desktop app or the NAS server.

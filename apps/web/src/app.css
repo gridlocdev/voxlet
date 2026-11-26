@@ -199,7 +199,6 @@
   background: var(--vx-hover);
 }
 .vx-place-button:focus-visible {
-  outline: 2px solid var(--vx-accent);
   outline-offset: -2px;
 }
 .vx-place-label {
@@ -263,9 +262,6 @@
   justify-content: center;
   color: var(--vx-text-3);
 }
-.vx-memos {
-  outline: none;
-}
 .vx-memo {
   display: flex;
   align-items: center;
@@ -280,8 +276,13 @@
 .vx-memo[aria-selected='true'] {
   background: var(--vx-accent-soft);
 }
-.vx-memos:focus-visible .vx-memo[aria-selected='true'] {
-  box-shadow: inset 3px 0 0 var(--vx-accent);
+/* The keyboard is on the selected row whenever it is in the list, so the ring is drawn from the selection. */
+.vx-memo:focus-visible {
+  outline: none;
+}
+.vx-memos:focus-within .vx-memo[aria-selected='true'] {
+  outline: 2px solid var(--vx-focus);
+  outline-offset: -2px;
 }
 .vx-memo-text {
   flex: 1;
@@ -411,8 +412,12 @@
   opacity: 0;
   cursor: pointer;
 }
-.vx-scrubber:has(input:focus-visible) {
-  outline: 2px solid var(--vx-accent);
+/* The scrubber's input is invisible, so the ring goes round the scrubber; the trim handles ring their thumbs. */
+.vx-scrubber input:focus-visible {
+  outline: none;
+}
+.vx-scrubber:has(input:not(.vx-trim-handle):focus-visible) {
+  outline: 2px solid var(--vx-focus);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -597,7 +602,12 @@
   cursor: ew-resize;
 }
 .vx-trim-handle:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--vx-text);
+  outline: 2px solid var(--vx-focus);
+  outline-offset: 2px;
+}
+.vx-trim-handle:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--vx-focus);
+  outline-offset: 2px;
 }
 .vx-trim-actions {
   display: flex;

@@ -1,7 +1,8 @@
 import { formatDuration, formatListDate, type Memo } from '@voxlet/core';
-import { useRef, useState } from 'preact/hooks';
-import { LIVE_BARS, PopupMenu, type CommandCatalog } from '@voxlet/ui';
+import { useState } from 'preact/hooks';
+import { LIVE_BARS, PopupMenu, followFocus, type CommandCatalog } from '@voxlet/ui';
 import type { AppController } from './controller.ts';
+import { focusList } from './listFocus.ts';
 import { memoRowId } from './rowId.ts';
 import { MEMO_DRAG } from './SidebarPane.tsx';
 import { Bars, Waveform } from './Waveform.tsx';
@@ -26,9 +27,13 @@ const ROW_MENU = [
   'edit.delete',
 ] as const;
 
-/** Keeps the selected row on screen as ↑ and ↓ move it: Preact calls this when the row becomes the selected one. */
+/**
+ * Keeps the selected row on screen as ↑ and ↓ move it, and the keyboard on it: Preact calls this when the row
+ * becomes the selected one.
+ */
 function reveal(row: HTMLElement | null): void {
   row?.scrollIntoView({ block: 'nearest' });
+  followFocus(row);
 }
 
 /** Double-clicking a title edits it (§8.1); elsewhere on the row it plays. */
@@ -46,7 +51,7 @@ function TitleField({ app, title }: { readonly app: AppController; readonly titl
     done = true;
     if (value === null) app.edits.cancelRename();
     else void app.edits.finishRename(value);
-    document.querySelector<HTMLElement>('.vx-memos')?.focus();
+    focusList();
   };
   return (
     <input
@@ -110,7 +115,10 @@ function emptyText(app: AppController): string {
   return 'No recordings. Press ⌘N to record.';
 }
 
-/** The memo list (PRD §6.2): newest first, one focus stop, the selection moved by ↑ and ↓. */
+/**
+ * The memo list (PRD §6.2): newest first, one focus stop, the selection moved by ↑ and ↓. The selected row is
+ * the list's one Tab stop and the keyboard follows the selection; with none selected, the first row is.
+ */
 export function MemoList({
   app,
   catalog,
@@ -119,9 +127,9 @@ export function MemoList({
   readonly catalog: CommandCatalog;
 }) {
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
-  const listbox = useRef<HTMLDivElement>(null);
   const memos = app.sidebar.visible.value;
   const selected = app.selected.value;
+  const shown = memos.some((m) => m.key === selected);
   const renaming = app.edits.renaming.value;
   const now = new Date(app.now.value);
   if (!app.library.value) return <main class="vx-list vx-list-empty" />;
@@ -135,15 +143,8 @@ export function MemoList({
   return (
     <main class="vx-list">
       <LiveRow app={app} />
-      <div
-        ref={listbox}
-        role="listbox"
-        tabIndex={0}
-        aria-label="Recordings"
-        aria-activedescendant={selected ? memoRowId(selected) : undefined}
-        class="vx-memos"
-      >
-        {memos.map((m) => {
+      <div role="listbox" aria-label="Recordings" class="vx-memos" data-roving>
+        {memos.map((m, i) => {
           const problem = PROBLEMS[m.status];
           return (
             <div
@@ -151,14 +152,19 @@ export function MemoList({
               id={memoRowId(m.key)}
               role="option"
               aria-selected={m.key === selected}
+              tabIndex={(shown ? m.key === selected : i === 0) ? 0 : -1}
               ref={m.key === selected ? reveal : null}
               class="vx-memo"
+              // Tabbing into a list with nothing selected selects the row the keyboard lands on.
+              onFocus={() => {
+                if (!shown) void app.select(m.key);
+              }}
               onClick={() => void app.select(m.key)}
               onDblClick={() => void app.playPause()}
               onContextMenu={(e) => {
                 e.preventDefault();
                 const at = { x: e.clientX, y: e.clientY };
-                listbox.current?.focus();
+                e.currentTarget.focus();
                 void app.select(m.key).then(() => setMenu(at));
               }}
               draggable={m.status === 'ok' && m.key !== renaming && !app.readOnly.value}
@@ -199,7 +205,7 @@ export function MemoList({
           onClose={() => {
             setMenu(null);
             // The keyboard goes back to the list; a command that opens a field or dialog takes it after.
-            listbox.current?.focus();
+            focusList();
           }}
         />
       )}

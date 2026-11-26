@@ -40,6 +40,9 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** The memo list's selected row: while the keyboard is in the list, it has the focus. */
+export const selectedRow = (page: Page) => page.locator('.vx-memos [role=option][aria-selected=true]');
+
 /** The ⌘K menu: a dialog named "Command menu" holding a combobox, with an option for each entry. */
 export const commandMenu = (page: Page) => page.getByRole('dialog', { name: 'Command menu' });
 

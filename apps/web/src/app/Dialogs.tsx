@@ -5,6 +5,8 @@ import {
   ListPopup,
   THEMES,
   filterEntries,
+  followFocus,
+  rovingStep,
   type CommandCatalog,
   type Leftover,
   type MenuEntry,
@@ -303,13 +305,27 @@ function SettingsDialog({ app }: { readonly app: AppController }) {
     >
       <div class="vx-field">
         <span id="vx-theme-label">Appearance</span>
-        <div class="vx-segmented" role="radiogroup" aria-labelledby="vx-theme-label">
+        <div
+          class="vx-segmented"
+          role="radiogroup"
+          aria-labelledby="vx-theme-label"
+          data-roving
+          // One Tab stop; the arrows choose, as in any radio group, and the keyboard follows the choice.
+          onKeyDown={(e) => {
+            const next = rovingStep(e.key, THEMES.indexOf(s.theme), THEMES.length, true);
+            if (next === null) return;
+            e.preventDefault();
+            app.setTheme(THEMES[next]!);
+          }}
+        >
           {THEMES.map((t) => (
             <button
               key={t}
               type="button"
               role="radio"
               aria-checked={s.theme === t}
+              tabIndex={s.theme === t ? 0 : -1}
+              ref={s.theme === t ? followFocus : null}
               onClick={() => app.setTheme(t)}
             >
               {THEME_TITLES[t]}

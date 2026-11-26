@@ -19,6 +19,8 @@
   --vx-accent: var(--vx-accent-light);
   --vx-accent-soft: color-mix(in srgb, var(--vx-accent) 14%, transparent);
   --vx-accent-text: #ffffff;
+  /* The one keyboard focus colour; with the accent, it follows the theme. */
+  --vx-focus: var(--vx-accent);
   --vx-record: #e5484d;
   --vx-danger: #d13438;
   --vx-shadow: 0 12px 36px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -141,9 +143,19 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/*
+ * Focus is drawn by the app, never the browser's own ring: one 2px ring in the focus colour. Plain controls show it
+ * when reached by keyboard; items of a list or menu (inside [data-roving]) show it from the app's state instead.
+ */
+:focus {
+  outline: none;
+}
 :focus-visible {
-  outline: 2px solid var(--vx-accent);
+  outline: 2px solid var(--vx-focus);
   outline-offset: 1px;
+}
+::-moz-focus-inner {
+  border: 0;
 }
 kbd {
   display: inline-block;
@@ -311,7 +323,8 @@ kbd {
   align-items: flex-start;
   padding-top: 12vh;
 }
-.vx-dialog:focus {
+/* The box itself takes focus only from a click on its empty space, which keeps the keyboard inside it. */
+.vx-dialog:focus-visible {
   outline: none;
 }
 .vx-dialog {
@@ -400,7 +413,10 @@ kbd {
   border-bottom: 1px solid var(--vx-line);
   background: none;
   font-size: 15px;
-  outline: none;
+}
+.vx-palette input:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px 8px 0 0;
 }
 .vx-palette ul {
   list-style: none;
@@ -529,9 +545,11 @@ kbd {
   font: inherit;
   text-align: left;
 }
-.vx-menu-item:focus-visible,
-.vx-menu-item:hover:not(:disabled) {
+/* The highlighted item is the menu's state; the pointer and the keys move the same highlight. */
+.vx-menu-item:focus-visible {
   outline: none;
+}
+.vx-menu-item.vx-current {
   background: var(--vx-accent-soft);
 }
 .vx-menu-item:disabled {

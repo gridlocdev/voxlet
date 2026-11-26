@@ -1,6 +1,7 @@
 import { TRIM_MIN_MS, formatDuration, type Memo } from '@voxlet/core';
 import type { AppController } from './controller.ts';
 import type { TrimRange } from './edits.ts';
+import { focusList } from './listFocus.ts';
 import { Waveform } from './Waveform.tsx';
 
 /**
@@ -16,7 +17,7 @@ function focusOnce(el: HTMLInputElement | null): void {
 }
 
 /** The keyboard goes back to the memo list when the view closes. */
-const toList = (): void => document.querySelector<HTMLElement>('.vx-memos')?.focus();
+const toList = (): void => void focusList();
 
 export function TrimView({
   app,

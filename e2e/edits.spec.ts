@@ -1,6 +1,6 @@
 // Rename in place, delete with Undo, and Recently Deleted in the browser build (PRD §8, §9, §13), on fixture memos.
 import type { Page } from '@playwright/test';
-import { expect, openApp, putMemos, test, watchErrors } from './fixtures.ts';
+import { expect, openApp, putMemos, selectedRow, test, watchErrors } from './fixtures.ts';
 
 const MEMOS = [
   { title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 4 },
@@ -19,7 +19,7 @@ test.describe('Editing memos', () => {
     await field.fill('Shopping list');
     await page.keyboard.press('Enter');
     await expect(memo(page, /Shopping list/)).toBeVisible();
-    await expect(page.locator('.vx-memos')).toBeFocused();
+    await expect(selectedRow(page)).toBeFocused();
 
     await page.keyboard.press('Enter');
     await page.getByRole('textbox', { name: 'Title' }).fill('Never mind');
@@ -39,7 +39,7 @@ test.describe('Editing memos', () => {
     await expect(memo(page, /Song idea/)).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
-    await expect(page.locator('.vx-memos')).toBeFocused();
+    await expect(selectedRow(page)).toBeFocused();
 
     await memo(page, /Song idea/).click({ button: 'right' });
     await menu.getByRole('menuitem', { name: 'Rename' }).click();

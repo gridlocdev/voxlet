@@ -1,6 +1,15 @@
 // Recording, the memo list and playback in the browser build (PRD §5, §6), on a fake microphone that plays a
 // generated tone and on generated fixture memos. The real microphone is never used.
-import { expect, openApp, privateNames, privateText, putMemos, test, watchErrors } from './fixtures.ts';
+import {
+  expect,
+  openApp,
+  privateNames,
+  privateText,
+  putMemos,
+  selectedRow,
+  test,
+  watchErrors,
+} from './fixtures.ts';
 
 const MEMOS = [
   { title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 4 },
@@ -134,7 +143,7 @@ test.describe('Playback', () => {
     await putMemos(page, MEMOS);
     await page.getByText('Groceries').click();
     const speed = page.getByRole('combobox', { name: 'Speed' });
-    await page.locator('.vx-memos').focus();
+    await selectedRow(page).focus();
     await page.keyboard.press('BracketRight');
     await expect(speed).toHaveValue('1.25');
     await page.reload();
@@ -151,7 +160,7 @@ test.describe('Playback', () => {
     await page.getByText('Long pause').click();
     const toggle = page.getByRole('button', { name: 'Skip Silence' });
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await page.locator('.vx-memos').focus();
+    await selectedRow(page).focus();
     await page.keyboard.press('ControlOrMeta+Shift+KeyK');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Space');
@@ -166,7 +175,7 @@ test.describe('Playback', () => {
     await expect(page.locator('.vx-rec-time')).toHaveText('0:02', { timeout: 5000 });
     await page.keyboard.press('ControlOrMeta+KeyN');
     await expect(page.locator('.vx-status')).toContainText('Saved');
-    await page.locator('.vx-memos').focus();
+    await selectedRow(page).focus();
     await page.keyboard.press('Space');
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
     await expect(page.locator('.vx-player-error')).toHaveCount(0);

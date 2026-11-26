@@ -1,5 +1,14 @@
 // The command menu, the Keyboard Shortcuts window and Settings (PRD §16, §17).
-import { commandMenu, expect, openApp, putMemos, runCommand, test, watchErrors } from './fixtures.ts';
+import {
+  commandMenu,
+  expect,
+  openApp,
+  putMemos,
+  runCommand,
+  selectedRow,
+  test,
+  watchErrors,
+} from './fixtures.ts';
 
 test.describe('Command menu and shortcuts', () => {
   test('starts with no errors in the console', async ({ page }) => {
@@ -29,14 +38,14 @@ test.describe('Command menu and shortcuts', () => {
     await openApp(page);
     await putMemos(page, [{ title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 4 }]);
     await page.getByRole('option', { name: /Groceries/ }).click();
-    await expect(page.locator('.vx-memos')).toBeFocused();
+    await expect(selectedRow(page)).toBeFocused();
     await runCommand(page, 'Settings');
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await expect(settings).toBeVisible();
     await expect(settings.locator(':focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(settings).toBeHidden();
-    await expect(page.locator('.vx-memos')).toBeFocused();
+    await expect(selectedRow(page)).toBeFocused();
   });
 
   test('the Appearance choice in Settings is only as wide as its buttons', async ({ page }) => {

@@ -1,6 +1,6 @@
 // Folders in the sidebar and search over the list in the browser build (PRD §6.1, §11, §16), on fixture memos.
 import type { Page } from '@playwright/test';
-import { expect, openApp, putMemos, runCommand, test, watchErrors } from './fixtures.ts';
+import { expect, openApp, putMemos, runCommand, selectedRow, test, watchErrors } from './fixtures.ts';
 
 const MEMOS = [
   { title: 'Groceries', created: '2026-11-17T09:15:00Z', seconds: 2 },
@@ -103,7 +103,7 @@ test.describe('Folders and search', () => {
     await page.keyboard.press('Escape');
     await expect(search).toHaveValue('');
     await expect(rows(page)).toHaveCount(3);
-    await expect(page.locator('.vx-memos')).toBeFocused();
+    await expect(selectedRow(page)).toBeFocused();
 
     await page.keyboard.press('ControlOrMeta+Shift+KeyS');
     await expect(sidebar(page)).toHaveCount(0);
