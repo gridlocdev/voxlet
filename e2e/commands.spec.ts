@@ -43,6 +43,8 @@ test.describe('Command menu and shortcuts', () => {
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await expect(settings).toBeVisible();
     await expect(settings.locator(':focus')).toHaveCount(1);
+    // whisper runs only in the desktop app, so the browser has no tool paths to set.
+    await expect(settings.getByLabel('whisper-cli')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(settings).toBeHidden();
     await expect(selectedRow(page)).toBeFocused();

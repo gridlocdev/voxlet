@@ -134,6 +134,7 @@ function start(nas: NasServer | null): void {
         });
   app = new AppController({
     transcriber: transcriber(nasStore, nas, () => app!),
+    localTools: !!native,
     settings: localSettings(),
     version: native?.version ?? pkg.version,
     cantRecord: cantRecord(),

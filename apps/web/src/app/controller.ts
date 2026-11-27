@@ -59,6 +59,8 @@ export interface ControllerOptions {
   readonly syncRemote?: (url: string, token: string | null) => SyncRemote;
   /** Where whisper runs (§15): the desktop app or the NAS server. Absent in a plain browser. */
   readonly transcriber?: Transcriber | null;
+  /** The desktop app: whisper-cli, ffmpeg and the model are found on this computer, at paths Settings can set. */
+  readonly localTools?: boolean;
 }
 
 function mimeOf(path: string): string {
@@ -71,6 +73,7 @@ export class AppController {
   readonly locale: string | undefined;
   readonly timeZone: string | undefined;
   readonly folders: FolderChooser | null;
+  readonly localTools: boolean;
   readonly recorder: Recorder;
   readonly player: Player;
 
@@ -130,6 +133,7 @@ export class AppController {
     this.locale = options.locale;
     this.timeZone = options.timeZone;
     this.folders = options.folders ?? null;
+    this.localTools = options.localTools ?? false;
     this.#storage = options.settings;
     this.#now = options.now ?? Date.now;
     this.#listInputs = options.listInputs ?? (() => Promise.resolve([]));

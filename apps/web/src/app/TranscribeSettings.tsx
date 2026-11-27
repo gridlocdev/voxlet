@@ -4,9 +4,9 @@ import type { AppController } from './controller.ts';
 type PathKey = 'whisperCli' | 'ffmpeg' | 'whisperModel';
 
 const PATHS: readonly { readonly key: PathKey; readonly label: string; readonly hint: string }[] = [
-  { key: 'whisperCli', label: 'whisper-cli', hint: 'Found on PATH' },
-  { key: 'ffmpeg', label: 'ffmpeg', hint: 'Found on PATH' },
-  { key: 'whisperModel', label: 'Whisper model', hint: '~/.cache/voxlet/ggml-large-v3-turbo.bin' },
+  { key: 'whisperCli', label: 'whisper-cli', hint: 'Empty: look on PATH' },
+  { key: 'ffmpeg', label: 'ffmpeg', hint: 'Empty: look on PATH' },
+  { key: 'whisperModel', label: 'Whisper model', hint: 'Empty: ~/.cache/voxlet/ggml-large-v3-turbo.bin' },
 ];
 
 /** Settings → Transcription (PRD §15). The tool paths only matter in the desktop app, where whisper runs locally. */
@@ -26,7 +26,7 @@ export function TranscribeSettings({ app }: { readonly app: AppController }) {
           onChange={(e) => app.update({ autoTranscribe: e.currentTarget.checked })}
         />
       </label>
-      {app.folders &&
+      {app.localTools &&
         PATHS.map((p) => (
           <label key={p.key} class="vx-field">
             <span>{p.label}</span>
