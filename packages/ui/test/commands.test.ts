@@ -212,6 +212,21 @@ describe('the command menu', () => {
     expect(ids('nwev')).toEqual(['new']);
     expect(ids('zzz')).toEqual([]);
   });
+
+  it('puts word starts first, and drops matches inside a keyword or scattered letters of a short query', () => {
+    const cmds = [
+      { id: 'undo', title: 'Undo', group: 'Edit', keywords: 'restore back' },
+      { id: 'delfolder', title: 'Delete Folder…', group: 'File' },
+      { id: 'record', title: 'Start Recording', group: 'File' },
+      { id: 'trim', title: 'Trim…', group: 'Edit', keywords: 'cut' },
+      { id: 'transcribe', title: 'Transcribe', group: 'Edit' },
+    ];
+    const found = (q: string) => filterEntries(cmds, q).map((e) => e.id);
+    expect(found('tr')).toEqual(['trim', 'transcribe']);
+    expect(found('rec')).toEqual(['record']);
+    expect(found('back')).toEqual(['undo']);
+    expect(found('dlf')).toEqual(['delfolder']);
+  });
 });
 
 describe('list popups', () => {

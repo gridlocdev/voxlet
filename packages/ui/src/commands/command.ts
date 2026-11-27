@@ -186,8 +186,10 @@ export class CommandCatalog {
 
 /**
  * Command menu search (PRD §12). Spaces don't count, so "newevent" and "new event" both find New Event. Best
- * first: the title starts with the query, then contains it, then the group or keywords contain it (or
- * every typed word appears somewhere), then the title holds the query's letters in order ("nwev").
+ * first: the title starts with the query, then a word of the title does, then the title contains it, then a word
+ * of the group or keywords starts it (or every typed word starts a word somewhere), then the title holds the
+ * query's letters in order ("nwev"). Matches inside a keyword don't count, nor matches inside a title word or
+ * scattered letters for a query under three letters: "tr" finds Trim and Transcribe, not Delete Folder.
  * Within a rank, recent entries lead and the rest keep their order. With nothing typed, recent first.
  */
 export function filterEntries<T extends MenuEntry>(
@@ -204,18 +206,27 @@ export function filterEntries<T extends MenuEntry>(
   const score = (e: T): number => {
     if (!q) return 0;
     const title = compact(e.title);
-    const rest = `${e.group} ${e.keywords ?? ''}`.toLowerCase();
+    const rest = `${e.group} ${e.keywords ?? ''}`;
     if (title.startsWith(q)) return 0;
-    if (title.includes(q)) return 1;
-    if (compact(rest).includes(q) || words.every((w) => `${e.title.toLowerCase()} ${rest}`.includes(w)))
-      return 2;
-    return inOrder(q, title) ? 3 : -1;
+    if (startsAWord(q, e.title)) return 1;
+    if (q.length >= 3 && title.includes(q)) return 2;
+    if (startsAWord(q, rest) || words.every((w) => startsAWord(w, `${e.title} ${rest}`))) return 3;
+    return q.length >= 3 && inOrder(q, title) ? 4 : -1;
   };
   return entries
     .map((e) => ({ e, s: score(e) }))
     .filter(({ s }) => s >= 0)
     .sort((a, b) => a.s - b.s || recentRank(a.e) - recentRank(b.e))
     .map(({ e }) => e);
+}
+
+/** True when `q` (compacted) starts at the start of one of `text`'s words, running on over the words after it. */
+function startsAWord(q: string, text: string): boolean {
+  const words = text
+    .toLowerCase()
+    .split(/[\s\-/]+/)
+    .filter(Boolean);
+  return words.some((_, i) => words.slice(i).join('').startsWith(q));
 }
 
 /** Lower-cased with every space removed: what the command menu compares. */
