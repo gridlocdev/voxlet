@@ -270,4 +270,51 @@ test.describe('Keyboard focus', () => {
     await expect(settings).not.toBeFocused();
     expect(errors).toEqual([]);
   });
+
+  test('with reduced motion, a popup opened from the keyboard gets the keyboard at once and Escape closes it', async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ArrowDown');
+    await focusOnSelection(page, /Groceries/);
+    // Nothing waits for a transition: each popup is visible and focused as soon as it opens.
+    await page.keyboard.press('ControlOrMeta+KeyK');
+    await expect(commandMenu(page).getByRole('combobox')).toBeFocused({ timeout: 500 });
+    // No element transitions at all, not even for a moment: a short one still animates every property, and a
+    // popup whose visibility is still on its way can't take the keyboard.
+    const timed = await page.evaluate(() =>
+      [...document.querySelectorAll('*')]
+        .filter((e) =>
+          getComputedStyle(e)
+            .transitionDuration.split(', ')
+            .some((d) => d !== '0s'),
+        )
+        .map((e) => e.className || e.tagName),
+    );
+    expect(timed).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(commandMenu(page)).toBeHidden({ timeout: 500 });
+    await focusOnSelection(page, /Groceries/);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyM');
+    await expect(page.getByRole('dialog', { name: 'Move to Folder' }).getByRole('combobox')).toBeFocused({
+      timeout: 500,
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Move to Folder' })).toBeHidden({ timeout: 500 });
+    await page.keyboard.press('ControlOrMeta+Comma');
+    await expect(
+      page.getByRole('radiogroup', { name: 'Appearance' }).locator('[aria-checked=true]'),
+    ).toBeFocused({
+      timeout: 500,
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden({ timeout: 500 });
+    await focusOnSelection(page, /Groceries/);
+    // The selection survives every Escape: each one closed its popup instead of reaching the list.
+    await expect(selectedRow(page)).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
 });
