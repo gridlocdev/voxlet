@@ -40,6 +40,10 @@ export function buildCommands(app: AppController): CommandCatalog {
   const inFolder = () => app.sidebar.view.value.kind === 'folder';
   /** Every command that changes the folder is off while it's open read-only, and says why. */
   const readOnly = () => (app.readOnly.value ? 'The folder is open read-only' : null);
+  const notWebm = () => {
+    const path = app.selectedMemo.value?.audioPath;
+    return path && !path.toLowerCase().endsWith('.webm') ? 'Trim works on WebM memos' : null;
+  };
   const hasAudio = () => !!app.player.current.value || !!app.selectedMemo.value?.audioPath;
   const specs: CommandSpec[] = [
     {
@@ -215,7 +219,7 @@ export function buildCommands(app: AppController): CommandCatalog {
       keywords: 'cut shorten crop',
       enabled: () => app.selectedMemo.value?.status === 'ok' && !app.recording.value,
       checked: () => !!app.edits.trim.value,
-      whyDisabled: readOnly,
+      whyDisabled: () => readOnly() ?? notWebm(),
       run: () => app.edits.startTrim(),
     },
     {

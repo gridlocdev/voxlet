@@ -66,10 +66,13 @@ describe('trim (PRD §7)', () => {
     expect(t.catalog.gate!(t.catalog.get('playback.toggle')!)).toBe(true);
   });
 
-  it('says Trim works on WebM memos for other formats', async () => {
+  it('turns Trim off for other formats and says why where it is listed', async () => {
     const t = await makeApp();
     await record(t, 2000);
     await t.app.whenSaved();
+    const trim = t.catalog.get('edit.trim')!;
+    expect(t.catalog.isEnabled(trim)).toBe(false);
+    expect(t.catalog.whyDisabled(trim)).toBe('Trim works on WebM memos');
     t.app.edits.startTrim();
     expect(t.app.edits.trim.value).toBeNull();
     expect(t.app.notice.value?.text).toBe('Trim works on WebM memos.');
