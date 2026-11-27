@@ -40,6 +40,7 @@ export function MoveDialog({ app }: { readonly app: AppController }) {
       count={targets.length}
       onPick={pick}
       onClose={() => app.close()}
+      empty={!query.trim() && folders.length === 0 ? 'No folders yet. Type a name to make one.' : undefined}
     >
       {targets.map((t, i) => (
         <li

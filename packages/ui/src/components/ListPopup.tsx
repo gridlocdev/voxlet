@@ -32,6 +32,8 @@ export function ListPopup(props: {
   readonly count: number;
   readonly onPick: (i: number) => void;
   readonly onClose: () => void;
+  /** What an empty list says; "No matches" unless given. */
+  readonly empty?: string;
   readonly children: ComponentChildren;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -94,7 +96,7 @@ export function ListPopup(props: {
         <ul ref={list} id="vx-palette-list" role="listbox" aria-label={props.label}>
           {props.children}
         </ul>
-        {props.count === 0 && <p class="vx-palette-empty">No matches</p>}
+        {props.count === 0 && <p class="vx-palette-empty">{props.empty ?? 'No matches'}</p>}
       </div>
     </div>
   );
