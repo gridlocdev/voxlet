@@ -166,25 +166,32 @@ function TrashDialog({ app }: { readonly app: AppController }) {
       {items.length === 0 ? (
         <p>Nothing deleted. Deleted memos stay here for 30 days.</p>
       ) : (
-        <ul class="vx-trash-list" aria-label="Deleted recordings">
-          {items.map((item) => (
-            <li key={item.trashBase} class="vx-trash-item">
-              <span class="vx-trash-text">
-                <span class="vx-memo-title">{item.title}</span>
-                <span class="vx-memo-meta">
-                  Deleted {formatListDate(new Date(item.deletedAt), now, app.locale, app.timeZone)}
-                  {item.folder ? ` from ${item.folder}` : ''}
+        <>
+          <p>Deleted memos stay here for 30 days, then go for good.</p>
+          <ul class="vx-trash-list" aria-label="Deleted recordings">
+            {items.map((item) => (
+              <li key={item.trashBase} class="vx-trash-item">
+                <span class="vx-trash-text">
+                  <span class="vx-memo-title">{item.title}</span>
+                  <span class="vx-memo-meta">
+                    Deleted {formatListDate(new Date(item.deletedAt), now, app.locale, app.timeZone)}
+                    {item.folder ? ` from ${item.folder}` : ''}
+                  </span>
                 </span>
-              </span>
-              <button type="button" class="vx-button" onClick={() => void app.edits.recover(item)}>
-                Recover
-              </button>
-              <button type="button" class="vx-button" onClick={() => (app.edits.confirmForever.value = item)}>
-                Delete Now
-              </button>
-            </li>
-          ))}
-        </ul>
+                <button type="button" class="vx-button" onClick={() => void app.edits.recover(item)}>
+                  Recover
+                </button>
+                <button
+                  type="button"
+                  class="vx-button"
+                  onClick={() => (app.edits.confirmForever.value = item)}
+                >
+                  Delete Now
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Dialog>
   );

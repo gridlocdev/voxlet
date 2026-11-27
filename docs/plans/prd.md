@@ -135,7 +135,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ### §6.2 Memo list
 
 - Newest first by `created`. Each row: title, date (`Today 14:32`, `Yesterday`, weekday within 7 days, else `19 Nov 2026`), duration (`m:ss` or `h:mm:ss`), a small waveform from `peaks`, and a mark when a transcript exists.
-- Empty: "No recordings. Press ⌘N to record." (no welcome card).
+- Empty: "No recordings. Press ⌘N to record." (no welcome card). On a touch device with no mouse, "Tap the record button" instead of "Press ⌘N".
 - Arrow keys move the selection; Enter renames; Space plays or pauses.
 
 ### §6.3 Player
@@ -173,7 +173,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 ## §9 Delete and trash
 
 - **Delete** (⌘⌫) moves the memo's files to `.voxlet/trash/` with a `.deleted.json` beside them (original folder, deleted-at). Notice "Deleted <title>." with **Undo**.
-- **Recently Deleted** lists trashed memos with **Recover** and **Delete Now** (asks first: "Delete <title> forever? This can't be undone."). Items older than 30 days are removed on start.
+- **Recently Deleted** lists trashed memos with **Recover** and **Delete Now** (asks first: "Delete <title> forever? This can't be undone."). Items older than 30 days are removed on start, and the window says so above the list.
 - A recovered memo goes back to its folder under its old base name, or `<base> (2)` when that is taken again. Two trashed memos with the same base are kept apart the same way inside the trash.
 - Until the sidebar (§11) lands, Recently Deleted is a dialog opened from ⌘K and the menu bar.
 
@@ -217,7 +217,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 - Found by: the `whisper-cli` and `ffmpeg` paths in Settings, else `PATH`, else `/opt/homebrew/bin` and `/usr/local/bin`. Model: Settings path, else `VOXLET_WHISPER_MODEL`, else `~/.cache/voxlet/ggml-large-v3-turbo.bin`. Missing pieces make **Transcribe** show "Transcription needs whisper-cli, ffmpeg and a model. See docs/guides/transcription.md." Voxlet never downloads a model by itself.
 - **Transcribe** (⌘⇧T, context menu) queues the selected memo. One job at a time per process; the row shows "Transcribing" with dots that go . .. ... while it works, and "40%" after it once `whisper-cli`'s progress output gives one (it reports once per 30 seconds of audio, so a short memo shows no percentage; never "0%"); **Cancel Transcription** stops it. Settings has **Transcribe new recordings automatically**, off by default.
 - Result: `<base>.txt` written, `transcript` added to the `.json` (§3.2). Transcribing again replaces both. **Delete Transcript** removes them (undoable).
-- Browser-only mode (no NAS folder): **Transcribe** is disabled, with "Transcription needs the desktop app or the NAS server."
+- Browser-only mode (no NAS folder): **Transcribe** is disabled, with "Transcription needs the desktop app or the NAS server." Only the desktop app shows the whisper-cli, ffmpeg and model paths in Settings.
 - NAS server: transcription is available when the Docker image is built with `--build-arg WHISPER=1` (adds whisper.cpp and ffmpeg) and a model is mounted at `/models`. The browser client sends `POST /api/memos/<id>/transcribe` and polls its status.
 - 1.0 status: built in the desktop app and the NAS server (`docs/guides/transcription.md`). The desktop's main process runs the tools and hands the text back; the page writes `.txt` first, then the `.json`, with version checks. The server writes them itself, one job at a time, and keeps the last 100 jobs; `DELETE /api/jobs/<id>` cancels. The server takes `VOXLET_WHISPER_CLI`, `VOXLET_FFMPEG` and `VOXLET_WHISPER_MODEL`, and the first `ggml-*.bin` in `/models`. In a browser with no NAS server **Transcribe** stays enabled and says why it can't run, so it's found in ⌘K. The Docker image's `WHISPER` build arg isn't built yet. A transcription under way doesn't hold up closing the window; the desktop stops it on quit.
 
@@ -252,7 +252,7 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - All of these come from one command catalog that feeds the keyboard, ⌘K, context menus, the native menu bar and the Keyboard Shortcuts window.
 - **Press a Shortcut…** in the Keyboard Shortcuts window looks up each key pressed in the catalog instead of running it, and names its command (every command that shares the key, disabled ones too), the wait for a two-key shortcut's second key, or no command. It can never trap the keyboard: Escape is never taken (it ends the mode, and a second Escape closes the window), the **Stop** button ends it, closing the window ends it, 30 seconds without a key ends it (the window says so), and if the lookup throws, the mode ends and the next key reaches the app. Memo rows have a context menu: Play, Rename, Trim…, Move to Folder…, Transcribe, Show in Finder (desktop), Delete.
-- 1.0 status: the row menu is built with Play / Pause, Rename, Trim…, Move to Folder…, Transcribe and Delete; right-clicking a row selects it first. Show in Finder isn't built.
+- 1.0 status: the row menu is built with Play / Pause, Rename, Trim…, Move to Folder…, Transcribe and Delete; right-clicking a row selects it first, and ⇧F10 or the menu key opens it under the selected row. Trim… is off, with "Trim works on WebM memos", for other formats. Show in Finder isn't built.
 
 ## §18 Where the folder lives
 

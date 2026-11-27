@@ -69,10 +69,24 @@ test.describe('Editing memos', () => {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Recently Deleted' });
     await expect(dialog).toContainText('Groceries');
+    await expect(dialog).toContainText('Deleted memos stay here for 30 days, then go for good.');
     await dialog.getByRole('button', { name: 'Recover' }).click();
     await expect(dialog).toContainText('Nothing deleted');
     await page.keyboard.press('Escape');
     await expect(memo(page, /Groceries/)).toBeVisible();
+  });
+
+  test('⇧F10 on a row opens its menu, with the keyboard in it', async ({ page }) => {
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await memo(page, /Groceries/).click();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu', { name: 'Memo' });
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(memo(page, /Groceries/)).toBeFocused();
   });
 
   test('⌘T trims a recording between the handles; ⌘Z puts the audio back', async ({ page }) => {
@@ -112,12 +126,15 @@ test.describe('Editing memos', () => {
     expect(errors).toEqual([]);
   });
 
-  test('other formats say Trim works on WebM memos', async ({ page }) => {
+  test('Trim is off for other formats, and its menu item says why', async ({ page }) => {
     await openApp(page);
     await putMemos(page, MEMOS);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ControlOrMeta+KeyT');
-    await expect(page.locator('.vx-status')).toContainText('Trim works on WebM memos.');
     await expect(page.getByRole('region', { name: 'Trim' })).toHaveCount(0);
+    await page.keyboard.press('Shift+F10');
+    const trim = page.getByRole('menu', { name: 'Memo' }).getByRole('menuitemcheckbox', { name: 'Trim…' });
+    await expect(trim).toBeDisabled();
+    await expect(trim).toHaveAttribute('title', 'Trim works on WebM memos');
   });
 });
