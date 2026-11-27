@@ -53,7 +53,7 @@ export function StatusBar({ app }: { readonly app: AppController }) {
       )}
       {store?.where && (
         <span class="vx-where" title={store.where}>
-          {store.name}
+          Folder: {store.name}
         </span>
       )}
       <div class="vx-live" role="status" aria-live="polite" aria-atomic="true">

@@ -108,7 +108,9 @@ test.describe('Desktop app', () => {
         const errors = watchErrors(window);
         await waitForApp(window);
         await expect(window.getByRole('dialog')).toHaveCount(0);
-        await expect(window.locator('.vx-status .vx-where'), 'the folder is remembered').toHaveText('Voxlet');
+        await expect(window.locator('.vx-status .vx-where'), 'the folder is remembered').toHaveText(
+          'Folder: Voxlet',
+        );
         await window.getByText('Standup notes').click();
         await expect(window.locator('.vx-player-title')).toHaveText('Standup notes');
         await window.keyboard.press('Space');
@@ -408,7 +410,7 @@ test.describe('Desktop app', () => {
       }, folder);
       await window.getByRole('button', { name: 'Choose Folder…' }).click();
       await waitForApp(window);
-      await expect(window.locator('.vx-status .vx-where')).toHaveText('Picked');
+      await expect(window.locator('.vx-status .vx-where')).toHaveText('Folder: Picked');
 
       // The microphone is refused without asking macOS, and Open Privacy Settings opens nothing.
       await window.keyboard.press('ControlOrMeta+KeyN');
