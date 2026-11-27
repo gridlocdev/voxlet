@@ -53,6 +53,8 @@ test.describe('Folders and search', () => {
     await putMemos(page, MEMOS);
     await memo(page, /Groceries/).click();
     await page.keyboard.press('ControlOrMeta+Shift+KeyM');
+    // With no folders yet, the empty picker says so rather than "No matches".
+    await expect(page.locator('.vx-palette-empty')).toHaveText('No folders yet. Type a name to make one.');
     await page.getByRole('combobox', { name: 'Move to folder…' }).fill('Errands');
     await expect(page.getByRole('option', { name: 'New Folder “Errands”' })).toBeVisible();
     await page.keyboard.press('Enter');
@@ -109,5 +111,16 @@ test.describe('Folders and search', () => {
     await expect(sidebar(page)).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+Shift+KeyS');
     await expect(sidebar(page)).toBeVisible();
+  });
+});
+
+test.describe('Folders and search', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test('an empty list on a touch phone points to the record button, not a key', async ({ page }) => {
+    await openApp(page);
+    await expect(page.locator('.vx-list-empty')).toHaveText(
+      'No recordings. Tap the record button to record.',
+    );
   });
 });

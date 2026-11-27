@@ -106,13 +106,25 @@ function LiveRow({ app }: { readonly app: AppController }) {
   );
 }
 
+/** Where a row's menu opens from the keyboard: under the row's title. */
+function below(row: HTMLElement): { readonly x: number; readonly y: number } {
+  const r = row.getBoundingClientRect();
+  return { x: r.left + 16, y: r.bottom };
+}
+
 /** What an empty list says: still reading, nothing matches the search, or nothing here yet. */
 function emptyText(app: AppController): string {
   if (!app.library.value?.loaded.value) return 'Reading the folder…';
   const query = app.sidebar.query.value.trim();
   if (query) return `No recordings match “${query}”.`;
-  if (app.sidebar.view.value.kind !== 'all') return 'No recordings here. Press ⌘N to record one into it.';
-  return 'No recordings. Press ⌘N to record.';
+  const how = touchOnly() ? 'Tap the record button' : 'Press ⌘N';
+  if (app.sidebar.view.value.kind !== 'all') return `No recordings here. ${how} to record one into it.`;
+  return `No recordings. ${how} to record.`;
+}
+
+/** A phone or tablet with no mouse, where a key to press means nothing. */
+function touchOnly(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
 }
 
 /**
@@ -163,8 +175,15 @@ export function MemoList({
               onDblClick={() => void app.playPause()}
               onContextMenu={(e) => {
                 e.preventDefault();
-                const at = { x: e.clientX, y: e.clientY };
+                // A context menu key that the browser turns into this event comes with no pointer place.
+                const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : below(e.currentTarget);
                 e.currentTarget.focus();
+                void app.select(m.key).then(() => setMenu(at));
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+                e.preventDefault();
+                const at = below(e.currentTarget);
                 void app.select(m.key).then(() => setMenu(at));
               }}
               draggable={m.status === 'ok' && m.key !== renaming && !app.readOnly.value}
