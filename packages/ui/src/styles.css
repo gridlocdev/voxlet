@@ -162,9 +162,8 @@ kbd {
   min-width: 1.7em;
   padding: 0 5px;
   border: 1px solid var(--vx-line-strong);
-  border-bottom-width: 2px;
   border-radius: 4px;
-  font: 11px/1.6 var(--vx-font);
+  font: 11px/1.7 var(--vx-font);
   text-align: center;
   color: var(--vx-text-2);
   background: var(--vx-raised);
