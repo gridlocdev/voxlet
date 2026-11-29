@@ -24,13 +24,13 @@ test.describe('Recording', () => {
     await expect(page.getByText('No recordings. Press ⌘N to record.')).toBeVisible();
     await page.keyboard.press('ControlOrMeta+KeyN');
     await expect(page.getByRole('button', { name: 'Stop Recording' })).toBeVisible();
-    await expect(page.locator('.vx-rec-time')).toHaveText('0:02', { timeout: 5000 });
+    await expect(page.getByRole('timer', { name: 'Recording time' })).toHaveText('0:02', { timeout: 5000 });
     // The row at the top draws the microphone's level as it records (§5.1).
-    const live = page.locator('.vx-memo-live');
+    const live = page.getByRole('main').locator('[aria-hidden=true]', { hasText: 'New Recording' });
     await expect(live).toContainText('Recording');
-    await expect(live.locator('.vx-live-wave rect')).not.toHaveCount(0);
+    await expect(live.locator('svg rect')).not.toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+KeyN');
-    await expect(page.locator('.vx-status')).toContainText('Saved “New Recording”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Saved “New Recording”.');
     await expect(live).toHaveCount(0);
     const row = page.getByRole('option', { name: /New Recording/ });
     await expect(row).toHaveAttribute('aria-selected', 'true');
@@ -50,7 +50,7 @@ test.describe('Recording', () => {
   test('pauses and resumes, and the toolbar button stops it', async ({ page }) => {
     await openApp(page);
     await page.getByRole('button', { name: 'New Recording' }).click();
-    await expect(page.locator('.vx-rec-time')).toHaveText('0:01', { timeout: 5000 });
+    await expect(page.getByRole('timer', { name: 'Recording time' })).toHaveText('0:01', { timeout: 5000 });
     await page.keyboard.press('ControlOrMeta+Shift+KeyP');
     await expect(page.getByRole('button', { name: 'Resume Recording' })).toBeVisible();
     await page.keyboard.press('ControlOrMeta+Shift+KeyP');
@@ -64,7 +64,7 @@ test.describe('Recording', () => {
     await page.keyboard.press('ControlOrMeta+KeyN');
     await expect(page.getByRole('button', { name: 'Stop Recording' })).toBeVisible();
     await page.keyboard.press('ControlOrMeta+KeyN');
-    await expect(page.locator('.vx-status')).toContainText('Recording too short.');
+    await expect(page.getByRole('contentinfo')).toContainText('Recording too short.');
     expect(await privateNames(page)).toEqual([]);
   });
 });
@@ -80,7 +80,7 @@ test.describe('The memo list', () => {
     await expect(rows.nth(1)).toContainText('Call back the plumber');
     await expect(rows.nth(1)).toContainText('Yesterday');
     await expect(rows.nth(2)).toContainText('Song idea');
-    await expect(page.locator('.vx-status')).toContainText('3 memos');
+    await expect(page.getByRole('contentinfo')).toContainText('3 memos');
   });
 
   test('↓ and ↑ move the selection and show it in the player', async ({ page }) => {
@@ -90,9 +90,11 @@ test.describe('The memo list', () => {
     await expect(page.getByRole('option', { name: /Groceries/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('option', { name: /plumber/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('.vx-player-title')).toHaveText('Call back the plumber');
+    await expect(page.getByRole('region', { name: 'Player' }).getByRole('heading')).toHaveText(
+      'Call back the plumber',
+    );
     await page.keyboard.press('ArrowUp');
-    await expect(page.locator('.vx-player-title')).toHaveText('Groceries');
+    await expect(page.getByRole('region', { name: 'Player' }).getByRole('heading')).toHaveText('Groceries');
   });
 
   test('↓ keeps the selected memo in view in a long list', async ({ page }) => {
@@ -101,7 +103,7 @@ test.describe('The memo list', () => {
     const many = Array.from({ length: 30 }, (_, i) => ({
       title: `Memo ${String(i + 1).padStart(2, '0')}`,
       created: new Date(Date.UTC(2026, 10, 17, 9, 59 - i)).toISOString(),
-      seconds: 2,
+      seconds: 0.2,
     }));
     await putMemos(page, many);
     await expect(page.getByRole('option')).toHaveCount(30);
@@ -115,7 +117,7 @@ test.describe('The memo list', () => {
     await openApp(page);
     await putMemos(page, MEMOS);
     await page.getByText('Song idea').click();
-    await expect(page.locator('.vx-player-title')).toHaveText('Song idea');
+    await expect(page.getByRole('region', { name: 'Player' }).getByRole('heading')).toHaveText('Song idea');
   });
 });
 
@@ -172,12 +174,12 @@ test.describe('Playback', () => {
   test('a recording plays back', async ({ page }) => {
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+KeyN');
-    await expect(page.locator('.vx-rec-time')).toHaveText('0:02', { timeout: 5000 });
+    await expect(page.getByRole('timer', { name: 'Recording time' })).toHaveText('0:02', { timeout: 5000 });
     await page.keyboard.press('ControlOrMeta+KeyN');
-    await expect(page.locator('.vx-status')).toContainText('Saved');
+    await expect(page.getByRole('contentinfo')).toContainText('Saved');
     await selectedRow(page).focus();
     await page.keyboard.press('Space');
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-    await expect(page.locator('.vx-player-error')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Player' }).getByRole('alert')).toHaveCount(0);
   });
 });

@@ -23,7 +23,7 @@ test.describe('Folders and search', () => {
     await field.fill('Work');
     await page.keyboard.press('Enter');
     await expect(place(page, /^Work/)).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('.vx-list-empty')).toContainText('No recordings here');
+    await expect(page.getByRole('main')).toContainText('No recordings here');
 
     await place(page, /^All Recordings/).click();
     await memo(page, /Groceries/).click();
@@ -32,10 +32,10 @@ test.describe('Folders and search', () => {
     await expect(picker).toBeFocused();
     await page.keyboard.type('wor');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.vx-status')).toContainText('Moved “Groceries” to “Work”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Moved “Groceries” to “Work”.');
 
     await memo(page, /Song idea/).dragTo(place(page, /^Work/));
-    await expect(page.locator('.vx-status')).toContainText('Moved “Song idea” to “Work”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Moved “Song idea” to “Work”.');
     await place(page, /^Work/).click();
     await expect(rows(page)).toHaveCount(2);
     await place(page, /^Unfiled/).click();
@@ -54,11 +54,11 @@ test.describe('Folders and search', () => {
     await memo(page, /Groceries/).click();
     await page.keyboard.press('ControlOrMeta+Shift+KeyM');
     // With no folders yet, the empty picker says so rather than "No matches".
-    await expect(page.locator('.vx-palette-empty')).toHaveText('No folders yet. Type a name to make one.');
+    await expect(page.getByText('No folders yet. Type a name to make one.')).toBeVisible();
     await page.getByRole('combobox', { name: 'Move to folder…' }).fill('Errands');
     await expect(page.getByRole('option', { name: 'New Folder “Errands”' })).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.vx-status')).toContainText('Moved “Groceries” to “Errands”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Moved “Groceries” to “Errands”.');
     await place(page, /^Errands/).click();
     await expect(rows(page)).toHaveCount(1);
     await expect(memo(page, /Groceries/)).toBeVisible();
@@ -75,7 +75,7 @@ test.describe('Folders and search', () => {
     await page.keyboard.press('Enter');
     await place(page, /^All Recordings/).click();
     await memo(page, /Groceries/).dragTo(place(page, /^Work/));
-    await expect(page.locator('.vx-status')).toContainText('Moved “Groceries”');
+    await expect(page.getByRole('contentinfo')).toContainText('Moved “Groceries”');
     await place(page, /^Work/).click();
 
     await runCommand(page, 'Delete Folder');
@@ -87,7 +87,7 @@ test.describe('Folders and search', () => {
     await expect(place(page, /^Work/)).toHaveCount(1);
     await ask.getByRole('button', { name: 'Delete' }).click();
     await expect(place(page, /^Work/)).toHaveCount(0);
-    await expect(page.locator('.vx-status')).toContainText('Deleted “Work”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Deleted “Work”.');
     await expect(rows(page)).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Undo' }).click();
@@ -105,7 +105,7 @@ test.describe('Folders and search', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(memo(page, /Café plans/)).toBeVisible();
     await search.fill('idea zebra');
-    await expect(page.locator('.vx-list-empty')).toContainText('No recordings match “idea zebra”.');
+    await expect(page.getByRole('main')).toContainText('No recordings match “idea zebra”.');
     await page.keyboard.press('Escape');
     await expect(search).toHaveValue('');
     await expect(rows(page)).toHaveCount(3);
@@ -123,8 +123,6 @@ test.describe('Folders and search', () => {
 
   test('an empty list on a touch phone points to the record button, not a key', async ({ page }) => {
     await openApp(page);
-    await expect(page.locator('.vx-list-empty')).toHaveText(
-      'No recordings. Tap the record button to record.',
-    );
+    await expect(page.getByRole('main')).toHaveText('No recordings. Tap the record button to record.');
   });
 });

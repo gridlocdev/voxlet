@@ -55,7 +55,7 @@ test.describe('Editing memos', () => {
     await putMemos(page, MEMOS);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ControlOrMeta+Backspace');
-    await expect(page.locator('.vx-status')).toContainText('Deleted “Groceries”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Deleted “Groceries”.');
     await expect(memo(page, /Groceries/)).toHaveCount(0);
     await expect(memo(page, /Song idea/)).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: 'Undo' }).click();
@@ -93,10 +93,10 @@ test.describe('Editing memos', () => {
     const errors = watchErrors(page);
     await openApp(page);
     await page.keyboard.press('ControlOrMeta+KeyN');
-    await expect(page.locator('.vx-rec-time')).toHaveText('0:03', { timeout: 6000 });
+    await expect(page.getByRole('timer', { name: 'Recording time' })).toHaveText('0:03', { timeout: 6000 });
     await page.keyboard.press('ControlOrMeta+KeyN');
-    await expect(page.locator('.vx-status')).toContainText('Saved “New Recording”.');
-    const length = page.locator('.vx-memo-duration');
+    await expect(page.getByRole('contentinfo')).toContainText('Saved “New Recording”.');
+    const length = page.getByRole('option', { name: /New Recording/ }).getByText(/^0:\d\d$/);
     await expect(length).toHaveText('0:03');
 
     await page.keyboard.press('ControlOrMeta+KeyT');
@@ -105,7 +105,7 @@ test.describe('Editing memos', () => {
     await expect(view.getByRole('slider', { name: 'Start' })).toBeFocused();
     await view.getByRole('slider', { name: 'Start' }).fill('1500');
     await view.getByRole('button', { name: 'Trim' }).click();
-    await expect(page.locator('.vx-status')).toContainText('Trimmed “New Recording”.');
+    await expect(page.getByRole('contentinfo')).toContainText('Trimmed “New Recording”.');
     await expect(view).toHaveCount(0);
     await expect(length).not.toHaveText('0:03');
     const trash = await page.evaluate(async () => {

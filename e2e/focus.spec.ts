@@ -114,7 +114,7 @@ test.describe('Keyboard focus', () => {
 
     await memo(page, /Song idea/).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'Memo' });
-    const current = menu.locator('.vx-current');
+    const current = menu.locator('[tabindex="0"]');
     await expect(current).toHaveCount(1);
     await expect(current).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -155,7 +155,7 @@ test.describe('Keyboard focus', () => {
       await page.keyboard.press('ControlOrMeta+Shift+KeyM');
       await page.keyboard.type('Work');
       await page.keyboard.press('Enter');
-      await expect(page.locator('.vx-status')).toContainText('to “Work”');
+      await expect(page.getByRole('contentinfo')).toContainText('to “Work”');
     }
     await page.getByRole('button', { name: /^Work/ }).click();
     await expect(rows(page)).toHaveCount(2);
@@ -218,7 +218,7 @@ test.describe('Keyboard focus', () => {
     await page.keyboard.press('ControlOrMeta+Shift+KeyN');
     await page.getByRole('textbox', { name: 'Folder name' }).fill('Work');
     await page.keyboard.press('Enter');
-    const places = page.getByRole('navigation', { name: 'Folders' }).locator('.vx-places');
+    const places = page.getByRole('navigation', { name: 'Folders' }).getByRole('list');
     const current = places.locator('[aria-current=true]');
     await places.getByRole('button', { name: /^All Recordings/ }).click();
     await expect(places.locator('[tabindex="0"]')).toHaveCount(1);
@@ -252,10 +252,10 @@ test.describe('Keyboard focus', () => {
     const menu = page.getByRole('menu', { name: 'Memo' });
     const items = menu.getByRole('menuitem');
     // Opened with the mouse: the highlight shows where the keyboard is, without a ring.
-    await expect(menu.locator('.vx-current')).toBeFocused();
+    await expect(menu.locator('[tabindex="0"]')).toBeFocused();
     expect(await ringed(items)).toBe(0);
     await page.keyboard.press('ArrowDown');
-    await expect(menu.locator('.vx-current')).toBeFocused();
+    await expect(menu.locator('[tabindex="0"]')).toBeFocused();
     expect(await ringed(items)).toBe(1);
     expect(await focusShown(page)).toMatchObject({ shown: true, browserRing: false });
     await page.keyboard.press('Escape');

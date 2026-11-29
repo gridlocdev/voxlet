@@ -33,10 +33,13 @@ function processesWith(marker: string): string[] {
   }
 }
 
-/** Closes the app, kills it if it hangs, and checks that none of its processes are left. */
-async function closeApp(app: ElectronApplication, profile: string): Promise<void> {
-  const main = app.process();
-  await Promise.race([app.close(), new Promise((r) => setTimeout(r, 10_000))]);
+/**
+ * Closes the app, kills it if it hangs, and checks that none of its processes are left. Pass `main` when the app may
+ * have exited already: Playwright's handle to it is gone by then.
+ */
+async function closeApp(app: ElectronApplication, profile: string, main = app.process()): Promise<void> {
+  if (main.exitCode === null && main.signalCode === null)
+    await Promise.race([app.close().catch(() => undefined), new Promise((r) => setTimeout(r, 10_000))]);
   if (main.exitCode === null && main.signalCode === null) main.kill('SIGKILL');
   for (const pid of processesWith(profile)) process.kill(Number(pid), 'SIGKILL');
   await expect.poll(() => processesWith(profile), { message: 'no Electron process is left' }).toEqual([]);
@@ -80,7 +83,7 @@ test.describe('Desktop app', () => {
         ).toBe(false);
         // Headless, the microphone is refused without asking macOS, and the app says so.
         await window.keyboard.press('ControlOrMeta+KeyN');
-        await expect(window.locator('.vx-status')).toContainText('Voxlet can’t use the microphone.');
+        await expect(window.getByRole('contentinfo')).toContainText('Voxlet can’t use the microphone.');
         await expect(window.getByRole('button', { name: 'Open Privacy Settings' })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {
@@ -108,11 +111,14 @@ test.describe('Desktop app', () => {
         const errors = watchErrors(window);
         await waitForApp(window);
         await expect(window.getByRole('dialog')).toHaveCount(0);
-        await expect(window.locator('.vx-status .vx-where'), 'the folder is remembered').toHaveText(
-          'Folder: Voxlet',
-        );
+        await expect(
+          window.getByRole('contentinfo').getByText(/^Folder: /),
+          'the folder is remembered',
+        ).toHaveText('Folder: Voxlet');
         await window.getByText('Standup notes').click();
-        await expect(window.locator('.vx-player-title')).toHaveText('Standup notes');
+        await expect(window.getByRole('region', { name: 'Player' }).getByRole('heading')).toHaveText(
+          'Standup notes',
+        );
         await window.keyboard.press('Space');
         await expect(window.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
         expect(errors).toEqual([]);
@@ -138,7 +144,7 @@ test.describe('Desktop app', () => {
         await ask.getByRole('button', { name: 'Save It' }).click();
         await expect(ask).toBeHidden();
         await expect(window.getByRole('option', { name: /New Recording|Standup notes/ })).toHaveCount(2);
-        await expect(window.locator('.vx-status')).toContainText('Saved “New Recording”.');
+        await expect(window.getByRole('contentinfo')).toContainText('Saved “New Recording”.');
         expect(readdirSync(spool)).toEqual([]);
         expect(errors).toEqual([]);
       } finally {
@@ -197,7 +203,7 @@ test.describe('Desktop app', () => {
         await settings.getByLabel('Sync with NAS').fill(`http://127.0.0.1:${port}`);
         await settings.getByLabel('NAS token').focus();
         await window.keyboard.press('Escape');
-        await expect(window.locator('.vx-status .vx-sync')).toHaveText(/^Synced \d\d:\d\d$/, {
+        await expect(window.getByRole('contentinfo').getByText(/^Synced/)).toHaveText(/^Synced \d\d:\d\d$/, {
           timeout: 15_000,
         });
         await expect(window.getByRole('option', { name: /On the NAS/ })).toBeVisible();
@@ -305,7 +311,7 @@ test.describe('Desktop app', () => {
         await window.getByRole('button', { name: 'Use Documents/Voxlet' }).click();
         await waitForApp(window);
         // Record from, beside the record button, is the same choice as in Settings.
-        const recordFrom = window.locator('.vx-toolbar').getByRole('combobox', { name: 'Record from' });
+        const recordFrom = window.getByRole('banner').getByRole('combobox', { name: 'Record from' });
         await recordFrom.selectOption('system');
         await window.keyboard.press('ControlOrMeta+Comma');
         const settings = window.getByRole('dialog', { name: 'Settings' });
@@ -320,9 +326,11 @@ test.describe('Desktop app', () => {
 
         // No microphone is asked for: only the system audio, which headless is a test tone.
         await window.keyboard.press('ControlOrMeta+KeyN');
-        await expect(window.locator('.vx-status')).toContainText(/Recording/);
+        await expect(window.getByRole('contentinfo')).toContainText(/Recording/);
         await expect(recordFrom, 'off while recording').toBeDisabled();
-        await window.waitForTimeout(1500);
+        await expect(window.getByRole('timer', { name: 'Recording time' })).toHaveText('0:02', {
+          timeout: 5000,
+        });
         await window.keyboard.press('ControlOrMeta+KeyN');
         await expect(window.getByRole('option', { name: /New Recording/ })).toBeVisible();
         const meta = readdirSync(folder).find((f) => f.endsWith('.json'))!;
@@ -332,7 +340,7 @@ test.describe('Desktop app', () => {
         };
         expect(saved.source).toBe('system');
         expect(saved.durationMs).toBeGreaterThan(1000);
-        await expect(window.locator('.vx-status')).toContainText('Saved');
+        await expect(window.getByRole('contentinfo')).toContainText('Saved');
         await expect(recordFrom, 'on again once saved').toBeEnabled();
 
         // Refused, as the system would: the window says so and Open Privacy Settings opens nothing.
@@ -384,7 +392,7 @@ test.describe('Desktop app', () => {
         ).toBe(1);
         expect(stderr).toContain(`Voxlet main process: ${crash}: Error: test crash`);
       } finally {
-        await closeApp(app, profile);
+        await closeApp(app, profile, main);
       }
     });
 
@@ -411,7 +419,7 @@ test.describe('Desktop app', () => {
       }, folder);
       await window.getByRole('button', { name: 'Choose Folder…' }).click();
       await waitForApp(window);
-      await expect(window.locator('.vx-status .vx-where')).toHaveText('Folder: Picked');
+      await expect(window.getByRole('contentinfo').getByText(/^Folder: /)).toHaveText('Folder: Picked');
 
       // The microphone is refused without asking macOS, and Open Privacy Settings opens nothing.
       await window.keyboard.press('ControlOrMeta+KeyN');

@@ -102,7 +102,11 @@ export function PlayerBar({
           ))}
         </select>
       </div>
-      {player.error.value && <p class="vx-player-error">{player.error.value}</p>}
+      {player.error.value && (
+        <p class="vx-player-error" role="alert">
+          {player.error.value}
+        </p>
+      )}
       <Transcript app={app} memo={memo} />
     </section>
   );

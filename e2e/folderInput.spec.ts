@@ -45,9 +45,9 @@ test.describe('Memo folders in the browser', () => {
     await runCommand(page, 'Open Memo Folder');
     await (await chooser).setFiles(FOLDER);
 
-    await expect(page.locator('.vx-folder-name')).toHaveText('Family Memos');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Family Memos');
     await expect(rows(page)).toHaveCount(2);
-    await expect(page.locator('.vx-status')).toContainText('open read-only');
+    await expect(page.getByRole('contentinfo')).toContainText('open read-only');
     const record = page.getByRole('button', { name: 'New Recording' });
     await expect(record).toBeDisabled();
     await expect(record).toHaveAttribute('title', /read-only/);
@@ -65,13 +65,13 @@ test.describe('Memo folders in the browser', () => {
     await expect(rename).toHaveAttribute('aria-disabled', 'true');
     await expect(rename).toContainText('The folder is open read-only');
     await page.keyboard.press('Escape');
-    await rows(page).filter({ hasText: 'Lake walk' }).locator('.vx-memo-title').dblclick();
+    await rows(page).filter({ hasText: 'Lake walk' }).getByText('Lake walk').dblclick();
     await expect(page.getByRole('textbox', { name: 'Title' })).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+Backspace');
     await expect(rows(page)).toHaveCount(2);
 
     await runCommand(page, 'Use Memos in This Browser');
-    await expect(page.locator('.vx-folder-name')).toHaveText('This browser');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This browser');
     await expect(rows(page)).toHaveCount(1);
     await expect(record).toBeEnabled();
     expect(errors).toEqual([]);

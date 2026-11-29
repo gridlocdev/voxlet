@@ -22,7 +22,11 @@ export async function openApp(page: Page): Promise<void> {
 
 /** The app has drawn and read the folder: the list shows memos or says there are none. */
 export async function waitForApp(page: Page): Promise<void> {
-  await page.locator('.vx-memos, .vx-list-empty p').first().waitFor();
+  await page
+    .getByRole('listbox', { name: 'Recordings' })
+    .or(page.getByRole('main').getByRole('paragraph'))
+    .first()
+    .waitFor();
 }
 
 /** Collect what went wrong on the page: uncaught errors, console errors and failed requests. */
@@ -41,7 +45,8 @@ export function watchErrors(page: Page): string[] {
 }
 
 /** The memo list's selected row: while the keyboard is in the list, it has the focus. */
-export const selectedRow = (page: Page) => page.locator('.vx-memos [role=option][aria-selected=true]');
+export const selectedRow = (page: Page) =>
+  page.getByRole('listbox', { name: 'Recordings' }).getByRole('option', { selected: true });
 
 /** The ⌘K menu: a dialog named "Command menu" holding a combobox, with an option for each entry. */
 export const commandMenu = (page: Page) => page.getByRole('dialog', { name: 'Command menu' });

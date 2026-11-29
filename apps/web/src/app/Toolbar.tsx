@@ -51,7 +51,7 @@ export function Toolbar({ app, catalog }: { readonly app: AppController; readonl
       {app.recorder.systemAudio && <RecordFromSelect app={app} toolbar />}
       {recording && (
         <>
-          <span class="vx-rec-time" aria-hidden="true">
+          <span class="vx-rec-time" role="timer" aria-label="Recording time">
             {formatDuration(app.recorder.elapsedMs.value)}
           </span>
           <span class="vx-level" aria-hidden="true">
