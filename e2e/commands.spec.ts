@@ -158,3 +158,18 @@ test.describe('Command menu and shortcuts', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 });
+
+test.describe('Command menu and shortcuts', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test('on a phone, every Settings control stays inside the dialog', async ({ page }) => {
+    await openApp(page);
+    await runCommand(page, 'Settings');
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    const edge = (await dialog.boundingBox())!;
+    for (const control of await dialog.locator('select, input, .vx-segmented').all()) {
+      const box = (await control.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(edge.x + edge.width);
+    }
+  });
+});

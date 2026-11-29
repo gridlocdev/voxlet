@@ -399,9 +399,27 @@ kbd {
   justify-self: start;
   margin: 0;
 }
+/* Text fields take the column, so a path or its placeholder shows whole. */
+.vx-field input:not([type='checkbox']) {
+  justify-self: stretch;
+  min-width: 0;
+}
 /* A grid cell stretches its item; the choice keeps to its buttons' width. */
 .vx-field > .vx-segmented {
   justify-self: start;
+}
+/* On a narrow screen each label stands above its control, so nothing runs past the dialog's edge. */
+@media (max-width: 560px) {
+  .vx-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .vx-field > span {
+    text-align: left;
+  }
+  .vx-field select {
+    max-width: 100%;
+  }
 }
 
 /* Command menu */
