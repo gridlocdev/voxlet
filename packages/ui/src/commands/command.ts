@@ -62,6 +62,8 @@ export interface MenuEntry {
   readonly title: string;
   readonly group: string;
   readonly keywords?: string;
+  /** A sentence on what it does; matched last, and only for a query of three letters or more. */
+  readonly description?: string;
 }
 
 export const MAX_RECENT = 5;
@@ -188,8 +190,9 @@ export class CommandCatalog {
  * Command menu search (PRD §12). Spaces don't count, so "newevent" and "new event" both find New Event. Best
  * first: the title starts with the query, then a word of the title does, then the title contains it, then a word
  * of the group or keywords starts it (or every typed word starts a word somewhere), then the title holds the
- * query's letters in order ("nwev"). Matches inside a keyword don't count, nor matches inside a title word or
- * scattered letters for a query under three letters: "tr" finds Trim and Transcribe, not Delete Folder.
+ * query's letters in order ("nwev"), then every typed word starts a word of the description. Matches inside a
+ * keyword don't count, and a query under three letters matches neither inside a title word, nor by scattered
+ * letters, nor in the description: "tr" finds Trim and Transcribe, not Undo or Delete Folder.
  * Within a rank, recent entries lead and the rest keep their order. With nothing typed, recent first.
  */
 export function filterEntries<T extends MenuEntry>(
@@ -211,7 +214,9 @@ export function filterEntries<T extends MenuEntry>(
     if (startsAWord(q, e.title)) return 1;
     if (q.length >= 3 && title.includes(q)) return 2;
     if (startsAWord(q, rest) || words.every((w) => startsAWord(w, `${e.title} ${rest}`))) return 3;
-    return q.length >= 3 && inOrder(q, title) ? 4 : -1;
+    if (q.length < 3) return -1;
+    if (inOrder(q, title)) return 4;
+    return e.description && words.every((w) => startsAWord(w, e.description!)) ? 5 : -1;
   };
   return entries
     .map((e) => ({ e, s: score(e) }))

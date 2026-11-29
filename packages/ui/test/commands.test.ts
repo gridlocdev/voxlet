@@ -215,7 +215,13 @@ describe('the command menu', () => {
 
   it('puts word starts first, and drops matches inside a keyword or scattered letters of a short query', () => {
     const cmds = [
-      { id: 'undo', title: 'Undo', group: 'Edit', keywords: 'restore back' },
+      {
+        id: 'undo',
+        title: 'Undo',
+        group: 'Edit',
+        keywords: 'restore back',
+        description: 'Take back the last change: a rename, delete or trim.',
+      },
       { id: 'delfolder', title: 'Delete Folder…', group: 'File' },
       { id: 'record', title: 'Start Recording', group: 'File' },
       { id: 'trim', title: 'Trim…', group: 'Edit', keywords: 'cut' },
@@ -226,6 +232,7 @@ describe('the command menu', () => {
     expect(found('rec')).toEqual(['record']);
     expect(found('back')).toEqual(['undo']);
     expect(found('dlf')).toEqual(['delfolder']);
+    expect(found('take back')).toEqual(['undo']);
   });
 });
 
