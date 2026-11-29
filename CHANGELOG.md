@@ -10,7 +10,7 @@
 
 ### Improvements
 
-- **⌘↩ presses a dialog's main button.** In any dialog, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking its main button does, from any field: **Done** in Settings and Recently Deleted, **Open**, **Delete** and the rest. A button that is greyed out stays that way.
+- **⌘↩ presses a dialog's main button.** In any dialog, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking its main button does, from any field: **Done** in Settings and Recently Deleted, **Open**, **Delete** and the rest. A button that is greyed out stays that way, and ⌘↩ never presses one that deletes.
 - **You can always see where the keyboard is.** One focus ring in the accent colour marks it, in light and dark, instead of the browser's own. In the memo list the ring moves with the selection, and after a dialog or menu closes the keyboard is back on the selected row, even if that row changed while it was open. In menus the pointer and the arrow keys move the same highlight, and the **Appearance** choice in Settings takes the arrow keys like any radio group.
 
 ### Bugs fixed

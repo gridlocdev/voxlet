@@ -81,6 +81,10 @@ test.describe('Folders and search', () => {
     await runCommand(page, 'Delete Folder');
     const ask = page.getByRole('dialog', { name: 'Delete “Work” and its 1 recording?' });
     await expect(ask).toBeVisible();
+    // ⌘↩ never presses a button that deletes.
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(ask).toBeVisible();
+    await expect(place(page, /^Work/)).toHaveCount(1);
     await ask.getByRole('button', { name: 'Delete' }).click();
     await expect(place(page, /^Work/)).toHaveCount(0);
     await expect(page.locator('.vx-status')).toContainText('Deleted “Work”.');

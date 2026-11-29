@@ -57,9 +57,9 @@ In the desktop app, **Record from Microphone**, **Record from System Audio** and
 
 ## Help
 
-| Action                                                            | macOS   | Windows / Linux |
-| ----------------------------------------------------------------- | ------- | --------------- |
-| Command menu                                                      | **⌘K**  | **Ctrl+K**      |
-| Keyboard Shortcuts                                                | **⌘/**  | **Ctrl+/**      |
-| Close a dialog                                                    | **Esc** | **Esc**         |
-| Press a dialog’s main button (Save, Done, Delete…) from any field | **⌘↩**  | **Ctrl+Enter**  |
+| Action                                                                  | macOS   | Windows / Linux |
+| ----------------------------------------------------------------------- | ------- | --------------- |
+| Command menu                                                            | **⌘K**  | **Ctrl+K**      |
+| Keyboard Shortcuts                                                      | **⌘/**  | **Ctrl+/**      |
+| Close a dialog                                                          | **Esc** | **Esc**         |
+| Press a dialog’s main button (Done, Open…; never Delete) from any field | **⌘↩**  | **Ctrl+Enter**  |

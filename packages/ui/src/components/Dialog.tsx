@@ -115,13 +115,14 @@ export function Dialog(props: {
 /**
  * ⌘Enter does what a click on the dialog's main button does: its submit button, else its primary one (a Done that
  * closes a dialog that saves as you go). The focused field lets go first, so a value it saves on blur is kept. A
- * disabled button does nothing, as a click on it would.
+ * disabled button does nothing, as a click on it would, and neither does a destructive one.
  */
 function pressMainButton(form: HTMLFormElement): void {
   const main =
     form.querySelector<HTMLButtonElement>('.vx-dialog-actions button[type="submit"]') ??
     form.querySelector<HTMLButtonElement>('.vx-dialog-actions .vx-button-primary');
-  if (!main || main.disabled) return;
+  // A button that deletes or discards is never pressed from the keyboard this way: it takes a click or Tab.
+  if (!main || main.disabled || main.classList.contains('vx-button-danger')) return;
   const field = form.ownerDocument.activeElement;
   if (field instanceof HTMLElement && field !== main && form.contains(field)) field.blur();
   main.click();
