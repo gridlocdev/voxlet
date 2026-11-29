@@ -18,6 +18,29 @@ test.describe('Command menu and shortcuts', () => {
     expect(errors).toEqual([]);
   });
 
+  test('dropdowns draw their own chevron, with room for it on the right', async ({ page }) => {
+    await openApp(page);
+    await runCommand(page, 'Settings');
+    const look = await page
+      .getByRole('dialog', { name: 'Settings' })
+      .getByRole('combobox')
+      .first()
+      .evaluate((el) => {
+        const css = getComputedStyle(el);
+        return {
+          appearance: css.appearance,
+          chevron: css.backgroundImage.includes('svg'),
+          room:
+            parseFloat(css.paddingRight) -
+            parseFloat(css.backgroundSize) -
+            parseFloat(/[\d.]+px/.exec(css.backgroundPositionX)?.[0] ?? 'NaN'),
+        };
+      });
+    expect(look.appearance).toBe('none');
+    expect(look.chevron).toBe(true);
+    expect(look.room).toBeGreaterThan(0);
+  });
+
   test('the command menu runs a command', async ({ page }) => {
     await openApp(page);
     await runCommand(page, 'Settings');
