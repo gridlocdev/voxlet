@@ -47,6 +47,30 @@ test.describe('Folders and search', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Rename Folder: a double-click in the sidebar or ⌘K renames the folder shown', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyN');
+    await page.getByRole('textbox', { name: 'Folder name' }).fill('Work');
+    await page.keyboard.press('Enter');
+    await expect(place(page, /^Work/)).toHaveAttribute('aria-current', 'true');
+
+    await place(page, /^Work/).dblclick();
+    const field = page.getByRole('textbox', { name: 'Folder name' });
+    await expect(field).toBeFocused();
+    await field.fill('Errands');
+    await page.keyboard.press('Enter');
+    await expect(place(page, /^Errands/)).toHaveAttribute('aria-current', 'true');
+    await expect(place(page, /^Work/)).toHaveCount(0);
+
+    await runCommand(page, 'Rename Folder');
+    await page.getByRole('textbox', { name: 'Folder name' }).fill('Chores');
+    await page.keyboard.press('Enter');
+    await expect(place(page, /^Chores/)).toHaveAttribute('aria-current', 'true');
+    expect(errors).toEqual([]);
+  });
+
   test('Move to Folder… with a new name makes that folder', async ({ page }) => {
     const errors = watchErrors(page);
     await openApp(page);

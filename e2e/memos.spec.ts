@@ -151,6 +151,24 @@ test.describe('Playback', () => {
     await page.reload();
     await page.getByText('Groceries').click();
     await expect(page.getByRole('combobox', { name: 'Speed' })).toHaveValue('1.25');
+    await selectedRow(page).focus();
+    await page.keyboard.press('BracketLeft');
+    await expect(page.getByRole('combobox', { name: 'Speed' })).toHaveValue('1');
+  });
+
+  test('a click on the waveform jumps to that point', async ({ page }) => {
+    await openApp(page);
+    await putMemos(page, MEMOS);
+    await page.getByText('Call back the plumber').click();
+    const position = page.getByRole('slider', { name: 'Position' });
+    await expect(position).toBeEnabled();
+    const box = (await position.boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+    await expect(position).toHaveAttribute('aria-valuetext', /^0:1[4-6] of 0:20$/);
+    await expect(
+      page.getByRole('button', { name: 'Play', exact: true }),
+      'a jump does not start playing',
+    ).toBeVisible();
   });
 
   test('⇧⌘K turns on Skip Silence, which jumps over a long quiet stretch', async ({ page }) => {

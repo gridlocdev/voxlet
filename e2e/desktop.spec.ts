@@ -45,6 +45,25 @@ async function closeApp(app: ElectronApplication, profile: string, main = app.pr
   await expect.poll(() => processesWith(profile), { message: 'no Electron process is left' }).toEqual([]);
 }
 
+/** The menu bar item with this label, wherever it is, and clicks it when `click` is set; null when there is none. */
+const menuItem = (app: ElectronApplication, label: string, click = false) =>
+  app.evaluate(
+    ({ Menu }, [label, click]) => {
+      const find = (items: readonly Electron.MenuItem[]): Electron.MenuItem | null => {
+        for (const i of items) {
+          if (i.label === label) return i;
+          const inner = i.submenu && find(i.submenu.items);
+          if (inner) return inner;
+        }
+        return null;
+      };
+      const item = find(Menu.getApplicationMenu()?.items ?? []);
+      if (item && click) item.click();
+      return item && { enabled: item.enabled };
+    },
+    [label, click] as const,
+  );
+
 /** What the headless app recorded instead of showing. */
 const suppressed = (app: ElectronApplication) =>
   app.evaluate(
@@ -218,6 +237,11 @@ test.describe('Desktop app', () => {
           '2026-11-16 0905 On the NAS.wav',
         ]);
         expect(existsSync(path.join(folder, '.voxlet', 'sync.json')), 'the base is kept').toBe(true);
+
+        // ⇧⌘Y syncs now, without waiting for the next round.
+        put(nas, '2026-11-16 0910 Later on the NAS', 'Later on the NAS', 'm_20261116T091000Z_00000c');
+        await window.keyboard.press('ControlOrMeta+Shift+KeyY');
+        await expect(window.getByRole('option', { name: /Later on the NAS/ })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {
         await closeApp(app, profile);
@@ -370,6 +394,59 @@ test.describe('Desktop app', () => {
     }
   });
 
+  test('the menu bar runs the page’s commands, and closing the window mid-recording saves it first', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'voxlet-e2e-')));
+    const profile = path.join(temp, 'profile');
+    const folder = path.join(temp, 'Documents', 'Voxlet');
+    try {
+      const app = await electron.launch({
+        cwd: DESKTOP,
+        args: ['out/main.js'],
+        env: {
+          ...process.env,
+          VOXLET_HEADLESS: '1',
+          VOXLET_USER_DATA: profile,
+          VOXLET_DOCUMENTS: path.join(temp, 'Documents'),
+        },
+      });
+      const main = app.process();
+      const exited = new Promise<void>((r) => main.once('exit', () => r()));
+      try {
+        const window = await app.firstWindow();
+        const errors = watchErrors(window);
+        await window.getByRole('button', { name: 'Use Documents/Voxlet' }).click();
+        await waitForApp(window);
+
+        // The page hands its menus to the main process; a click there runs the command in the page.
+        await expect.poll(() => menuItem(app, 'Open Memo Folder…')).toMatchObject({ enabled: true });
+        expect(await menuItem(app, 'Settings…', true)).toMatchObject({ enabled: true });
+        const settings = window.getByRole('dialog', { name: 'Settings' });
+        await expect(settings).toBeVisible();
+        await settings.getByLabel('Record from').selectOption('system');
+        await window.keyboard.press('Escape');
+        await expect(settings).toBeHidden();
+
+        // Closing asks the page first, which saves the recording before the window goes.
+        await window.keyboard.press('ControlOrMeta+KeyN');
+        await expect(window.getByRole('timer', { name: 'Recording time' })).toHaveText('0:01', {
+          timeout: 5000,
+        });
+        expect(errors).toEqual([]);
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+        await Promise.race([exited, new Promise((r) => setTimeout(r, 15_000))]);
+        expect(main.exitCode, 'the app quit once the window had closed').not.toBeNull();
+        const meta = readdirSync(folder).filter((f) => f.endsWith('.json'));
+        expect(meta).toHaveLength(1);
+        const saved = JSON.parse(readFileSync(path.join(folder, meta[0]!), 'utf8')) as { durationMs: number };
+        expect(saved.durationMs).toBeGreaterThan(500);
+      } finally {
+        await closeApp(app, profile, main);
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   for (const crash of ['uncaught exception', 'unhandled rejection'] as const)
     test(`an ${crash} in the main process exits with an error instead of showing Electron's dialog`, async () => {
       const app = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'] });
@@ -420,6 +497,14 @@ test.describe('Desktop app', () => {
       await window.getByRole('button', { name: 'Choose Folder…' }).click();
       await waitForApp(window);
       await expect(window.getByRole('contentinfo').getByText(/^Folder: /)).toHaveText('Folder: Picked');
+      // ⌘O opens another one the same way.
+      const other = path.join(profile, 'Other');
+      mkdirSync(other);
+      await app.evaluate((_e, f) => {
+        (globalThis as { voxletHeadless?: { chooseFolder: string | null } }).voxletHeadless!.chooseFolder = f;
+      }, other);
+      await window.keyboard.press('ControlOrMeta+KeyO');
+      await expect(window.getByRole('contentinfo').getByText(/^Folder: /)).toHaveText('Folder: Other');
 
       // The microphone is refused without asking macOS, and Open Privacy Settings opens nothing.
       await window.keyboard.press('ControlOrMeta+KeyN');
@@ -427,6 +512,7 @@ test.describe('Desktop app', () => {
       await expect
         .poll(() => suppressed(app))
         .toEqual([
+          { kind: 'folder-dialog', detail: 'Open Memo Folder' },
           { kind: 'folder-dialog', detail: 'Open Memo Folder' },
           { kind: 'microphone-prompt', detail: 'refused without asking' },
           { kind: 'open-external', detail: expect.stringContaining('x-apple.systempreferences:') as unknown },

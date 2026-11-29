@@ -9,7 +9,7 @@ const MEMOS = [
 const memo = (page: Page, name: RegExp) => page.getByRole('option', { name });
 
 test.describe('Editing memos', () => {
-  test('Enter renames in place; Escape cancels; ⌘Z undoes', async ({ page }) => {
+  test('Enter renames in place; Escape cancels; ⌘Z undoes and ⇧⌘Z redoes', async ({ page }) => {
     await openApp(page);
     await putMemos(page, MEMOS);
     await page.keyboard.press('ArrowDown');
@@ -28,6 +28,8 @@ test.describe('Editing memos', () => {
 
     await page.keyboard.press('ControlOrMeta+KeyZ');
     await expect(memo(page, /Groceries/)).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Shift+KeyZ');
+    await expect(memo(page, /Shopping list/)).toBeVisible();
   });
 
   test('a row’s right-click menu runs commands on that memo', async ({ page }) => {
