@@ -41,6 +41,18 @@ test.describe('Command menu and shortcuts', () => {
     expect(look.room).toBeGreaterThan(0);
   });
 
+  test('⌘↩ presses a dialog’s main button from any field, and plain ↩ doesn’t', async ({ page }) => {
+    await openApp(page);
+    await runCommand(page, 'Settings');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    const gain = settings.getByRole('checkbox', { name: 'Automatic gain' });
+    await gain.focus();
+    await page.keyboard.press('Enter');
+    await expect(settings).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(settings).toBeHidden();
+  });
+
   test('the command menu runs a command', async ({ page }) => {
     await openApp(page);
     await runCommand(page, 'Settings');

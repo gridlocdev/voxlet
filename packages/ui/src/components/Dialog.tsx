@@ -6,7 +6,8 @@ import { focusBack, keepReturn, keptReturn, returnFor } from './roving.ts';
 
 /**
  * The one modal dialog: labelled by its title, Escape and a click on the backdrop close it, ⌘Enter (Ctrl+Enter)
- * submits it from any field, Tab stays inside it, focus moves in when it opens and goes back where it was when it closes.
+ * presses its main button from any field, Tab stays inside it, focus moves in when it opens and goes back where it
+ * was when it closes.
  */
 export function Dialog(props: {
   readonly title: string;
@@ -80,10 +81,10 @@ export function Dialog(props: {
             e.stopPropagation();
             if (props.onEscape) props.onEscape(e);
             else props.onClose();
-          } else if (props.onSubmit && isSubmitKey(e)) {
+          } else if (isSubmitKey(e)) {
             e.preventDefault();
             e.stopPropagation();
-            ref.current?.requestSubmit();
+            if (ref.current) pressMainButton(ref.current);
           } else if (isUndoKey(e) && !keepsOwnUndo(e.target)) {
             // The browser's own undo would take back typing in a field behind the dialog, and move the keyboard
             // there. A text field in the dialog keeps its undo.
@@ -109,6 +110,21 @@ export function Dialog(props: {
       </div>
     </div>
   );
+}
+
+/**
+ * ⌘Enter does what a click on the dialog's main button does: its submit button, else its primary one (a Done that
+ * closes a dialog that saves as you go). The focused field lets go first, so a value it saves on blur is kept. A
+ * disabled button does nothing, as a click on it would.
+ */
+function pressMainButton(form: HTMLFormElement): void {
+  const main =
+    form.querySelector<HTMLButtonElement>('.vx-dialog-actions button[type="submit"]') ??
+    form.querySelector<HTMLButtonElement>('.vx-dialog-actions .vx-button-primary');
+  if (!main || main.disabled) return;
+  const field = form.ownerDocument.activeElement;
+  if (field instanceof HTMLElement && field !== main && form.contains(field)) field.blur();
+  main.click();
 }
 
 /** Input types that hold typed text, so ⌘Z in them undoes typing. A radio or checkbox has none. */

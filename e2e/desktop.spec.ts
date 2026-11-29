@@ -261,8 +261,9 @@ test.describe('Desktop app', () => {
         await settings.getByLabel('whisper-cli').fill(path.join(fakes, 'whisper-cli'));
         await settings.getByLabel('ffmpeg').fill(path.join(fakes, 'ffmpeg'));
         await settings.getByLabel('Whisper model').fill(path.join(fakes, 'ggml-fake.bin'));
-        await settings.getByLabel('whisper-cli').focus();
-        await window.keyboard.press('Escape');
+        // ⌘↩ presses Done from the field it was typed in, and the field keeps what was typed.
+        await window.keyboard.press('ControlOrMeta+Enter');
+        await expect(settings).toBeHidden();
         await window.getByRole('option', { name: /Errands/ }).click();
         await window.keyboard.press('ControlOrMeta+Shift+KeyT');
         await expect(window.getByRole('region', { name: 'Transcript' })).toContainText(

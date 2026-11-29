@@ -54,8 +54,12 @@ test.describe('NAS server', () => {
     const errors = watchErrors(page);
     await page.goto(URL);
     const prompt = page.getByRole('dialog', { name: /on this server/ });
+    // ⌘↩ presses Open from the field, and does nothing while Open is greyed out.
+    await expect(prompt.getByLabel('The server’s token (VOXLET_TOKEN)')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(prompt).toBeVisible();
     await prompt.getByLabel('The server’s token (VOXLET_TOKEN)').fill(TOKEN);
-    await prompt.getByRole('button', { name: 'Open' }).click();
+    await page.keyboard.press('ControlOrMeta+Enter');
     await waitForApp(page);
     const row = page.getByRole('option', { name: /Call back the plumber/ });
     await expect(row).toBeVisible();
