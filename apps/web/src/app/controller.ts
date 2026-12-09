@@ -297,7 +297,7 @@ export class AppController {
     this.folders?.choose().catch((e: unknown) => this.#couldNotOpen(e));
   }
 
-  /** The default folder: Documents/Voxlet in the desktop app, the browser's own storage in a browser. */
+  /** The default folder: iCloud Drive/Voxlet or Documents/Voxlet on desktop, the browser’s own storage in a browser. */
   useDefaultFolder(): void {
     this.folders?.useDefault().catch((e: unknown) => this.#couldNotOpen(e));
   }

@@ -66,7 +66,7 @@ export class Folders {
     return null;
   }
 
-  /** Opens `folder`, making it if needed (the first-start offer of ~/Documents/Voxlet), and remembers it. */
+  /** Opens `folder`, making it if needed (the first-start offer of iCloud Drive/Voxlet or Documents/Voxlet), and remembers it. */
   async open(folder: string): Promise<FolderInfo> {
     const abs = path.resolve(folder);
     await mkdir(abs, { recursive: true });

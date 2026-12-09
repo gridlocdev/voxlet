@@ -99,6 +99,7 @@ function desktopFolders(bridge: VoxletNative, app: () => AppController): Desktop
     },
     choose: async () => open(await bridge.folder.choose()),
     useDefault: async () => open(await bridge.folder.useDefault()),
+    defaultParent: bridge.folder.defaultParent ?? 'Documents',
   };
 }
 

@@ -18,6 +18,8 @@ export interface FolderChooser {
   useDefault(): Promise<void>;
   /** The browser, where the default is the memos kept in the browser's own storage (PRD §18). */
   readonly inBrowser?: boolean;
+  /** The desktop app: the folder useDefault makes Voxlet in, iCloud Drive or Documents (PRD §18). */
+  readonly defaultParent?: 'iCloud Drive' | 'Documents';
 }
 
 /** The desktop app has no folder yet (first start), or the last one is gone (PRD §18). */

@@ -9,6 +9,7 @@ const arg = (name: string) =>
 const version = arg('voxlet-version');
 const chrome = arg('voxlet-chrome') === 'unified' ? 'unified' : 'native';
 const systemAudio = arg('voxlet-system-audio') === '1';
+const defaultParent = arg('voxlet-default-parent') === 'icloud' ? 'iCloud Drive' : 'Documents';
 
 contextBridge.exposeInMainWorld('voxletNative', {
   version,
@@ -31,6 +32,7 @@ contextBridge.exposeInMainWorld('voxletNative', {
     current: () => ipcRenderer.invoke('voxlet:folder-current'),
     choose: () => ipcRenderer.invoke('voxlet:folder-choose'),
     useDefault: () => ipcRenderer.invoke('voxlet:folder-use-default'),
+    defaultParent,
   },
   onSuspend: (fn: () => void) => ipcRenderer.on('voxlet:suspend', () => fn()),
   onFullScreen: (fn: (full: boolean) => void) =>

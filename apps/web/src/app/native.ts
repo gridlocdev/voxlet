@@ -29,8 +29,10 @@ export interface VoxletNative {
     current(): Promise<NativeFolder | null>;
     /** Asks for a folder; null when the user cancelled. */
     choose(): Promise<NativeFolder | null>;
-    /** Opens Documents/Voxlet, making it. */
+    /** Opens the Voxlet folder in `defaultParent`, making it. */
     useDefault(): Promise<NativeFolder | null>;
+    /** Where useDefault makes the folder: the root of iCloud Drive on a Mac that has it, else Documents. */
+    readonly defaultParent?: 'iCloud Drive' | 'Documents';
   };
   /** The computer is going to sleep. */
   onSuspend(fn: () => void): void;

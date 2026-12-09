@@ -56,6 +56,7 @@ export function Dialogs({ app, catalog }: { readonly app: AppController; readonl
  * folder the user can see, so it asks which before showing any. Escape leaves the dialog up.
  */
 function FolderPromptDialog({ app, prompt }: { readonly app: AppController; readonly prompt: FolderPrompt }) {
+  const parent = app.folders?.defaultParent ?? 'Documents';
   return (
     <Dialog
       title={prompt.missing ? 'The memo folder is missing' : 'Where should Voxlet keep memos?'}
@@ -67,7 +68,7 @@ function FolderPromptDialog({ app, prompt }: { readonly app: AppController; read
             Choose Folder…
           </button>
           <button type="submit" class="vx-button vx-button-primary" data-autofocus>
-            Use Documents/Voxlet
+            Use {parent}/Voxlet
           </button>
         </>
       }
@@ -80,7 +81,7 @@ function FolderPromptDialog({ app, prompt }: { readonly app: AppController; read
       ) : (
         <p>
           Each memo is an audio file with a small .json file beside it, in a folder you choose, so other apps
-          and backups can read them. Voxlet makes the Voxlet folder in Documents if you use it.
+          and backups can read them. Voxlet makes the Voxlet folder in {parent} if you use it.
         </p>
       )}
     </Dialog>

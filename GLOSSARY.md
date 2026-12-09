@@ -10,6 +10,8 @@ Voxlet records voice memos and keeps each **Memo** as plain files in a **Memo fo
 
 **Memo folder**: The folder the user picks, holding every **Memo** directly or in one level of **Folders**. The "root" in the spec and the code. _Avoid_: library, vault, notebook
 
+**Default folder**: The **Memo folder** the desktop app's first start offers to make: Voxlet at the root of iCloud Drive on a Mac with iCloud Drive, Voxlet in Documents elsewhere. _Avoid_: home folder, library
+
 **Folder**: One subfolder of the **Memo folder**, shown in the sidebar. _Avoid_: category, album, tag
 
 **Unfiled**: The **Memos** directly in the **Memo folder**, in no **Folder**. _Avoid_: root (in the interface), inbox

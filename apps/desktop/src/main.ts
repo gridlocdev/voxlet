@@ -20,7 +20,7 @@ import {
   shell,
   systemPreferences,
 } from 'electron';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { release, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -38,7 +38,7 @@ import {
 import { editMenuTemplate, toTemplate, withStandardMenus } from './menu.ts';
 import { nasFetch } from './nas.ts';
 import { Transcriptions, transcribeProblem, whisperSettings } from './transcribe.ts';
-import { appFile, dataPaths, isAppUrl } from './paths.ts';
+import { appFile, dataPaths, defaultParent, isAppUrl } from './paths.ts';
 import { MIC_PRIVACY_URL, allowPermission, isOurs, micDecision, type MicStatus } from './permissions.ts';
 import {
   SYSTEM_AUDIO_PRIVACY_URL,
@@ -123,6 +123,14 @@ if (paths.temp) {
 }
 if (paths.userData) app.setPath('userData', paths.userData);
 if (paths.documents) app.setPath('documents', paths.documents);
+/** Where Use iCloud Drive/Voxlet or Use Documents/Voxlet makes the folder (PRD §18). Checks always get Documents. */
+const defaultHome = defaultParent({
+  platform: process.platform,
+  home: app.getPath('home'),
+  documents: app.getPath('documents'),
+  overridden: paths.documents !== null,
+  exists: (dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false,
+});
 const windowFile = path.join(app.getPath('userData'), 'window-state.json');
 /** VOXLET_FOLDER opens that folder for this run without remembering it (automated checks). */
 const folders = new Folders(
@@ -184,6 +192,7 @@ function createWindow(): BrowserWindow {
         `--voxlet-version=${app.getVersion()}`,
         `--voxlet-chrome=${unified ? 'unified' : 'native'}`,
         `--voxlet-system-audio=${systemAudio ? '1' : '0'}`,
+        `--voxlet-default-parent=${defaultHome.label === 'iCloud Drive' ? 'icloud' : 'documents'}`,
       ],
     },
   });
@@ -365,7 +374,7 @@ function registerIpc(): void {
     if (trusted(e) && process.platform === 'darwin') openExternal(MIC_PRIVACY_URL);
   });
   ipcMain.handle(Channels.folderUseDefault, (e) =>
-    trusted(e) ? folders.open(path.join(app.getPath('documents'), 'Voxlet')) : null,
+    trusted(e) ? folders.open(path.join(defaultHome.path, 'Voxlet')) : null,
   );
 }
 

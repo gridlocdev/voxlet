@@ -24,7 +24,7 @@ Open [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/). Memos stay in 
 
 ```bash
 just setup     # install dependencies
-just desktop   # the desktop app, keeping memos in a folder (Documents/Voxlet by default)
+just desktop   # the desktop app, keeping memos in a folder (iCloud Drive/Voxlet on a Mac with iCloud Drive, Documents/Voxlet otherwise)
 just web       # the browser version on http://localhost:5173, keeping memos in that browser's own storage
 ```
 
@@ -42,6 +42,6 @@ Then start it with `compose.example.yaml` as a guide. The server keeps memos in 
 
 ## First run
 
-The desktop app offers `Documents/Voxlet` as its memo folder the first time it starts; **Open Memo Folder…** (**⌘O**) picks another. Press **⌘N** to record. macOS asks once for the microphone. The memo appears at the top of the list as an audio file and a `.json` file in the folder, named by its date, time and title. Settings live with the app on each device, not in the folder.
+The desktop app offers `iCloud Drive/Voxlet` as its memo folder the first time it starts on a Mac with iCloud Drive turned on, and `Documents/Voxlet` elsewhere; **Open Memo Folder…** (**⌘O**) picks another. Press **⌘N** to record. macOS asks once for the microphone. The memo appears at the top of the list as an audio file and a `.json` file in the folder, named by its date, time and title. Settings live with the app on each device, not in the folder.
 
 To record what the computer plays (a video, or the other side of a call), choose it in the **Record from…** dropdown beside the record button (or **Record from** in Settings): **System Audio** or **Microphone + System Audio**. This needs macOS 14.2 or later, or Windows. macOS asks once for permission to record system audio; if you said no, **Open Privacy Settings** in the notice takes you to the place to change it. For calls, use headphones, so the microphone doesn't also pick up the speakers.

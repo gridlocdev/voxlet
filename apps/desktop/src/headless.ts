@@ -13,7 +13,7 @@ export function isHeadless(argv: readonly string[], env: NodeJS.ProcessEnv): boo
 
 /**
  * Headless, the app's own files go to a throwaway folder unless the run names one, and the Documents folder it
- * offers is inside that folder, so a check never writes into the owner's Documents.
+ * offers is inside that folder, so a check never writes into the owner's Documents or iCloud Drive.
  */
 export function headlessPaths(
   paths: DataPaths,

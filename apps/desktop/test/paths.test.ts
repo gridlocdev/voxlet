@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appFile, dataPaths, isAppUrl } from '../src/index.ts';
+import { appFile, dataPaths, defaultParent, iCloudDrive, isAppUrl } from '../src/index.ts';
 
 describe('dataPaths', () => {
   it('moves the app files only when a check asks', () => {
@@ -12,6 +12,57 @@ describe('dataPaths', () => {
       documents: path.resolve('/tmp/docs'),
       folder: path.resolve('cal'),
     });
+  });
+});
+
+describe('defaultParent', () => {
+  const home = '/Users/me';
+  const documents = path.join(home, 'Documents');
+  const icloud = path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+  const asked: string[] = [];
+  const has = (present: boolean) => (dir: string) => {
+    asked.push(dir);
+    return present;
+  };
+
+  it('names the root of iCloud Drive', () => {
+    expect(iCloudDrive(home)).toBe(icloud);
+  });
+
+  it('offers the root of iCloud Drive on a Mac that has it turned on', () => {
+    expect(
+      defaultParent({ platform: 'darwin', home, documents, overridden: false, exists: has(true) }),
+    ).toEqual({
+      path: icloud,
+      label: 'iCloud Drive',
+    });
+  });
+
+  it('offers Documents on a Mac without iCloud Drive', () => {
+    expect(
+      defaultParent({ platform: 'darwin', home, documents, overridden: false, exists: has(false) }),
+    ).toEqual({
+      path: documents,
+      label: 'Documents',
+    });
+  });
+
+  it('offers Documents on Linux and Windows, without looking for iCloud Drive', () => {
+    asked.length = 0;
+    for (const platform of ['linux', 'win32'] as const)
+      expect(defaultParent({ platform, home, documents, overridden: false, exists: has(true) })).toEqual({
+        path: documents,
+        label: 'Documents',
+      });
+    expect(asked).toEqual([]);
+  });
+
+  it('never reaches iCloud Drive when a check moved the Documents folder', () => {
+    asked.length = 0;
+    expect(
+      defaultParent({ platform: 'darwin', home, documents: '/tmp/d', overridden: true, exists: has(true) }),
+    ).toEqual({ path: '/tmp/d', label: 'Documents' });
+    expect(asked).toEqual([]);
   });
 });
 
