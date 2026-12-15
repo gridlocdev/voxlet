@@ -1,0 +1,40 @@
+[package]
+name = "voxlet"
+version = "1.1.0"
+description = "Voxlet desktop app."
+license = "MIT"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+rusty-leveldb = "=4.0.2"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+sha2 = "=0.11.3"
+tauri = { version = "=2.13.1", features = ["macos-private-api"] }
+tauri-plugin-dialog = "=2.9.0"
+tauri-plugin-opener = "=2.7.3"
+tauri-plugin-single-instance = "=2.5.5"
+ureq = "=3.6.0"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSEvent", "NSGraphicsContext", "NSImage", "NSImageRep", "NSResponder", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", features = ["block2", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSString", "NSUserDefaults", "NSUUID", "NSValue"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration"] }
+
+# Small and quick to start: one code unit, link-time optimisation, no symbols.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

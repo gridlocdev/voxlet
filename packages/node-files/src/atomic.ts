@@ -1,5 +1,5 @@
 /**
- * Reading and writing files on disk for the desktop app, the NAS server and the CLI (PRD §3.4). Saves are
+ * Reading and writing files on disk for the NAS server and the CLI (PRD §3.4). Saves are
  * atomic: a temp file, flushed, renamed over the target, then the folder flushed.
  */
 import { createHash, randomBytes } from 'node:crypto';

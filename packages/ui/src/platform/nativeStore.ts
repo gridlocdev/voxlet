@@ -7,7 +7,7 @@ import {
   type WriteOptions,
 } from './store.ts';
 
-/** A call's answer from the desktop app's main process, as plain data (an error's class doesn't cross IPC). */
+/** A call's answer from the desktop app, as plain data (an error's class doesn't cross over). */
 export type NativeResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly code: string; readonly message: string };
@@ -38,7 +38,7 @@ export function unwrap<T>(result: NativeResult<T>, path: string): T {
   }
 }
 
-/** A folder on disk, opened by the desktop app (PRD §3.7). The main process holds the folder; the page names files in it. */
+/** A folder on disk, opened by the desktop app (PRD §3.7). The app holds the folder; the page names files in it. */
 export class NativeStore implements MemoStore {
   readonly kind = 'native' as const;
   readonly isPrivate = false;

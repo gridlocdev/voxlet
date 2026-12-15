@@ -7,8 +7,8 @@ import {
   type RecorderHost,
 } from '@voxlet/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { desktopRecorderHost, type SystemAudioAccess } from '../src/index.ts';
-import { fakeMic, makeApp, record, stubFrames, type TestApp } from './helpers.ts';
+import { desktopRecorderHost, type SoundStream, type SystemAudioAccess } from '../src/index.ts';
+import { FakeTrack, fakeMic, makeApp, record, stubFrames, type TestApp } from './helpers.ts';
 
 const MIC = { deviceId: null, echoCancellation: true, noiseSuppression: true, autoGain: true };
 
@@ -80,13 +80,13 @@ describe('Recorder: system audio (PRD §5.5)', () => {
   });
 });
 
-describe('desktopRecorderHost (PRD §5.5)', () => {
-  const base = (): RecorderHost => ({
-    ...browserRecorderHost(),
-    makeContext: () => fakeMic().host.makeContext(),
-  });
+const base = (): RecorderHost => ({
+  ...browserRecorderHost(),
+  makeContext: () => fakeMic().host.makeContext(),
+});
 
-  it('turns a refusal from the main process into the refused error', async () => {
+describe('desktopRecorderHost (PRD §5.5)', () => {
+  it('turns the app’s refusal into the refused error', async () => {
     const access: SystemAudioAccess = { allow: () => Promise.resolve('denied'), openSettings: vi.fn() };
     const host = desktopRecorderHost(access, base());
     await expect(host.getSystemAudio!()).rejects.toMatchObject({ refused: true });
@@ -115,6 +115,101 @@ describe('desktopRecorderHost (PRD §5.5)', () => {
     expect(video.stop).toHaveBeenCalled();
     expect(got.getAudioTracks()).toEqual([audio]);
     expect(got.getVideoTracks()).toEqual([]);
+  });
+});
+
+/** The app's sound, handed over piece by piece, and a context that notes what is laid out on its clock. */
+function streamedSound(rate = 1000) {
+  const waiting: ((samples: Float32Array | null) => void)[] = [];
+  const laid: { at: number; left: number[]; right: number[] }[] = [];
+  const track = new FakeTrack();
+  const stream: SoundStream = {
+    start: () => Promise.resolve(rate),
+    read: () => new Promise((resolve) => waiting.push(resolve)),
+    stop: vi.fn(),
+  };
+  const context = {
+    state: 'running',
+    currentTime: 0,
+    close: vi.fn(() => Promise.resolve()),
+    createMediaStreamDestination: () => ({ channelCount: 1, stream: { getAudioTracks: () => [track] } }),
+    createBuffer: (_channels: number, frames: number) => {
+      const sides = [new Float32Array(frames), new Float32Array(frames)];
+      return { getChannelData: (n: number) => sides[n]! };
+    },
+    createBufferSource: () => {
+      const piece = {
+        buffer: null as unknown as { getChannelData(n: number): Float32Array },
+        connect: () => undefined,
+        start: (at: number) =>
+          laid.push({
+            at,
+            left: [...piece.buffer.getChannelData(0)],
+            right: [...piece.buffer.getChannelData(1)],
+          }),
+      };
+      return piece;
+    },
+  };
+  const makeContext = vi.fn(() => context as unknown as AudioContext);
+  const host = desktopRecorderHost(
+    { allow: () => Promise.resolve('granted'), openSettings: vi.fn(), stream },
+    { ...base(), makeContext },
+  );
+  const send = async (samples: Float32Array | null) => {
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting.shift()!(samples);
+    await Promise.resolve();
+  };
+  return { host, stream, context, makeContext, track, laid, send };
+}
+
+describe('sound captured by the app (PRD §5.5)', () => {
+  it('plays it at its own rate, each piece right after the last, left and right apart', async () => {
+    const s = streamedSound();
+    await s.host.getSystemAudio!();
+    expect(s.makeContext).toHaveBeenCalledWith({ sampleRate: 1000 });
+    await s.send(new Float32Array([1, -1, 2, -2]));
+    await s.send(new Float32Array([3, -3]));
+    await vi.waitFor(() => expect(s.laid).toHaveLength(2));
+    expect(s.laid).toEqual([
+      { at: 0.25, left: [1, 2], right: [-1, -2] },
+      { at: 0.252, left: [3], right: [-3] },
+    ]);
+  });
+
+  it('leaves a pause as long as it was while nothing comes', async () => {
+    const s = streamedSound();
+    await s.host.getSystemAudio!();
+    await s.send(new Float32Array([1, 1]));
+    await s.send(new Float32Array(0));
+    s.context.currentTime = 5;
+    await s.send(new Float32Array([2, 2]));
+    await vi.waitFor(() => expect(s.laid.map((p) => p.at)).toEqual([0.25, 5.25]));
+  });
+
+  it('ends its track when the sound ends, which stops the recording', async () => {
+    const s = streamedSound();
+    await s.host.getSystemAudio!();
+    const ended = vi.fn();
+    s.track.addEventListener('ended', ended);
+    await s.send(null);
+    await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce());
+    expect(s.stream.stop).toHaveBeenCalledOnce();
+    expect(s.context.close).toHaveBeenCalledOnce();
+  });
+
+  it('stops the sound once when the recording stops, and says nothing of it', async () => {
+    const s = streamedSound();
+    await s.host.getSystemAudio!();
+    const ended = vi.fn();
+    s.track.addEventListener('ended', ended);
+    s.track.stop();
+    s.track.stop();
+    await s.send(null);
+    expect(s.stream.stop).toHaveBeenCalledOnce();
+    expect(s.context.close).toHaveBeenCalledOnce();
+    expect(ended).not.toHaveBeenCalled();
   });
 });
 

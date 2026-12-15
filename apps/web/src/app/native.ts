@@ -1,4 +1,4 @@
-/** What the desktop app's preload script puts on `window.voxletNative` (PRD §18). */
+/** What the desktop app puts on `window.voxletNative` before the page loads (PRD §18). */
 import type { NativeFiles, NativeMenuItem } from '@voxlet/ui';
 
 /** The memo folder the desktop app has open. `missing`: the one chosen last time is gone. */
@@ -38,9 +38,9 @@ export interface VoxletNative {
   onSuspend(fn: () => void): void;
   /** The window entered or left full screen. */
   onFullScreen(fn: (full: boolean) => void): void;
-  /** A call to the NAS server it syncs with (§12), made by the main process: `/api/` only. */
+  /** A call to the NAS server it syncs with (§12), made by the app: `/api/` only. */
   nasFetch(req: NasRequest): Promise<NasReply>;
-  /** whisper.cpp in the main process (§15). */
+  /** whisper.cpp, run by the app (§15). */
   readonly transcribe: {
     /** Null when the tools are there; else what Transcribe says. */
     check(settings: WhisperPaths): Promise<string | null>;
@@ -56,6 +56,8 @@ export interface VoxletNative {
   readonly mic: {
     /** Asks macOS the first time; true when Voxlet may record. */
     ask(): Promise<boolean>;
+    /** The names of the microphones connected now; null where the web view tells them itself. */
+    names(): Promise<readonly string[] | null>;
     /** Opens System Settings at Privacy & Security › Microphone. */
     openSettings(): void;
   };
@@ -65,13 +67,21 @@ export interface VoxletNative {
 
 /** The desktop app's part in recording system audio (§5.5). */
 export interface SystemAudioAccess {
-  /**
-   * Lets the page's next getDisplayMedia call have the system audio. 'tone': a headless run, which records a test
-   * tone instead; 'denied': it can't be had.
-   */
-  allow(): Promise<'granted' | 'tone' | 'denied'>;
+  /** Asks the system the first time; 'denied': it can't be had. */
+  allow(): Promise<'granted' | 'denied'>;
   /** Opens System Settings at Privacy & Security › Screen & System Audio Recording. */
   openSettings(): void;
+  /** The sound, captured by the app. Without it the page captures it with getDisplayMedia. */
+  readonly stream?: SoundStream;
+}
+
+/** Stereo sound from the desktop app, one stream at a time. A headless run sends a test tone. */
+export interface SoundStream {
+  /** Starts it and answers the sample rate. */
+  start(): Promise<number>;
+  /** The sound since the last call, left and right in turn, waiting a moment for some; null when it has ended. */
+  read(): Promise<Float32Array | null>;
+  stop(): void;
 }
 
 /** Settings' paths for whisper-cli, ffmpeg and the model; empty looks for them. */
@@ -94,7 +104,7 @@ export interface NasReply {
   readonly body: Uint8Array;
 }
 
-/** NasStore's fetch, through the bridge. The main process keeps its own timeout. */
+/** NasStore's fetch, through the bridge. The app keeps its own timeout. */
 export function bridgeFetch(native: VoxletNative): (url: string, init: RequestInit) => Promise<Response> {
   return async (url, init) => {
     const body = init.body;

@@ -2,7 +2,7 @@
   "name": "voxlet",
   "private": true,
   "type": "module",
-  "description": "Voxlet — voice memos on plain audio files, for the browser, the desktop (Electron) and a self-hosted NAS.",
+  "description": "Voxlet — voice memos on plain audio files, for the browser, the desktop (Tauri) and a self-hosted NAS.",
   "license": "MIT",
   "engines": {
     "node": ">=22.18"
@@ -15,7 +15,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "build": "pnpm -r --filter './apps/*' run build",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm --filter @voxlet/desktop check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

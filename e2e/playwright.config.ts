@@ -29,12 +29,12 @@ export default defineConfig({
   projects: [
     {
       name: 'web',
-      testIgnore: /desktop\.spec\.ts/,
+      testIgnore: /desktop.*\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], launchOptions: { args: fakeMicArgs(mic) } },
     },
     // The same scenarios in the engine of the desktop app's web view on a Mac (and of Safari).
-    { name: 'webkit', testIgnore: /desktop\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
-    { name: 'desktop', testMatch: /desktop\.spec\.ts/ },
+    { name: 'webkit', testIgnore: /desktop.*\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
+    { name: 'desktop', testMatch: /desktop.*\.spec\.ts/ },
   ],
   webServer: {
     command: SERVER_COMMAND,

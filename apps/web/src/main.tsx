@@ -9,6 +9,7 @@ import {
   NativeStore,
   Recorder,
   browserInputs,
+  browserRecorderHost,
   every,
   listenForKeys,
   makeControlsTabStops,
@@ -24,8 +25,9 @@ import { App } from './app/App.tsx';
 import { browserFolders } from './app/browserFolders.ts';
 import { buildCommands } from './app/commands.ts';
 import { desktopTranscriber } from './app/desktopTranscriber.ts';
+import { namedInputs, namedMicrophones } from './app/microphones.ts';
 import { desktopRecorderHost } from './app/systemAudio.ts';
-import { AppController } from './app/controller.ts';
+import { AppController, type ControllerOptions } from './app/controller.ts';
 import type { FolderChooser } from './app/host.ts';
 import { TokenPrompt } from './app/TokenPrompt.tsx';
 import { bridgeFetch, nativeBridge, type NativeFolder, type VoxletNative } from './app/native.ts';
@@ -105,7 +107,21 @@ function desktopFolders(bridge: VoxletNative, app: () => AppController): Desktop
   };
 }
 
-/** Where whisper runs (§15): the desktop app's main process, or the NAS server; nowhere in a plain browser. */
+/** The microphone and, where the computer has it, the system audio (§5.2, §5.5). */
+function desktopRecorder(
+  bridge: VoxletNative,
+): Pick<ControllerOptions, 'mic' | 'recorder' | 'systemAudioSettings'> {
+  const { mic, systemAudio } = bridge;
+  const host = namedMicrophones(mic.names, browserRecorderHost());
+  if (!systemAudio) return { mic, recorder: new Recorder(host) };
+  return {
+    mic,
+    recorder: new Recorder(desktopRecorderHost(systemAudio, host)),
+    systemAudioSettings: systemAudio.openSettings,
+  };
+}
+
+/** Where whisper runs (§15): the desktop app, or the NAS server; nowhere in a plain browser. */
 function transcriber(
   nasStore: NasStore | null,
   nas: NasServer | null,
@@ -141,15 +157,9 @@ function start(nas: NasServer | null): void {
     settings: localSettings(),
     version: native?.version ?? pkg.version,
     cantRecord: cantRecord(),
-    listInputs: browserInputs,
+    listInputs: native ? () => namedInputs(native.mic.names) : browserInputs,
     ...(folders ? { folders } : {}),
-    ...(native ? { mic: native.mic } : {}),
-    ...(native?.systemAudio
-      ? {
-          recorder: new Recorder(desktopRecorderHost(native.systemAudio)),
-          systemAudioSettings: () => native.systemAudio!.openSettings(),
-        }
-      : {}),
+    ...(native ? desktopRecorder(native) : {}),
     ...(native
       ? {
           syncRemote: (url: string, token: string | null) =>

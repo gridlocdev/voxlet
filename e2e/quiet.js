@@ -3,8 +3,11 @@
 // never reaches a real device, so the system never asks about one.
 (() => {
   const play = HTMLMediaElement.prototype.play;
+  /** Every player used, the latest last. */
+  const played = [];
   HTMLMediaElement.prototype.play = function () {
     this.muted = true;
+    if (played.at(-1) !== this) played.push(this);
     return play.call(this);
   };
 
@@ -64,5 +67,5 @@
   });
   replace('getDisplayMedia', () => Promise.reject(new DOMException('Not in a check.', 'NotAllowedError')));
   replace('enumerateDevices', () => Promise.resolve(devices));
-  globalThis.voxletQuiet = { opened, asked, devices, SLIDE };
+  globalThis.voxletQuiet = { opened, asked, played, devices, SLIDE };
 })();

@@ -23,7 +23,8 @@ const temp = mkdtempSync(path.join(tmpdir(), 'voxlet-contract-'));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 let folders = 0;
 
-/** The desktop app's store: the page's NativeStore over the main process's FolderStore, as the bridge joins them. */
+/** The desktop app's store: the page's NativeStore over a FolderStore, joined as its bridge does. The app's own folder store is in
+ * Rust and has the same contract in its tests (folder_store.rs). */
 function nativeStore(): MemoStore {
   const root = path.join(temp, `folder ${++folders}`);
   mkdirSync(root);

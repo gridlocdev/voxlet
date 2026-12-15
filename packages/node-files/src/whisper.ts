@@ -1,5 +1,5 @@
 /**
- * Transcribing a memo's audio with whisper.cpp (PRD §15), for the desktop main process, the NAS server and the CLI:
+ * Transcribing a memo's audio with whisper.cpp (PRD §15), for the NAS server and the CLI:
  * finding `whisper-cli`, `ffmpeg` and a model, then converting the audio to 16 kHz mono WAV and reading the JSON
  * whisper writes. Temp files go in the system's temp folder and are removed afterwards.
  */

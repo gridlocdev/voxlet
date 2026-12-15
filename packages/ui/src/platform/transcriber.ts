@@ -1,5 +1,5 @@
 /**
- * Transcribing a memo (PRD §15), wherever it runs: the desktop app's main process, or the NAS server. The window
+ * Transcribing a memo (PRD §15), wherever it runs: the desktop app, or the NAS server. The window
  * asks through this and never runs whisper itself.
  */
 import { TRANSCRIBE_NEEDS, type Memo } from '@voxlet/core';

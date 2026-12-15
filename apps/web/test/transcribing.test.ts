@@ -103,7 +103,7 @@ describe('transcription (PRD §15)', () => {
     expect(await t.app.whenSaved()).toBe(true);
   });
 
-  it('desktop: runs in the main process, routes progress by job, and keeps only the error’s own words', async () => {
+  it('desktop: runs in the app, routes progress by job, and passes on its error', async () => {
     let progress: (job: string, percent: number) => void = () => undefined;
     const runs: { job: string; audio: string }[] = [];
     const native = {
@@ -114,9 +114,7 @@ describe('transcription (PRD §15)', () => {
           progress(req.job, 80);
           return runs.length === 1
             ? Promise.resolve({ text: 'Hi.\n', language: 'en', model: 'fake' })
-            : Promise.reject(
-                new Error("Error invoking remote method 'voxlet:transcribe': Error: whisper-cli failed"),
-              );
+            : Promise.reject(new Error('whisper-cli failed'));
         },
         cancel: () => undefined,
         onProgress: (fn: typeof progress) => (progress = fn),

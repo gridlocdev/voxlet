@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRASH_DIR } from '@voxlet/core';
 import { Library, SPOOL_DIR } from '@voxlet/ui';
-import { makeApp } from './helpers.ts';
+import { NOW, makeApp } from './helpers.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,6 +59,47 @@ describe('crash safety (PRD §5.4)', () => {
     expect(t.app.memos.value[0]!.audioPath).toMatch(/^2026-11-17 0930 New Recording\.m4a$/);
     expect(t.app.notice.value?.text).toBe('Saved “New Recording”.');
     expect(await names(t, SPOOL_DIR)).toEqual([]);
+  });
+
+  it('asks a little later about one cut off a moment ago, which still looks like another window’s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const t = await makeApp();
+      const left = Object.entries(LEFTOVER);
+      for (const [path, text] of left) await t.store.write(path, new TextEncoder().encode(text));
+      const list = t.store.list.bind(t.store);
+      let written = NOW;
+      vi.spyOn(t.store, 'list').mockImplementation(async (dir) =>
+        (await list(dir)).map((e) => (dir === SPOOL_DIR ? { ...e, modified: written } : e)),
+      );
+      t.app.attach(new Library(t.store));
+      await t.app.whenSaved();
+      expect(t.app.recovery.leftover.value).toBeNull();
+      // Nobody has written to it since.
+      written -= 11_000;
+      await vi.advanceTimersByTimeAsync(11_000);
+      await t.app.whenSaved();
+      expect(t.app.recovery.leftover.value?.id).toBe('abc');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('doesn’t ask again about one it has asked about', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const t = await makeApp({}, {}, LEFTOVER);
+      await t.app.whenSaved();
+      const first = t.app.recovery.leftover.value;
+      expect(first).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(11_000);
+      await t.app.whenSaved();
+      expect(t.app.recovery.leftover.value).toBe(first);
+      await t.app.recovery.save();
+      expect(t.app.recovery.leftover.value).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says Saved only once the unfinished recording is tidied up', async () => {

@@ -1,6 +1,6 @@
 /**
  * The memo folder on a Voxlet NAS server (PRD §19), for the page the server serves. The server answers each call
- * the way the desktop app's main process does (a NativeResult), over its file API; audio comes back as bytes with
+ * the way the desktop app does (a NativeResult), over its file API; audio comes back as bytes with
  * its version in the ETag.
  */
 import { unwrap, type NativeResult } from './nativeStore.ts';

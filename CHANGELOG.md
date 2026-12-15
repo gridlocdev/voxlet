@@ -10,12 +10,16 @@
 
 ### Improvements
 
+- **A much smaller desktop app.** The desktop app no longer brings a browser of its own: it runs on your system's (WebKit on macOS and Linux, WebView2 on Windows), so the download is about a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts.
+- The desktop app's recordings are the same kind of file as before (Opus in WebM). On a Mac they are about twice as large for the same sound, as in Safari. On a Mac whose Safari is older than 18.4, they are MP4 files (`.m4a`), which can't be trimmed.
+- On a Mac the desktop app remembers your microphone by its name.
 - **New memo folders go in iCloud Drive.** On a Mac with iCloud Drive turned on, the desktop app's first start now offers **Use iCloud Drive/Voxlet**, a Voxlet folder at the top of iCloud Drive, instead of Documents/Voxlet. Windows, Linux and Macs without iCloud Drive still get Documents/Voxlet. A folder you already use stays where it is.
 - **⌘↩ presses a dialog's main button.** In any dialog, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking its main button does, from any field: **Done** in Settings and Recently Deleted, **Open**, **Delete** and the rest. A button that is greyed out stays that way, and ⌘↩ never presses one that deletes.
 - **You can always see where the keyboard is.** One focus ring in the accent colour marks it, in light and dark, instead of the browser's own. In the memo list the ring moves with the selection, and after a dialog or menu closes the keyboard is back on the selected row, even if that row changed while it was open. In menus the pointer and the arrow keys move the same highlight, and the **Appearance** choice in Settings takes the arrow keys like any radio group.
 
 ### Bugs fixed
 
+- A recording cut off by a crash is offered back within seconds, even when Voxlet starts again at once. It used to wait for the next start.
 - **Safari keeps the end of every recording.** Safari could drop up to the last second of a recording, about one time in twelve.
 - **Recordings made in Safari sound as clear as those made in Chrome.** Safari needs more bits for the same sound, so it now gets them, and its files are about twice as large.
 - In Safari, **Tab** reaches every button and a clicked button takes the keyboard, a memo with an accent in its name no longer shows as two, and a memo trimmed right after it was recorded shows its new length.

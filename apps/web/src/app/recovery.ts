@@ -3,7 +3,15 @@
  * a time in the recovery dialog.
  */
 import { signal } from '@preact/signals';
-import { findLeftovers, removeLeftover, trashLeftover, type Leftover, type Library } from '@voxlet/ui';
+import {
+  LIVE_MS,
+  after,
+  findLeftovers,
+  removeLeftover,
+  trashLeftover,
+  type Leftover,
+  type Library,
+} from '@voxlet/ui';
 import type { Notice } from './host.ts';
 
 /** What the recovery dialog needs from the window. */
@@ -20,37 +28,51 @@ export interface RecoveryHost {
   track(work: Promise<void>): Promise<void>;
 }
 
+/** How long after a cut-off recording stops looking live the second look comes. */
+const SECOND_LOOK_MS = 1_000;
+
 export class Recovery {
   /** The unfinished recording the dialog asks about now. */
   readonly leftover = signal<Leftover | null>(null);
   readonly #host: RecoveryHost;
   /** The ones still to ask about after it. */
   #queue: Leftover[] = [];
+  /** The ones this window has asked about, which the second look leaves alone. */
+  readonly #asked = new Set<string>();
+  #stopLooking: () => void = () => undefined;
 
   constructor(host: RecoveryHost) {
     this.#host = host;
   }
 
-  /** A folder opened: forget the last folder's, and look for this one's. */
+  /**
+   * A folder opened: forget the last folder's, and look for this one's. A recording cut off a moment ago (the app
+   * crashed and came right back) still looks like another window's, so a second look follows when it can't be.
+   */
   check(library: Library): Promise<void> {
     this.#queue = [];
     this.leftover.value = null;
+    this.#asked.clear();
+    this.#stopLooking();
     // An unfinished recording in a read-only folder can't be saved, so there's nothing to offer.
     if (library.store.readOnly) return Promise.resolve();
+    this.#stopLooking = after(LIVE_MS + SECOND_LOOK_MS, () => void this.#host.track(this.#find(library)));
     return this.#host.track(this.#find(library));
   }
 
   async #find(library: Library): Promise<void> {
     let found: Leftover[];
     try {
-      found = await findLeftovers(library.store, this.#host.now(), this.#host.ownSpools());
+      const skip = new Set([...this.#host.ownSpools(), ...this.#asked]);
+      found = await findLeftovers(library.store, this.#host.now(), skip);
     } catch (e) {
       this.#host.say(`Couldn’t check for unfinished recordings: ${message(e)}`, { tone: 'error' });
       return;
     }
     if (library !== this.#host.library() || found.length === 0) return;
-    this.#queue = found;
-    this.#next();
+    for (const { id } of found) this.#asked.add(id);
+    this.#queue.push(...found);
+    if (!this.leftover.peek()) this.#next();
   }
 
   #next(): void {

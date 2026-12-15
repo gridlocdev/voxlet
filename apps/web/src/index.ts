@@ -23,5 +23,6 @@ export {
   type BrowserFolders,
   type BrowserFoldersHost,
 } from './app/browserFolders.ts';
+export { namedInputs, namedMicrophones } from './app/microphones.ts';
 export { desktopRecorderHost } from './app/systemAudio.ts';
-export type { SystemAudioAccess } from './app/native.ts';
+export type { SoundStream, SystemAudioAccess } from './app/native.ts';

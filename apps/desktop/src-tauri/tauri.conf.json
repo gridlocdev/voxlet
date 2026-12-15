@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Voxlet",
+  "version": "../package.json",
+  "identifier": "dev.gridloc.voxlet",
+  "build": {
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": []
+  },
+  "bundle": {
+    "active": true,
+    "category": "Productivity",
+    "copyright": "MIT License",
+    "icon": ["../build/icon.icns", "../build/icon.ico", "../build/icon.png"],
+    "targets": ["app", "dmg", "nsis", "appimage"],
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "signingIdentity": "-",
+      "hardenedRuntime": false,
+      "entitlements": "../build/entitlements.mac.plist"
+    }
+  }
+}

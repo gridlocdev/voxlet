@@ -1,6 +1,6 @@
 # Voxlet: notes for agents
 
-Voxlet records, lists and plays voice memos. Each memo is a plain audio file (Opus in WebM, or MP4 from Safari) with a small `.json` file beside it, named `YYYY-MM-DD HHmm Title`. One static web build runs in the browser and inside the Electron desktop app. A NAS server, sync, trimming, transcription with whisper.cpp and a `voxlet` CLI run on the same engine.
+Voxlet records, lists and plays voice memos. Each memo is a plain audio file (Opus in WebM, or MP4 from Safari) with a small `.json` file beside it, named `YYYY-MM-DD HHmm Title`. One static web build runs in the browser and inside the desktop app (Tauri, in Rust). A NAS server, sync, trimming, transcription with whisper.cpp and a `voxlet` CLI run on the same engine.
 
 Read these before you change anything:
 
@@ -16,7 +16,7 @@ Read these before you change anything:
 | `packages/node-files` | Atomic writes and the folder store on Node. | core |
 | `packages/ui` | The store interface and its browser adapters, the recorder, the player, settings, the command catalog, shared components. | core |
 | `apps/web` | The window: controller, commands, components, `main.tsx`. | core, ui |
-| `apps/desktop` | Electron main and preload, the bridge, the folder, microphone permission, packaging. | core, node-files |
+| `apps/desktop` | The desktop shell in Rust (Tauri): the bridge script, the folder, the menu bar, microphone permission, system audio, packaging. Nothing in TypeScript. | nothing |
 | `apps/server` | The NAS server: the web client and a file API over one folder, transcription jobs. | core, node-files, ui |
 | `apps/cli` | The `voxlet` command over a folder, and `skill/SKILL.md`, its guide for agents. | core, node-files, ui |
 
@@ -38,7 +38,7 @@ Read these before you change anything:
 - **Dependencies.** Preact and `@preact/signals` at run time. Ask before adding any package, and pin exact versions.
 - **Exceptions need the owner's OK.** Never add to `test/architecture-baseline.json`. An `eslint-disable`, a `@ts-expect-error` or an ignored error goes in `test/architecture-exceptions.json` only after the owner agrees.
 - **The microphone.** Never record from the real microphone without asking. Tests and the driver use a fake microphone that plays a generated tone.
-- **Check UI headlessly.** Nothing may appear on the owner's screen: no window, dialog, popup menu, permission prompt, sound or other app. Use `just drive`, `just e2e` or `just e2e-desktop` (headless Chromium and Playwright), never `open` or a visible browser. The desktop app takes `--headless` (or `VOXLET_HEADLESS=1`): no window or Dock icon, muted, a throwaway profile, and every native prompt recorded on the main process's `globalThis.voxletHeadless` instead of shown (`apps/desktop/src/headless.ts`). A new native dialog, menu or `shell` call goes through it too. An uncaught exception or unhandled rejection in a headless main process is written to stderr and exits with 1 (`apps/desktop/src/crashGuard.ts`, imported first in `main.ts`), so Electron never shows its error dialog. Close every Electron process a test starts and check that none are left, as `closeApp` in `e2e/desktop.spec.ts` does. Use fixture data only.
+- **Check UI headlessly.** Nothing may appear on the owner's screen: no window, dialog, popup menu, permission prompt, sound or other app. Use `just drive`, `just e2e` or `just e2e-desktop` (headless Chromium and Playwright), never `open` or a visible browser. The desktop app takes `--headless` (or `VOXLET_HEADLESS=1`): no window or Dock icon, muted, a throwaway profile, and every native prompt recorded instead of shown (`HeadlessLog` in `apps/desktop/src-tauri/src/main.rs`). A new native dialog, menu or link goes through it too. Its page gets a tone for a microphone (`e2e/quiet.js`), and the app, the web view and the page each refuse a real one. A panic in a headless run is written to stderr and exits with 1, so macOS never shows a crash report. Stop every process a test starts, as the `desktop` fixture in `e2e/desktopPage.ts` does. Use fixture data only.
 - A behaviour change comes with a test. A bug fix leaves a test that would have caught it.
 - Markdown: one line per paragraph, no hard wraps.
 - Use the terms in [GLOSSARY.md](GLOSSARY.md) in code, docs and commit messages, and add a term there when a new concept appears.

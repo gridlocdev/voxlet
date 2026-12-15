@@ -47,6 +47,6 @@ If a piece is missing, **Transcribe** says "Transcription needs whisper-cli, ffm
 
 ## Where it runs
 
-- **Desktop app**: on your computer, in the app's main process.
+- **Desktop app**: on your computer, run by the app.
 - **NAS server**: on the server. Start it with `whisper-cli` and `ffmpeg` on its `PATH` (or set `VOXLET_WHISPER_CLI` and `VOXLET_FFMPEG`) and a model in `VOXLET_WHISPER_MODEL`. The server logs whether it found them. The Docker image doesn't include whisper.cpp yet.
 - **A browser on its own** (no NAS server) can't transcribe: **Transcribe** says "Transcription needs the desktop app or the NAS server."

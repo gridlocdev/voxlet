@@ -22,7 +22,7 @@ const BREAKS = new Set([
   'playback.slower',
 ]);
 
-/** Cut, Copy, Paste and Select All are Electron roles, so text fields get real clipboard events. */
+/** Cut, Copy, Paste and Select All are the system's own items, so text fields get real clipboard events. */
 const CLIPBOARD_ROLES: readonly NativeMenuItem[] = [
   { role: 'cut' },
   { role: 'copy' },
@@ -67,7 +67,7 @@ export function nativeMenu(catalog: CommandCatalog, mac = isMac): NativeMenuItem
   }).filter((m) => 'submenu' in m && m.submenu && m.submenu.length > 0);
 }
 
-/** Sends the menu, skipping one identical to the last (Electron rebuilds the whole bar for each). */
+/** Sends the menu, skipping one identical to the last (the app builds the whole bar again for each). */
 export function menuSender(send: (menu: readonly NativeMenuItem[]) => void): {
   send(menu: readonly NativeMenuItem[]): boolean;
   forget(): void;

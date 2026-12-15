@@ -184,7 +184,7 @@ export interface RecorderHost {
   makeRecorder(stream: MediaStream, options: MediaRecorderOptions): MediaRecorder;
   /** Whether MediaRecorder is WebKit's, which needs more bits for the same sound. */
   readonly webkit?: boolean;
-  makeContext(): AudioContext;
+  makeContext(options?: AudioContextOptions): AudioContext;
   now(): number;
 }
 
@@ -199,7 +199,7 @@ export function browserRecorderHost(): RecorderHost {
     isTypeSupported: (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t),
     makeRecorder: (stream, options) => new MediaRecorder(stream, options),
     webkit: isWebKit(navigator.userAgent),
-    makeContext: () => new AudioContext(),
+    makeContext: (options) => new AudioContext(options),
     now: () => performance.now(),
   };
 }

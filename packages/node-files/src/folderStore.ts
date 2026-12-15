@@ -1,8 +1,8 @@
 /**
- * A memo folder on disk (PRD §3.4, §3.7), for the desktop app, the NAS server and the CLI. Paths are
- * folder-relative with `/` between parts, as in the app's MemoStore; one that would leave the folder is
- * refused. Versions are the SHA-256 of the bytes. Saves are atomic and hold the file's lock file while they
- * check the version and write.
+ * A memo folder on disk (PRD §3.4, §3.7), for the NAS server and the CLI. Paths are folder-relative with `/` between
+ * parts, as in the app's MemoStore; one that would leave the folder is refused. Versions are the SHA-256 of the bytes.
+ * Saves are atomic and hold the file's lock file while they check the version and write. The desktop app has the same
+ * rules in Rust (apps/desktop/src-tauri/src/folder_store.rs and disk.rs): change a rule in both.
  */
 import { lstat, mkdir, readdir, readFile, rename, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -188,7 +188,7 @@ export class FolderStore {
   }
 }
 
-/** A call's answer as plain data, so it crosses IPC or HTTP whole: Electron keeps only an error's message. */
+/** A call's answer as plain data, so it crosses HTTP whole. */
 export type FolderResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly code: FolderErrorCode | 'failed'; readonly message: string };

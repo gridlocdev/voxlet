@@ -138,13 +138,13 @@
  */
 .vx-unified .vx-toolbar {
   padding-left: 84px;
-  -webkit-app-region: drag;
+  --app-region: drag;
 }
 .vx-unified.vx-fullscreen .vx-toolbar {
   padding-left: 12px;
 }
 .vx-unified :is(button, input, select, textarea, a, [role='menu'], [role='dialog']) {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* Sidebar and search (§6.1, §16) */

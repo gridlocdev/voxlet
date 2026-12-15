@@ -34,11 +34,12 @@ docker-build *args:
 run-desktop: build-web
     pnpm --filter @voxlet/desktop start
 
-# Desktop app with no window or Dock icon, on throwaway data in ./.headless-data, with DevTools on port 9335.
+# It answers requests on stdin (docs/development.md).
+# Desktop app with no window, Dock icon, sound or microphone, on throwaway data in ./.headless-data.
 [group('run')]
 run-desktop-headless dir=(justfile_directory() / ".headless-data"): build-desktop
     mkdir -p "{{ dir }}"
-    cd apps/desktop && VOXLET_HEADLESS=1 VOXLET_USER_DATA="{{ dir }}" pnpm exec electron . --remote-debugging-port=9335
+    VOXLET_HEADLESS=1 VOXLET_USER_DATA="{{ dir }}" apps/desktop/src-tauri/target/debug/voxlet
 
 # The built web client, as it is served (http://localhost:4173).
 [group('run')]
@@ -47,7 +48,7 @@ preview-web: build-web
 
 # ── Build and package ─────────────────────────────────────────────────────
 
-# Build everything: the web client and the desktop app.
+# Build the web client, the NAS server and the CLI (`just build-desktop` builds the desktop app).
 [group('build')]
 build:
     pnpm build
@@ -73,17 +74,17 @@ icons:
 build-cli:
     pnpm --filter @voxlet/cli build
 
-# Build the desktop app's main process and copy the web client into apps/desktop/out.
+# Build the desktop app for testing, with the web client inside (a debug build, not packaged).
 [group('build')]
 build-desktop: build-web
-    pnpm --filter @voxlet/desktop build
+    pnpm --filter @voxlet/desktop build:debug
 
 # Package the desktop app for this OS into apps/desktop/release (.dmg and .zip on macOS).
 [group('build')]
 package-desktop: build-web
     pnpm --filter @voxlet/desktop package
 
-# Package an unpacked app only (faster; for local testing).
+# Package the .app only (macOS, faster; for local testing).
 [group('build')]
 package-desktop-dir: build-web
     pnpm --filter @voxlet/desktop package --dir
@@ -172,7 +173,7 @@ download-model which="large":
 
 # ── Quality ───────────────────────────────────────────────────────────────
 
-# Everything CI checks: format, lint, typecheck, tests, build.
+# Everything CI checks: format, lint, typecheck, tests, build, and the desktop app's Rust code.
 [group('quality')]
 check:
     pnpm check
@@ -201,6 +202,7 @@ typecheck:
 [group('quality')]
 fmt:
     pnpm format
+    cd apps/desktop/src-tauri && cargo fmt
 
 # Check formatting without changing anything.
 [group('quality')]
@@ -238,10 +240,11 @@ e2e-update *args: build-web
 drive *steps: build-web
     node e2e/drive.ts "$@"
 
-# Desktop smoke test: the built Electron app, headless, with a throwaway profile.
+# Desktop checks: the built desktop app, headless, on throwaway profiles. Arguments filter the tests, as for `just e2e`.
 [group('quality')]
-e2e-desktop: build-desktop
-    pnpm exec playwright test -c e2e/playwright.config.ts --project=desktop
+[positional-arguments]
+e2e-desktop *args: build-desktop build-server
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=desktop "$@"
 
 # ── Housekeeping ──────────────────────────────────────────────────────────
 
@@ -254,7 +257,7 @@ setup:
 # Remove build output.
 [group('housekeeping')]
 clean:
-    rm -rf apps/web/dist apps/server/out apps/cli/out apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/voxlet-dev .headless-data .e2e-results .e2e-report .types-e2e .types-test
+    rm -rf apps/web/dist apps/server/out apps/cli/out apps/desktop/src-tauri/target "{{ release }}" .headless-data .e2e-results .e2e-report .types-e2e .types-test
     find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 
 # Remove build output and every node_modules (run `just setup` after).

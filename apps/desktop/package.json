@@ -5,19 +5,16 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Voxlet desktop app (Electron).",
-  "main": "out/main.js",
+  "description": "Voxlet desktop app (Tauri).",
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json && node scripts/copy-web.mjs",
-    "start": "pnpm build && node scripts/start.mjs",
-    "package": "pnpm build && electron-builder --config electron-builder.yml"
+    "tauri": "tauri",
+    "build:debug": "tauri build --debug --no-bundle",
+    "start": "tauri dev --no-watch",
+    "package": "node scripts/package.mjs",
+    "check": "cd src-tauri && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked"
   },
   "devDependencies": {
-    "@voxlet/core": "workspace:*",
-    "@voxlet/node-files": "workspace:*",
     "@voxlet/web": "workspace:*",
-    "electron": "45.2.3",
-    "electron-builder": "26.18.0",
-    "vite": "8.3.5"
+    "@tauri-apps/cli": "2.13.1"
   }
 }

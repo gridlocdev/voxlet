@@ -1,5 +1,5 @@
 /**
- * Transcription in the desktop app (PRD §15): whisper.cpp runs in the main process, and the text comes back here to
+ * Transcription in the desktop app (PRD §15): the app runs whisper.cpp, and the text comes back here to
  * be written through the library like any other change.
  */
 import { TranscribeCancelled, type TranscribeJob, type Transcriber } from '@voxlet/ui';
@@ -34,11 +34,7 @@ export function desktopTranscriber(
           };
         } catch (e) {
           if (cancelled) throw new TranscribeCancelled();
-          // Electron wraps the main process's error: keep only its message.
-          const text = e instanceof Error ? e.message : String(e);
-          throw new Error(text.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), {
-            cause: e,
-          });
+          throw e;
         } finally {
           listeners.delete(job);
         }

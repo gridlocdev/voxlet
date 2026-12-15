@@ -1,6 +1,6 @@
 /**
  * Reading whisper.cpp's output (PRD §15): the JSON `whisper-cli -oj` writes, and the progress lines it prints.
- * Running it is the desktop main process's, the server's and the CLI's job; this only reads what it gives.
+ * Running it is the desktop app's, the server's and the CLI's job; this only reads what it gives.
  */
 
 export interface WhisperResult {
