@@ -34,6 +34,8 @@ declare global {
   const ui: Ui;
   /** What e2e/quiet.js put in the page instead of a microphone. */
   const voxletQuiet: {
+    /** When the last recording was told to stop: the seconds of tone made, and the seconds passed. */
+    atStop?: { readonly tone: number; readonly clock: number } | null;
     readonly opened: {
       readonly track: MediaStreamTrack;
       readonly context: AudioContext;

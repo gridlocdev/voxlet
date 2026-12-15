@@ -11,6 +11,9 @@
     return play.call(this);
   };
 
+  /** How long the last microphone's tone has sounded, and how long ago it began, in seconds. */
+  let made = () => null;
+
   /** Every microphone opened, for a check to look at or end. */
   const opened = [];
   /**
@@ -29,6 +32,8 @@
     const wave = context.createOscillator();
     const depth = context.createGain();
     const from = context.currentTime;
+    const begun = performance.now();
+    made = () => ({ tone: context.currentTime - from, clock: (performance.now() - begun) / 1000 });
     tone.frequency.setValueAtTime(500, from);
     tone.frequency.linearRampToValueAtTime(500 + SLIDE * 600, from + 600);
     loudness.gain.value = 0.4;
@@ -67,5 +72,12 @@
   });
   replace('getDisplayMedia', () => Promise.reject(new DOMException('Not in a check.', 'NotAllowedError')));
   replace('enumerateDevices', () => Promise.resolve(devices));
+  // How much sound the last microphone had made when its recording was told to stop, beside the time that had passed. A
+  // short recording is the app's loss only when the tone itself kept up.
+  const { stop: stopRecorder } = globalThis.MediaRecorder.prototype;
+  globalThis.MediaRecorder.prototype.stop = function () {
+    globalThis.voxletQuiet.atStop = made();
+    return stopRecorder.call(this);
+  };
   globalThis.voxletQuiet = { opened, asked, played, devices, SLIDE };
 })();

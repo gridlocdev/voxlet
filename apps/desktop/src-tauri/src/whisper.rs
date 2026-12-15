@@ -388,15 +388,17 @@ echo '{"result":{"language":"en"},"transcription":[{"text":" Hi "}]}' > "$9.json
 
         #[test]
         fn cancelling_answers_at_once_and_stops_the_tool() {
-            let (temp, store, env) = setup(r#"trap 'echo > "$0.stopped"; exit' TERM; sleep 30 & wait"#);
+            let (temp, store, env) =
+                setup(r#"trap 'echo > "$0.stopped"; exit' TERM; echo > "$0.ready"; sleep 30 & wait"#);
             let jobs = Transcriptions::default();
             let started = Instant::now();
             std::thread::scope(|scope| {
                 scope.spawn(|| {
-                    while lock(&jobs.0).is_empty() {
+                    // Stopped any sooner, the tool couldn't say so.
+                    let ready = temp.path().join("bin/whisper-cli.ready");
+                    while !ready.exists() && started.elapsed() < Duration::from_secs(8) {
                         std::thread::sleep(Duration::from_millis(5));
                     }
-                    std::thread::sleep(Duration::from_millis(300));
                     jobs.cancel("j2");
                     jobs.cancel("j1");
                 });

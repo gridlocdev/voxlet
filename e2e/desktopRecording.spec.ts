@@ -20,7 +20,9 @@ async function wholeMemo(app: DesktopPage, folder: string, seconds: number) {
   const memos = savedMemos(folder);
   expect(memos).toHaveLength(1);
   const heard = await listen(app, path.join(folder, memos[0]!.audio));
-  expect(heard.seconds, 'all of it').toBeGreaterThan(seconds - 0.3);
+  const atStop = await app.evaluate(() => voxletQuiet.atStop ?? null);
+  const about = `all of it: heard ${heard.from.toFixed(2)} to ${heard.to.toFixed(2)} s, at the stop ${JSON.stringify(atStop)}`;
+  expect(heard.seconds, about).toBeGreaterThan(seconds - 0.3);
   expect(heard.drift, 'no gap and no skip').toBeLessThan(0.06);
   expect(heard.silent).toBe(0);
   expect(Math.abs(memos[0]!.durationMs / 1000 - heard.seconds)).toBeLessThan(0.3);
