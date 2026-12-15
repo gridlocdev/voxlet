@@ -58,6 +58,7 @@ export class Edits {
   readonly conflict = signal<Conflict | null>(null);
   /** Recently Deleted, newest first; read when the dialog opens. */
   readonly trash = signal<readonly TrashItem[]>([]);
+  #trashLoad = 0;
   /** Delete Now asks first. */
   readonly confirmForever = signal<TrashItem | null>(null);
   readonly trim = signal<TrimRange | null>(null);
@@ -253,12 +254,19 @@ export class Edits {
     return key;
   }
 
-  /** Recently Deleted opened: read the trash. */
+  /** Recently Deleted opened: read the trash, once a deletion still under way is in it. */
+  openTrash(changes: readonly Promise<void>[]): Promise<void> {
+    return Promise.all(changes).then(() => this.loadTrash());
+  }
+
+  /** Reads the trash. A later call wins over one still reading. */
   async loadTrash(): Promise<void> {
     const library = this.#host.library();
     if (!library) return;
+    const load = ++this.#trashLoad;
     try {
-      this.trash.value = await library.trashed(new Date(this.#host.now()));
+      const items = await library.trashed(new Date(this.#host.now()));
+      if (load === this.#trashLoad) this.trash.value = items;
     } catch (e) {
       this.#host.say(`Couldn’t read the trash: ${message(e)}`, { tone: 'error' });
     }

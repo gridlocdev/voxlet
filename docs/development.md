@@ -26,7 +26,7 @@ Run these after every change:
 
 ```bash
 just check         # format, lint, typecheck, tests, build: everything CI checks
-just e2e           # browser scenarios against the built client, with a fake microphone playing a generated tone
+just e2e           # browser scenarios in Chromium and WebKit, with a fake microphone playing a generated tone
 just e2e-desktop   # the built Electron app, headless, with a throwaway profile
 ```
 

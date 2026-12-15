@@ -54,6 +54,18 @@ export default tseslint.config(
     },
   },
   {
+    // Runs in the page, before its own scripts.
+    files: ['e2e/quiet.js'],
+    languageOptions: {
+      globals: {
+        AudioContext: 'readonly',
+        DOMException: 'readonly',
+        HTMLMediaElement: 'readonly',
+        MediaDevices: 'readonly',
+      },
+    },
+  },
+  {
     // Build scripts run in Node.
     files: ['**/scripts/**/*.mjs', 'apps/cli/bin/*.mjs'],
     languageOptions: { globals: { console: 'readonly', process: 'readonly' } },

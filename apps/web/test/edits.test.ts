@@ -127,6 +127,14 @@ describe('delete and trash (PRD §9, §13)', () => {
     expect(t.store.paths().filter((p) => p.startsWith(TRASH_DIR))).toEqual([]);
   });
 
+  it('Recently Deleted opened right after a deletion shows it', async () => {
+    const t = await withMemos(1);
+    t.catalog.run('edit.delete');
+    t.catalog.run('file.trash');
+    await settle(t);
+    expect(t.app.edits.trash.value).toHaveLength(1);
+  });
+
   it('empties trash older than 30 days when a folder opens', async () => {
     const t = await makeApp(
       {},

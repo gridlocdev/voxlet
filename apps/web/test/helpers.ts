@@ -74,7 +74,12 @@ export class FakeMediaRecorder extends EventTarget {
   resume(): void {
     this.state = 'recording';
   }
-  /** Hands over a chunk while recording, as MediaRecorder does every second. */
+  /** How many chunks were asked for; a test hands them over with `chunk`. */
+  requests = 0;
+  requestData(): void {
+    this.requests++;
+  }
+  /** Hands over a chunk, as MediaRecorder does when asked for one. */
   chunk(bytes: Uint8Array): void {
     const data = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'audio/mp4' });
     this.dispatchEvent(Object.assign(new Event('dataavailable'), { data }));

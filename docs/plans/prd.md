@@ -80,6 +80,8 @@ Voxlet records voice memos for one person and keeps them as plain audio files in
 
 - Recorded as Opus in WebM, mono, 48 kHz, 48 kbit/s (`audio/webm;codecs=opus`, about 0.35 MB per minute), through `MediaRecorder` in Chromium and Electron. A recording with system audio in it is stereo at 128 kbit/s instead (about 1 MB per minute, §5.5).
 - Chromium writes WebM with no duration and no cues. When recording stops, the engine rewrites the Segment `Info` with the real `Duration` and adds a `Cues` element, so every player shows the length and can seek. Pure TypeScript EBML code in `packages/core`, tested on generated files.
+- WebKit (Safari 18.4 and later) records the same type, but packs its Opus in frames of 2.5 ms where Chromium's are 60 ms, which takes more bits for the same sound. There Voxlet asks for 64 kbit/s, or 160 kbit/s with system audio, which comes to about 0.7 and 1.4 MB per minute. The name, type and everything that reads the file stay the same.
+- A chunk is asked for every second with `requestData`, never while another is on its way, and a recording stops only once the last one is here. With `start(1000)` WebKit loses up to the last second of a recording that stops while it hands over a chunk.
 - Where `MediaRecorder` can't record WebM Opus (older Safari), Voxlet records `audio/mp4` (AAC) and saves `.m4a`. These memos play, rename, move, sync and transcribe, but **Trim** is disabled with "Trim works on WebM memos." (§7).
 - Microphone input uses `echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: true` (Settings can turn each on, §14).
 

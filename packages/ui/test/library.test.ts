@@ -70,6 +70,24 @@ describe('Library (PRD §3)', () => {
     expect(store.paths()).toContain('2026-11-19 1432 New Recording 2.webm');
   });
 
+  it('sees two changes to a file within the second its disk keeps modified times in', async () => {
+    const store = new MemoryStore();
+    const library = new Library(store);
+    const key = await library.save(recording('2026-11-19T14:32:01Z'), { timeZone: 'UTC' });
+    const list = store.list.bind(store);
+    const second = Math.floor(Date.now() / 1000) * 1000;
+    vi.spyOn(store, 'list').mockImplementation(async (dir) =>
+      (await list(dir)).map((e) => ({ ...e, modified: second })),
+    );
+    await library.refresh();
+    const path = '2026-11-19 1432 New Recording.json';
+    const text = store.text(path)!.replace('New Recording"', 'Renamed"');
+    await store.write(path, new TextEncoder().encode(text));
+    await library.refresh();
+    expect(library.find(key)?.title).toBe('Renamed');
+    vi.restoreAllMocks();
+  });
+
   it('reads subfolders one level down and picks up changes made elsewhere', async () => {
     const store = new MemoryStore();
     const library = new Library(store);

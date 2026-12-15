@@ -1,18 +1,86 @@
 // Shared scenario setup. Each test gets a fresh browser context, so the browser's private folder starts empty;
 // `putMemos` fills it with generated memos. Every page runs on a clock that starts at NOW and keeps going.
-import { expect, test as base, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test as base, webkit, type BrowserContext, type Page } from '@playwright/test';
 import { memoJson, toneWav } from './audio.ts';
 import { NOW } from './server.ts';
 
 export { expect };
 export { NOW } from './server.ts';
 
+/** Mutes the page and gives it a generated microphone, where the browser has no switches for that. */
+export const QUIET_PAGE = fileURLToPath(new URL('./quiet.js', import.meta.url));
+
 export const test = base.extend({
+  /**
+   * WebKit keeps a page's private folder only in a profile on disk, so there each test gets a new one, with the
+   * microphone and the silence Chromium's own switches give.
+   */
+  context: async (
+    {
+      context,
+      browserName,
+      baseURL,
+      viewport,
+      colorScheme,
+      contextOptions,
+      locale,
+      timezoneId,
+      userAgent,
+      deviceScaleFactor,
+      hasTouch,
+      isMobile,
+    },
+    use,
+  ) => {
+    if (browserName !== 'webkit') return use(context);
+    const profile = mkdtempSync(path.join(tmpdir(), 'voxlet-webkit-'));
+    const kept = await webkit.launchPersistentContext(profile, {
+      ...contextOptions,
+      baseURL: baseURL!,
+      viewport,
+      colorScheme,
+      locale: locale!,
+      timezoneId: timezoneId!,
+      userAgent: userAgent!,
+      deviceScaleFactor: deviceScaleFactor!,
+      hasTouch,
+      isMobile,
+      reducedMotion: 'reduce',
+    });
+    // WebKit keeps the private folder outside the profile, so the last test's is still there.
+    await emptyPrivateFolder(kept, baseURL!);
+    await kept.addInitScript({ path: QUIET_PAGE });
+    await use(kept);
+    await emptyPrivateFolder(kept, baseURL!);
+    await kept.close();
+    rmSync(profile, { recursive: true, force: true });
+  },
   page: async ({ page }, use) => {
     await page.clock.install({ time: NOW });
     await use(page);
   },
 });
+
+/** Deletes everything in the browser's private folder, from a page of the same origin that isn't the app. */
+async function emptyPrivateFolder(context: BrowserContext, baseURL: string): Promise<void> {
+  const blank = `${baseURL}/empty-private-folder`;
+  for (const page of context.pages()) await page.close();
+  const page = await context.newPage();
+  await page.route(blank, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.goto(blank);
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const names: string[] = [];
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) names.push(name);
+    for (const name of names) await root.removeEntry(name, { recursive: true });
+    localStorage.clear();
+  });
+  await page.close();
+}
 
 /** Open the app the way a user does, and wait until it has read its folder. */
 export async function openApp(page: Page): Promise<void> {
@@ -24,7 +92,7 @@ export async function openApp(page: Page): Promise<void> {
 export async function waitForApp(page: Page): Promise<void> {
   await page
     .getByRole('listbox', { name: 'Recordings' })
-    .or(page.getByRole('main').getByRole('paragraph'))
+    .or(page.getByRole('main').getByRole('paragraph').filter({ hasNotText: 'Reading the folder' }))
     .first()
     .waitFor();
 }

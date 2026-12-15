@@ -11,6 +11,7 @@ import {
   browserInputs,
   every,
   listenForKeys,
+  makeControlsTabStops,
   localSettings,
   nasInfo,
   saveNasToken,
@@ -37,6 +38,7 @@ const CLOCK_MS = 30_000;
 const REFRESH_MS = 15_000;
 
 const root = document.getElementById('app')!;
+makeControlsTabStops();
 const native = nativeBridge();
 
 /** Why this page can't record: browsers allow the microphone only on https: or localhost (PRD §5.2). */

@@ -220,11 +220,11 @@ arch-baseline:
 # `just --list` shows only the last line of a recipe's comment, so the summary goes last.
 # `--project=web` with the `=`: `--project` takes several names, so `just e2e editing` would read "editing" as one.
 # `"$@"` keeps quoting, so `just e2e -g "two words"` stays one pattern.
-# Browser scenarios against the built client, with a fake microphone playing a generated tone.
+# Browser scenarios in Chromium and WebKit against the built client, with a fake microphone playing a generated tone.
 [group('quality')]
 [positional-arguments]
 e2e *args: build-web build-server
-    pnpm exec playwright test -c e2e/playwright.config.ts --project=web "$@"
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=web --project=webkit "$@"
 
 # Accept the current screenshots as the new baseline (macOS; look at the diff in .e2e-results first).
 [group('quality')]

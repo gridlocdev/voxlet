@@ -1,6 +1,6 @@
 /** What Tab can land on inside a dialog. */
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"], :disabled)';
 
 /**
  * Where Tab (or Shift+Tab, `backwards`) moves focus among `count` stops when it is on stop

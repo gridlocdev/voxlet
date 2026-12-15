@@ -65,12 +65,22 @@ export function metadataPaths(files: readonly FolderFile[]): string[] {
  * audio file would rename or delete each other's audio.
  */
 /**
+ * Finds a listed path by a name written down elsewhere. Some folders list names with their accents in the other
+ * Unicode form (Safari's storage, some network shares), so a path not there as written is looked up in either form.
+ */
+function pathFinder(byPath: ReadonlyMap<string, FolderFile>): (path: string) => string | null {
+  const forms = new Map([...byPath.keys()].map((p) => [p.normalize('NFC'), p]));
+  return (path) => (byPath.has(path) ? path : (forms.get(path.normalize('NFC')) ?? null));
+}
+
+/**
  * Which metadata file owns each audio file named by more than one: the one with the audio's own name, else the
  * first by path.
  */
 function audioOwners(
   byPath: ReadonlyMap<string, FolderFile>,
   metadata: ReadonlyMap<string, string>,
+  find: (path: string) => string | null,
 ): Map<string, string> {
   const owners = new Map<string, string>();
   for (const path of [...byPath.keys()].sort()) {
@@ -79,7 +89,8 @@ function audioOwners(
     if (ext !== 'json' || text === undefined) continue;
     const read = readMetadata(text);
     if (read.kind !== 'ok') continue;
-    const audio = join(folder, read.meta.audio);
+    const named = join(folder, read.meta.audio);
+    const audio = find(named) ?? named;
     const current = owners.get(audio);
     const own = splitPath(audio).base === base;
     if (current === undefined || (own && splitPath(current).base !== base)) owners.set(audio, path);
@@ -92,7 +103,8 @@ export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<s
   const claimed = new Set<string>();
   const keys = new Set<string>();
   const memos: Memo[] = [];
-  const owners = audioOwners(byPath, metadata);
+  const find = pathFinder(byPath);
+  const owners = audioOwners(byPath, metadata, find);
   // Owners first, so a memo keeps its id and a copy of its metadata takes its path as its key.
   const owning = new Set(owners.values());
   const order = [...byPath.keys()].sort((a, b) => Number(!owning.has(a)) - Number(!owning.has(b)));
@@ -128,8 +140,8 @@ export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<s
       continue;
     }
     const meta = read.meta;
-    const audio = join(folder, meta.audio);
-    const has = byPath.has(audio) && owners.get(audio) === path;
+    const audio = find(join(folder, meta.audio));
+    const has = audio !== null && owners.get(audio) === path;
     if (has) claimed.add(audio);
     const key = keys.has(meta.id) ? path : meta.id;
     keys.add(key);
@@ -144,7 +156,7 @@ export function buildMemos(files: readonly FolderFile[], metadata: ReadonlyMap<s
       metaPath: path,
       transcriptPath,
       status: has ? 'ok' : 'audio-missing',
-      problem: has ? null : byPath.has(audio) ? 'Its audio belongs to another memo' : 'Audio missing',
+      problem: has ? null : audio ? 'Its audio belongs to another memo' : 'Audio missing',
       meta,
     });
   }

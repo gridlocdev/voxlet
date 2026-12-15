@@ -50,6 +50,7 @@ export {
 } from './settings.ts';
 export { after, debounce, every, everyFrame, wait } from './schedule.ts';
 export { Dialog } from './components/Dialog.tsx';
+export { makeControlsTabStops } from './components/tabStops.ts';
 export { focusables, trapIndex, trapTab } from './components/focusTrap.ts';
 export { focusBack, followFocus, rovingCurrent, rovingGroup, rovingStep } from './components/roving.ts';
 export { Icon } from './components/Icon.tsx';
@@ -93,8 +94,12 @@ export {
 } from './platform/index.ts';
 export {
   BITS_PER_SECOND,
-  SYSTEM_BITS_PER_SECOND,
   CHUNK_MS,
+  STOPPED_WAIT_MS,
+  SYSTEM_BITS_PER_SECOND,
+  WEBKIT_BITS_PER_SECOND,
+  WEBKIT_SYSTEM_BITS_PER_SECOND,
+  isWebKit,
   MAX_DECODE_MS,
   MAX_RECORDING_MS,
   MIN_RECORDING_MS,

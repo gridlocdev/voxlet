@@ -254,7 +254,7 @@ export class AppController {
     const next = this.dialog.peek() === kind ? null : kind;
     this.dialog.value = next;
     if (next === 'settings') void this.#listInputs().then((list) => (this.inputs.value = list));
-    if (next === 'trash') void this.#track(this.edits.loadTrash());
+    if (next === 'trash') void this.#track(this.edits.openTrash([...this.#pending]));
   }
 
   close(): void {

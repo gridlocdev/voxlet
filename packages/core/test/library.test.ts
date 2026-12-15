@@ -223,6 +223,16 @@ describe('buildMemos (PRD §3.1, §3.4)', () => {
     expect(memos).toHaveLength(3);
   });
 
+  it('finds audio whose name the folder lists in the other Unicode form', () => {
+    // Safari's storage gives “Café” back with the accent as its own character; the metadata has it as written.
+    const listed = 'Cafe\u0301.webm';
+    const memos = buildMemos(
+      [file(listed), file('Cafe\u0301.json')],
+      new Map([['Cafe\u0301.json', meta('m_cafe', 'Café', '2026-01-01T00:00:00.000Z', 'Caf\u00e9.webm')]]),
+    );
+    expect(memos.map((m) => [m.key, m.status, m.audioPath])).toEqual([['m_cafe', 'ok', listed]]);
+  });
+
   it('gives a copied metadata file its own key and leaves the audio with its owner', () => {
     const text = meta('m_same', 'Talk', '2026-01-01T00:00:00.000Z', 'Talk.webm');
     const memos = buildMemos(

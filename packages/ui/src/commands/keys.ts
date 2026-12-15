@@ -23,6 +23,16 @@ function focusVisible(el: Element): boolean {
 }
 
 /**
+ * Keys that do nothing here when no command takes them: Backspace outside a text field, and plain characters outside
+ * a field or a list of choices. Left to WebKit, Backspace goes back a page, which leaves the app, and the others make
+ * the system's error sound.
+ */
+function isIdleKey(e: KeyboardEvent, focus: KeyFocus): boolean {
+  if (focus === 'text' || e.metaKey || e.ctrlKey || e.altKey) return false;
+  return e.key === 'Backspace' || (focus !== 'choice' && e.key.length === 1 && e.key !== ' ');
+}
+
+/**
  * Sends key presses on `target` to the catalog. `blocked` is true while a dialog is open; then only commands
  * the catalog's gate lets through (those that toggle their own window) run. Returns a function that stops
  * listening.
@@ -30,7 +40,9 @@ function focusVisible(el: Element): boolean {
 export function listenForKeys(target: Window, catalog: CommandCatalog, blocked: () => boolean): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
-    const result = catalog.forEvent(e, keyFocus(target.document.activeElement));
+    const focus = keyFocus(target.document.activeElement);
+    const result = catalog.forEvent(e, focus);
+    if (isIdleKey(e, focus)) e.preventDefault();
     if (!result) return;
     if (result.kind === 'wait') {
       e.preventDefault();

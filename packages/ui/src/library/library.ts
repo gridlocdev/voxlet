@@ -52,6 +52,19 @@ function randomId(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]! & 0xffffff;
 }
 
+/**
+ * A file read this soon after it changed is read again next time: Safari's storage and some disks keep modified times
+ * in whole seconds (FAT in two), so a second change right after the first doesn't show in them.
+ */
+const SETTLED_MS = 2000;
+
+interface KeptText {
+  readonly modified: number;
+  readonly text: string;
+  /** The file had been left alone for SETTLED_MS when it was read. */
+  readonly settled: boolean;
+}
+
 export class Library {
   readonly store: MemoStore;
   readonly memos = signal<readonly Memo[]>([]);
@@ -62,9 +75,9 @@ export class Library {
   readonly loaded = signal(false);
 
   /** Metadata text by path, with the modified time it was read at: unchanged files aren't read again. */
-  readonly #metadata = new Map<string, { modified: number; text: string }>();
+  readonly #metadata = new Map<string, KeptText>();
   /** The same for transcript files. */
-  readonly #texts = new Map<string, { modified: number; text: string }>();
+  readonly #texts = new Map<string, KeptText>();
   #scan = 0;
   /** Crash-cut renames are mended once per window (§8.2). */
   #mended = false;
@@ -117,7 +130,7 @@ export class Library {
   async #readAll(
     paths: readonly string[],
     modifiedAt: ReadonlyMap<string, number>,
-    cache: Map<string, { modified: number; text: string }>,
+    cache: Map<string, KeptText>,
   ): Promise<Map<string, string>> {
     const texts = new Map<string, string>();
     await Promise.all(
@@ -125,10 +138,11 @@ export class Library {
         const modified = modifiedAt.get(path) ?? 0;
         const cached = cache.get(path);
         // A store that can't tell modified times (0) is read every time.
-        if (cached && modified !== 0 && cached.modified === modified) {
+        if (cached?.settled && modified !== 0 && cached.modified === modified) {
           texts.set(path, cached.text);
           return;
         }
+        const settled = Date.now() - modified >= SETTLED_MS;
         const text = await this.store
           .read(path)
           .then((d) => decodeText(d.bytes))
@@ -139,7 +153,7 @@ export class Library {
           });
         if (text === null) return;
         texts.set(path, text);
-        cache.set(path, { modified, text });
+        cache.set(path, { modified, text, settled });
       }),
     );
     return texts;

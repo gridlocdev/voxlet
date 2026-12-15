@@ -5,7 +5,7 @@
  */
 import { batch, signal } from '@preact/signals';
 import { PEAK_COUNT, computePeaks, finishWebm, toBase64, type RecordingSource } from '@voxlet/core';
-import { after, everyFrame, wait } from '../schedule.ts';
+import { after, every, everyFrame, wait } from '../schedule.ts';
 import { LiveBars } from './liveBars.ts';
 
 /** How many bars the live waveform keeps (§5.1): the last four seconds. */
@@ -17,6 +17,12 @@ export const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'] as const;
 export const BITS_PER_SECOND = 48_000;
 /** Opus's bit rate when the system audio is recorded (§5.5): stereo music and film sound, not just a voice. */
 export const SYSTEM_BITS_PER_SECOND = 128_000;
+/**
+ * What WebKit (Safari, and the desktop app on a Mac) is asked for instead. Its encoder packs Opus in frames of 2.5 ms
+ * where Chrome's are 60 ms, which takes more bits for the same sound: at 48 and 128 kbit/s it is clearly worse.
+ */
+export const WEBKIT_BITS_PER_SECOND = 64_000;
+export const WEBKIT_SYSTEM_BITS_PER_SECOND = 160_000;
 /** MediaRecorder hands over a chunk this often, so a crash loses at most this much (§5.4). */
 export const CHUNK_MS = 1000;
 /** Shorter recordings are dropped (§5.1). */
@@ -25,6 +31,8 @@ export const MIN_RECORDING_MS = 500;
 export const MAX_RECORDING_MS = 4 * 60 * 60 * 1000;
 /** A MediaRecorder that hasn't said it stopped by now has stopped as far as it ever will; what it gave is kept. */
 export const STOP_WAIT_MS = 5000;
+/** The same, when it had stopped before it was asked to: its last events are on their way, or (WebKit) never come. */
+export const STOPPED_WAIT_MS = 500;
 /** Longer recordings get no waveform here: decoding them whole would take gigabytes. */
 export const MAX_DECODE_MS = 30 * 60 * 1000;
 
@@ -174,8 +182,15 @@ export interface RecorderHost {
   getSystemAudio?(): Promise<MediaStream>;
   isTypeSupported(type: string): boolean;
   makeRecorder(stream: MediaStream, options: MediaRecorderOptions): MediaRecorder;
+  /** Whether MediaRecorder is WebKit's, which needs more bits for the same sound. */
+  readonly webkit?: boolean;
   makeContext(): AudioContext;
   now(): number;
+}
+
+/** Whether a user agent is WebKit's own: Chrome and Edge name it too, for old pages' sake. */
+export function isWebKit(userAgent: string): boolean {
+  return /AppleWebKit\//.test(userAgent) && !/Chrom(e|ium)\//.test(userAgent);
 }
 
 export function browserRecorderHost(): RecorderHost {
@@ -183,6 +198,7 @@ export function browserRecorderHost(): RecorderHost {
     getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
     isTypeSupported: (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t),
     makeRecorder: (stream, options) => new MediaRecorder(stream, options),
+    webkit: isWebKit(navigator.userAgent),
     makeContext: () => new AudioContext(),
     now: () => performance.now(),
   };
@@ -197,6 +213,8 @@ interface Session {
   readonly context: AudioContext;
   readonly analyser: AnalyserNode;
   readonly chunks: Blob[];
+  /** The chunk asked for and not yet here, or null. */
+  asked: Promise<void> | null;
   readonly startedAt: Date;
   readonly mime: string;
   readonly source: RecordingSource;
@@ -207,6 +225,8 @@ interface Session {
   /** Resolves when the MediaRecorder has stopped: by stop(), by an error, or by itself when the mic went away. */
   readonly stopped: Promise<void>;
   stopFrames: () => void;
+  /** Stops asking for chunks. */
+  stopAsking: () => void;
   /** Cancels the 4-hour limit's timer. */
   stopLimit: () => void;
 }
@@ -321,9 +341,12 @@ export class Recorder {
         // A context made without a click may start suspended, and would then give MediaRecorder silence.
         if (context.state === 'suspended') await context.resume();
       }
+      // The live level needs it running too, but the recording doesn't wait for that.
+      if (context.state === 'suspended')
+        context.resume().catch((e: unknown) => console.warn('No live level for this recording:', e));
       const recorder = this.#host.makeRecorder(stream, {
         mimeType: mime,
-        audioBitsPerSecond: source === 'mic' ? BITS_PER_SECOND : SYSTEM_BITS_PER_SECOND,
+        audioBitsPerSecond: this.#bitRate(source),
       });
       const chunks: Blob[] = [];
       const chunkSource: ChunkSource = { startedAt: new Date(), mime };
@@ -347,6 +370,7 @@ export class Recorder {
         context,
         analyser,
         chunks,
+        asked: null,
         startedAt: chunkSource.startedAt,
         mime,
         source,
@@ -354,9 +378,13 @@ export class Recorder {
         since: this.#host.now(),
         stopped,
         stopFrames: () => undefined,
+        stopAsking: () => undefined,
         stopLimit: () => undefined,
       };
-      recorder.start(CHUNK_MS);
+      // Asked for with requestData, not start(CHUNK_MS): WebKit loses the last second of a recording that is stopped
+      // while it hands over a timed chunk. `#askForChunk` and `#finish` never let the two meet.
+      recorder.start();
+      session.stopAsking = every(CHUNK_MS, () => this.#askForChunk(session));
     } catch (e) {
       // Nothing may keep the microphone or the system audio on after a failed start.
       for (const input of inputs) for (const track of input.getTracks()) track.stop();
@@ -393,6 +421,22 @@ export class Recorder {
       this.state.value = 'recording';
     });
     return { usedDefault };
+  }
+
+  #bitRate(source: RecordingSource): number {
+    if (this.#host.webkit) return source === 'mic' ? WEBKIT_BITS_PER_SECOND : WEBKIT_SYSTEM_BITS_PER_SECOND;
+    return source === 'mic' ? BITS_PER_SECOND : SYSTEM_BITS_PER_SECOND;
+  }
+
+  /** Asks for what was recorded since the last chunk, unless that one is still on its way. */
+  #askForChunk(s: Session): void {
+    if (s.asked || s.recorder.state === 'inactive') return;
+    s.asked = new Promise<void>((resolve) => {
+      s.recorder.addEventListener('dataavailable', () => resolve(), { once: true });
+    }).then(() => {
+      s.asked = null;
+    });
+    s.recorder.requestData();
   }
 
   pause(): void {
@@ -443,8 +487,11 @@ export class Recorder {
     const measured = s.banked + (s.since === null ? 0 : this.#host.now() - s.since);
     try {
       // It may have stopped already (the microphone went away) or never say so: don't wait for ever.
-      if (s.recorder.state !== 'inactive') s.recorder.stop();
-      await Promise.race([s.stopped, wait(STOP_WAIT_MS)]);
+      s.stopAsking();
+      if (s.asked && s.recorder.state !== 'inactive') await Promise.race([s.asked, wait(STOP_WAIT_MS)]);
+      const stopping = s.recorder.state !== 'inactive';
+      if (stopping) s.recorder.stop();
+      await Promise.race([s.stopped, wait(stopping ? STOP_WAIT_MS : STOPPED_WAIT_MS)]);
       const raw = new Uint8Array(await new Blob(s.chunks, { type: s.mime }).arrayBuffer());
       if (measured < MIN_RECORDING_MS) return null;
       if (raw.length === 0) throw new RecordingError('The microphone gave no audio.');
@@ -481,6 +528,7 @@ export class Recorder {
 
   #release(s: Session): void {
     s.stopFrames();
+    s.stopAsking();
     s.stopLimit();
     for (const input of [s.stream, ...s.inputs]) for (const track of input.getTracks()) track.stop();
     s.context.close().catch((e: unknown) => console.warn('Couldn’t close the audio context:', e));
