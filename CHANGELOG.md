@@ -10,7 +10,7 @@
 
 ### Improvements
 
-- **A much smaller desktop app.** The desktop app no longer brings a browser of its own: it runs on your system's (WebKit on macOS and Linux, WebView2 on Windows), so the download is about a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts.
+- **A much smaller desktop app.** The desktop app no longer brings a browser of its own: it runs on your system's (WebKit on macOS and Linux, WebView2 on Windows), so the download is less than a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts.
 - The desktop app's recordings are the same kind of file as before (Opus in WebM). On a Mac they are about twice as large for the same sound, as in Safari. On a Mac whose Safari is older than 18.4, they are MP4 files (`.m4a`), which can't be trimmed.
 - On a Mac the desktop app remembers your microphone by its name.
 - **New memo folders go in iCloud Drive.** On a Mac with iCloud Drive turned on, the desktop app's first start now offers **Use iCloud Drive/Voxlet**, a Voxlet folder at the top of iCloud Drive, instead of Documents/Voxlet. Windows, Linux and Macs without iCloud Drive still get Documents/Voxlet. A folder you already use stays where it is.

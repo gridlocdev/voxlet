@@ -163,6 +163,10 @@ select:disabled {
   opacity: 0.5;
 }
 /* Ticks and choices in the accent colour, at one size in both themes. */
+/* Chrome's own colour for it: in dark, Safari's is as bright as typed text. */
+::placeholder {
+  color: #757575;
+}
 input[type='checkbox'],
 input[type='radio'] {
   width: 14px;
