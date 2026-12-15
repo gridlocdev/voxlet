@@ -80,19 +80,19 @@ export class DesktopPage extends DesktopApp {
     await expect.poll(() => this.evaluate(() => document.querySelector('.vx-status') !== null)).toBe(true);
     if (listed) await expect.poll(() => this.status(), { timeout: 15_000 }).toMatch(/Folder: /);
   }
-  /** The page loaded again, after its process ended. */
+  /**
+   * The page loaded again, after its process ended or in a new window. The web view drops the answer to a script it is
+   * sent before the page has loaded, so a question left unanswered is asked again.
+   */
   async openAgain(): Promise<void> {
-    await expect
-      .poll(
-        () =>
-          this.request('eval', 'typeof ui === "undefined" && document.readyState === "complete"').catch(
-            () => false,
-          ),
-        {
-          timeout: 15_000,
-        },
-      )
-      .toBe(true);
+    const loaded = () =>
+      Promise.race([
+        this.request('eval', 'typeof ui === "undefined" && document.readyState === "complete"').catch(
+          () => false,
+        ),
+        new Promise((resolve) => setTimeout(resolve, 1000, false)),
+      ]);
+    await expect.poll(loaded, { timeout: 15_000 }).toBe(true);
     await this.open();
   }
 
