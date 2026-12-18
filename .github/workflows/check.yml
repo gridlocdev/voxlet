@@ -33,7 +33,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       # Rust's downloads and build files, so a run compiles only what changed. Saved under a new key when Cargo.lock
       # changes; GitHub drops a cache nobody has used for 7 days.
-      - uses: actions/cache@v6
+      - id: cargo
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -45,3 +46,13 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # Saved here rather than by actions/cache, which skips the save when any step fails.
+      - if: ${{ !cancelled() && steps.cargo.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            apps/desktop/src-tauri/target/
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
