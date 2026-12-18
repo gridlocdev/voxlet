@@ -3,12 +3,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findWhisper, transcribeAudio } from '../src/index.ts';
+import { batchCommandLine, findWhisper, programNames, transcribeAudio } from '../src/index.ts';
 
 const FAKE = fileURLToPath(new URL('../../../test/fake-whisper', import.meta.url));
+// The stand-ins are shell scripts, and batch files on Windows.
+const EXT = process.platform === 'win32' ? '.cmd' : '';
 const tools = {
-  whisperCli: path.join(FAKE, 'whisper-cli'),
-  ffmpeg: path.join(FAKE, 'ffmpeg'),
+  whisperCli: path.join(FAKE, `whisper-cli${EXT}`),
+  ffmpeg: path.join(FAKE, `ffmpeg${EXT}`),
   model: path.join(FAKE, 'ggml-fake.bin'),
 };
 let dir = '';
@@ -40,6 +42,23 @@ describe('transcribing with whisper.cpp (PRD §15)', () => {
       ok: true,
       tools,
     });
+  });
+
+  it('looks for a tool by the names each system gives programs', () => {
+    expect(programNames('ffmpeg', 'darwin')).toEqual(['ffmpeg']);
+    expect(programNames('ffmpeg', 'linux')).toEqual(['ffmpeg']);
+    expect(programNames('ffmpeg', 'win32')).toEqual(['ffmpeg.exe', 'ffmpeg.cmd', 'ffmpeg.bat']);
+  });
+
+  it('gives cmd.exe a batch file’s arguments so they arrive as they were', () => {
+    const line = batchCommandLine(String.raw`C:\Fake tools\whisper-cli.cmd`, [
+      '-of',
+      String.raw`C:\Temp\a & b%x%\out`,
+      'say "hi"\\',
+    ]);
+    expect(line).toBe(
+      String.raw`C:\Fake^ tools\whisper-cli.cmd ^"-of^" ^"C:\Temp\a^ ^&^ b^%x^%\out^" ^"say^ \^"hi\^"\\^"`,
+    );
   });
 
   it('converts, runs whisper, reports progress and reads the text; no temp files are left', async () => {

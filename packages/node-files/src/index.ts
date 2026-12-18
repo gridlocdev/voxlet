@@ -9,7 +9,9 @@ export {
 export { FolderError, type FolderErrorCode } from './errors.ts';
 export { LOCK_FILE, LOCK_STALE_MS, lockPathOf, withLockFile } from './lockFile.ts';
 export {
+  batchCommandLine,
   findWhisper,
+  programNames,
   transcribeAudio,
   type WhisperFind,
   type WhisperRun,

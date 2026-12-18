@@ -9,9 +9,11 @@ import { Library, NasStore, NasTranscriber, TranscribeCancelled, type NasInfo } 
 import { createServer } from '../src/index.ts';
 
 const FAKE = fileURLToPath(new URL('../../../test/fake-whisper', import.meta.url));
+// The stand-ins are shell scripts, and batch files on Windows.
+const EXT = process.platform === 'win32' ? '.cmd' : '';
 const whisper = {
-  whisperCli: path.join(FAKE, 'whisper-cli'),
-  ffmpeg: path.join(FAKE, 'ffmpeg'),
+  whisperCli: path.join(FAKE, `whisper-cli${EXT}`),
+  ffmpeg: path.join(FAKE, `ffmpeg${EXT}`),
   model: path.join(FAKE, 'ggml-fake.bin'),
 };
 const temp = mkdtempSync(path.join(tmpdir(), 'voxlet-transcribe-'));

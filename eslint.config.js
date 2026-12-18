@@ -75,8 +75,8 @@ export default tseslint.config(
     },
   },
   {
-    // Build scripts run in Node.
-    files: ['**/scripts/**/*.mjs', 'apps/cli/bin/*.mjs'],
+    // Build scripts and the checks' stand-in tools run in Node.
+    files: ['**/scripts/**/*.mjs', 'apps/cli/bin/*.mjs', 'test/fake-whisper/*.mjs'],
     languageOptions: { globals: { URL: 'readonly', console: 'readonly', process: 'readonly' } },
   },
   {

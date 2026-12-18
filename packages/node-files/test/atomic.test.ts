@@ -26,7 +26,8 @@ describe('atomic files', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     // The folder is gone by the time it is flushed (ENOENT): logged, not thrown.
     await expect(syncFolder(path.join(dir, 'gone'))).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledOnce();
+    // Windows can't open a folder to flush it, so there it returns before trying and has nothing to log.
+    expect(warn).toHaveBeenCalledTimes(process.platform === 'win32' ? 0 : 1);
     warn.mockRestore();
   });
 

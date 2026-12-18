@@ -25,6 +25,7 @@
 - **Recordings made in Safari sound as clear as those made in Chrome.** Safari needs more bits for the same sound, so it now gets them, and its files are about twice as large.
 - In Safari, **Tab** reaches every button and a clicked button takes the keyboard, a memo with an accent in its name no longer shows as two, and a memo trimmed right after it was recorded shows its new length.
 - **Recently Deleted**, opened right after deleting a memo, could be missing that memo.
+- On Windows, the command line and the NAS server find `whisper-cli.exe` and `ffmpeg.exe` on your PATH for transcription. They used to say both were missing.
 - When the desktop app, the NAS server or the command line all saved the same memo just after one of them had crashed mid-save, two of them could write it at once. Now only one does.
 
 ## 1.1.0 (2026-11-22)
