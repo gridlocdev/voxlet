@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -77,6 +77,7 @@ struct Leaving {
     /// The app quits when the window has closed, rather than staying open without one, as Mac apps do.
     quitting: AtomicBool,
     /// The system asked (the Dock's Quit, logging out, shutting down) and waits for an answer.
+    #[cfg(target_os = "macos")]
     system_waits: AtomicBool,
     window: Mutex<CloseHandshake>,
     /// The window is hidden and only its storage is waited for.
@@ -96,7 +97,9 @@ pub struct Desktop {
     pub log: Mutex<HeadlessLog>,
     pub window: window::WindowMemory,
     leaving: Leaving,
-    crashes: Mutex<Vec<Instant>>,
+    /// When the page's process ended lately (`page_died`).
+    #[cfg(target_os = "macos")]
+    crashes: Mutex<Vec<std::time::Instant>>,
 }
 
 /// A lock that another thread's panic doesn't poison for good.
@@ -574,7 +577,7 @@ fn page_died(webview: &tauri::Webview) {
         Act::Nothing => {}
         act => return go_on(app, act),
     }
-    if closing::reload_after_crash(&mut lock(&desktop.crashes), Instant::now()) {
+    if closing::reload_after_crash(&mut lock(&desktop.crashes), std::time::Instant::now()) {
         window::load_again(webview);
     } else {
         eprintln!("The window keeps crashing.");
@@ -608,6 +611,7 @@ fn setup(app: &AppHandle, env: Env, headless: bool) -> Result<(), Box<dyn std::e
         window: window::WindowMemory::load(&paths.data, !headless),
         paths,
         leaving: Leaving::default(),
+        #[cfg(target_os = "macos")]
         crashes: Mutex::default(),
     });
     #[cfg(target_os = "macos")]

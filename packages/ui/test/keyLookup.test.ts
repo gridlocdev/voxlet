@@ -5,6 +5,7 @@ import {
   KeyFinder,
   SEQUENCE_MS,
   captureKeys,
+  isMac,
   listenForKeys,
   type CaptureEnd,
   type CommandSpec,
@@ -156,18 +157,19 @@ describe('capturing keys', () => {
     const stop = captureKeys(w as unknown as EventTarget, handle, (why) => void ends.push(why));
     return { w, ran, ends, stop };
   }
-  const cmdN = { key: 'n', code: 'KeyN', metaKey: true, ctrlKey: false };
+  // New Recording's key on the system the tests run on: ⌘N on a Mac, Ctrl+N elsewhere.
+  const modN = { key: 'n', code: 'KeyN', metaKey: isMac, ctrlKey: !isMac };
 
   it('takes keys before the command keyboard while on, and gives them back once stopped', () => {
     const seen: string[] = [];
     const { w, ran, ends, stop } = setup((e) => void seen.push(e.key));
-    expect(w.press(cmdN).defaultPrevented).toBe(true);
+    expect(w.press(modN).defaultPrevented).toBe(true);
     expect(seen).toEqual(['n']);
     expect(ran).toEqual([]);
     stop();
     stop();
     expect(ends).toEqual(['stopped']);
-    w.press(cmdN);
+    w.press(modN);
     expect(ran).toEqual(['record']);
     expect(w.listening).toBe(1);
   });
@@ -195,12 +197,12 @@ describe('capturing keys', () => {
     const { w, ran, ends } = setup(() => {
       throw new Error('lookup broke');
     });
-    w.press(cmdN);
+    w.press(modN);
     expect(ran).toEqual([]);
     expect(w.errors).toEqual([new Error('lookup broke')]);
     expect(ends).toEqual(['error']);
     expect(w.listening).toBe(1);
-    w.press(cmdN);
+    w.press(modN);
     expect(ran).toEqual(['record']);
   });
 
@@ -211,13 +213,13 @@ describe('capturing keys', () => {
       vi.useFakeTimers();
       const { w, ran, ends } = setup();
       vi.advanceTimersByTime(CAPTURE_IDLE_MS - 1);
-      w.press(cmdN);
+      w.press(modN);
       vi.advanceTimersByTime(CAPTURE_IDLE_MS - 1);
       expect(ends).toEqual([]);
       vi.advanceTimersByTime(1);
       expect(ends).toEqual(['timeout']);
       expect(w.listening).toBe(1);
-      w.press(cmdN);
+      w.press(modN);
       expect(ran).toEqual(['record']);
     });
 

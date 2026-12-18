@@ -3,6 +3,8 @@
 //! in time is closed anyway, but a page that said `hold` is waited for.
 
 use serde::Deserialize;
+// Only macOS tells the app when the page's process ends (`page_died` in main.rs).
+#[cfg(any(target_os = "macos", test))]
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -85,6 +87,7 @@ impl CloseHandshake {
 
     /// The page's process ended: nothing is left to wait for while closing or quitting. `Nothing` means that the page
     /// should load again.
+    #[cfg(any(target_os = "macos", test))]
     pub fn page_gone(&mut self, quitting: bool) -> Act {
         if self.waiting() || quitting { self.close_now() } else { Act::Nothing }
     }
@@ -100,10 +103,13 @@ impl CloseHandshake {
 }
 
 /// At most this many loads after the page's process ended within `CRASH_WINDOW`; past that the page stays down.
+#[cfg(any(target_os = "macos", test))]
 const CRASH_RELOADS: usize = 3;
+#[cfg(any(target_os = "macos", test))]
 const CRASH_WINDOW: Duration = Duration::from_secs(60);
 
 /// Whether to load a page whose process ended at `now` again, given when it did before. Notes this time.
+#[cfg(any(target_os = "macos", test))]
 pub fn reload_after_crash(crashes: &mut Vec<Instant>, now: Instant) -> bool {
     crashes.retain(|before| now.duration_since(*before) < CRASH_WINDOW);
     let again = crashes.len() < CRASH_RELOADS;
