@@ -10,8 +10,9 @@
 
 ### Improvements
 
-- **A much smaller desktop app.** The desktop app no longer brings a browser of its own: it runs on your system's (WebKit on macOS and Linux, WebView2 on Windows), so the download is less than a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts.
-- The desktop app's recordings are the same kind of file as before (Opus in WebM). On a Mac they are about twice as large for the same sound, as in Safari. On a Mac whose Safari is older than 18.4, they are MP4 files (`.m4a`), which can't be trimmed.
+- **A much smaller desktop app.** The desktop app runs on your system's own web view (WebKit on macOS and Linux, WebView2 on Windows) instead of bringing a browser of its own, so the download is less than a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts. On a Mac it needs macOS 15.4 or later.
+- The desktop app's recordings are the same kind of file as before (Opus in WebM), but on a Mac they are about twice as large for the same sound, as in Safari.
+- On a Mac, Voxlet always records WebM now, so Trim works on every new memo. Memos you already have in `.m4a` still play.
 - On a Mac the desktop app remembers your microphone by its name.
 - **New memo folders go in iCloud Drive.** On a Mac with iCloud Drive turned on, the desktop app's first start now offers **Use iCloud Drive/Voxlet**, a Voxlet folder at the top of iCloud Drive, instead of Documents/Voxlet. Windows, Linux and Macs without iCloud Drive still get Documents/Voxlet. A folder you already use stays where it is.
 - **⌘↩ presses a dialog's main button.** In any dialog, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking its main button does, from any field: **Done** in Settings and Recently Deleted, **Open**, **Delete** and the rest. A button that is greyed out stays that way, and ⌘↩ never presses one that deletes.
