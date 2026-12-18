@@ -18,7 +18,7 @@ describe('recording (PRD §5)', () => {
     const memos = t.app.memos.value;
     expect(memos.map((m) => m.title)).toEqual(['New Recording']);
     expect(memos[0]!.durationMs).toBe(3000);
-    expect(memos[0]!.audioPath).toMatch(/^\d{4}-\d\d-\d\d \d{4} New Recording\.m4a$/);
+    expect(memos[0]!.audioPath).toMatch(/^\d{4}-\d\d-\d\d \d{4} New Recording\.webm$/);
     expect(t.app.selected.value).toBe(memos[0]!.key);
     expect(t.app.player.current.value).toBe(memos[0]!.key);
     expect(t.app.notice.value?.text).toBe('Saved “New Recording”.');

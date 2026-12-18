@@ -17,7 +17,7 @@
     "icon": ["../build/icon.icns", "../build/icon.ico", "../build/icon.png"],
     "targets": ["app", "dmg", "nsis", "appimage"],
     "macOS": {
-      "minimumSystemVersion": "13.0",
+      "minimumSystemVersion": "15.4",
       "signingIdentity": "-",
       "hardenedRuntime": false,
       "entitlements": "../build/entitlements.mac.plist"

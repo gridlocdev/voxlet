@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRASH_DIR } from '@voxlet/core';
-import { makeApp, record, type TestApp } from './helpers.ts';
+import { makeApp, type TestApp } from './helpers.ts';
 import { webmFixture } from './webmFixture.ts';
 
 const FILES = {
@@ -67,9 +67,17 @@ describe('trim (PRD §7)', () => {
   });
 
   it('turns Trim off for other formats and says why where it is listed', async () => {
-    const t = await makeApp();
-    await record(t, 2000);
-    await t.app.whenSaved();
+    const t = await makeApp(
+      {},
+      {},
+      {
+        '2026-11-17 0930 Voice Memo.m4a': 'abc',
+        '2026-11-17 0930 Voice Memo.json': FILES['2026-11-17 0930 Idea.json']
+          .replace('Idea.webm', 'Voice Memo.m4a')
+          .replace('audio/webm;codecs=opus', 'audio/mp4'),
+      },
+    );
+    await t.app.select(t.app.memos.value[0]!.key);
     const trim = t.catalog.get('edit.trim')!;
     expect(t.catalog.isEnabled(trim)).toBe(false);
     expect(t.catalog.whyDisabled(trim)).toBe('Trim works on WebM memos');

@@ -9,9 +9,9 @@ import {
 } from '../src/index.ts';
 
 describe('recording type (PRD §4)', () => {
-  it('prefers Opus in WebM and falls back to MP4', () => {
+  it('records Opus in WebM, and never MP4', () => {
     expect(pickRecordingType(() => true)).toBe('audio/webm;codecs=opus');
-    expect(pickRecordingType((t) => t === 'audio/mp4')).toBe('audio/mp4');
+    expect(pickRecordingType((t) => t === 'audio/mp4')).toBeNull();
     expect(pickRecordingType(() => false)).toBeNull();
   });
 

@@ -11,8 +11,8 @@ import { LiveBars } from './liveBars.ts';
 /** How many bars the live waveform keeps (§5.1): the last four seconds. */
 export const LIVE_BARS = 40;
 
-/** What MediaRecorder is asked for, best first (§4). */
-export const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'] as const;
+/** What MediaRecorder is asked for (§4). Every engine Voxlet supports records Opus in WebM. */
+export const RECORDING_TYPES = ['audio/webm;codecs=opus'] as const;
 /** Opus at 48 kbit/s keeps speech clear at about 0.35 MB a minute. */
 export const BITS_PER_SECOND = 48_000;
 /** Opus's bit rate when the system audio is recorded (§5.5): stereo music and film sound, not just a voice. */

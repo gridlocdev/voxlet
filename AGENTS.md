@@ -1,6 +1,6 @@
 # Voxlet: notes for agents
 
-Voxlet records, lists and plays voice memos. Each memo is a plain audio file (Opus in WebM, or MP4 from Safari) with a small `.json` file beside it, named `YYYY-MM-DD HHmm Title`. One static web build runs in the browser and inside the desktop app (Tauri, in Rust). A NAS server, sync, trimming, transcription with whisper.cpp and a `voxlet` CLI run on the same engine.
+Voxlet records, lists and plays voice memos. Each memo is a plain audio file (Opus in WebM; older memos and imports can be `.m4a`, `.ogg`, `.mp3` or `.wav`) with a small `.json` file beside it, named `YYYY-MM-DD HHmm Title`. One static web build runs in the browser and inside the desktop app (Tauri, in Rust). A NAS server, sync, trimming, transcription with whisper.cpp and a `voxlet` CLI run on the same engine.
 
 Read these before you change anything:
 

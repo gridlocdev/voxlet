@@ -22,15 +22,15 @@ const READ_FRAMES: usize = 48_000;
 /// How much a page that stopped reading leaves here before the oldest goes: it is gone, or will be soon.
 const KEPT_SECONDS: usize = 30;
 
-/// Whether this computer can record system audio: Windows, and macOS 14.2 or later, which has process taps. Linux isn't
-/// offered yet. A headless run always offers it, with a test tone.
+/// Whether this computer can record system audio: macOS, through a process tap, and Windows. Linux isn't offered yet.
+/// A headless run always offers it, with a test tone.
 pub fn offered(headless: bool) -> bool {
     headless || cfg!(windows) || streams(false)
 }
 
 /// Whether the sound comes from here (`start` and `read`) rather than from the web view's own capture.
 pub fn streams(headless: bool) -> bool {
-    headless || available()
+    headless || cfg!(target_os = "macos")
 }
 
 /// Sound on its way to the page: left, right, left, right… The system may send none while nothing plays; the page's own
@@ -184,14 +184,6 @@ fn start_capture() -> Result<(Arc<Pipe>, Box<dyn Source>), String> {
     Err("System audio can’t be recorded here.".into())
 }
 
-#[cfg(target_os = "macos")]
-use mac::available;
-
-#[cfg(not(target_os = "macos"))]
-fn available() -> bool {
-    false
-}
-
 /// Asks macOS for the system audio the first time, and waits for the answer; true when Voxlet may record it.
 #[cfg(target_os = "macos")]
 pub use mac::ask;
@@ -212,32 +204,6 @@ mod mac {
     use std::ffi::{CStr, c_void};
     use std::ptr::NonNull;
     use std::sync::mpsc::channel;
-
-    type CreateTap = unsafe extern "C-unwind" fn(*mut AnyObject, *mut ca::ObjectId) -> ca::Status;
-    type DestroyTap = unsafe extern "C-unwind" fn(ca::ObjectId) -> ca::Status;
-
-    /// A function older systems don't have, so the app can't name it outright: it would not start there.
-    fn function(name: &CStr) -> Option<NonNull<c_void>> {
-        // SAFETY: `name` ends with a zero byte. Core Audio is loaded, as the app links it.
-        NonNull::new(unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) })
-    }
-
-    fn create_tap() -> Option<CreateTap> {
-        // SAFETY: this is the function's type in CoreAudio/AudioHardwareTapping.h.
-        function(c"AudioHardwareCreateProcessTap")
-            .map(|f| unsafe { std::mem::transmute::<NonNull<c_void>, CreateTap>(f) })
-    }
-
-    fn destroy_tap() -> Option<DestroyTap> {
-        // SAFETY: as above.
-        function(c"AudioHardwareDestroyProcessTap")
-            .map(|f| unsafe { std::mem::transmute::<NonNull<c_void>, DestroyTap>(f) })
-    }
-
-    /// Process taps came with macOS 14.2.
-    pub fn available() -> bool {
-        create_tap().is_some() && destroy_tap().is_some() && AnyClass::get(c"CATapDescription").is_some()
-    }
 
     /// Asks for the system audio. Core Audio has no call for it: it asks by itself when a tap is made, and one made
     /// without permission hears only silence, so the recording would be empty and nobody told. The system's own privacy
@@ -342,12 +308,17 @@ mod mac {
 
     impl Tap {
         pub fn start() -> Result<(Arc<Pipe>, Self), String> {
-            let (create, description) =
-                create_tap().zip(tap_description()).ok_or("This version of macOS can’t do it")?;
+            let description = tap_description().ok_or("The tap couldn’t be described")?;
             let mut made = Self::default();
             // SAFETY: the description is a CATapDescription, and its UUID an NSUUID.
             let uid: Retained<NSUUID> = unsafe {
-                check("The tap", create(Retained::as_ptr(&description).cast_mut(), &raw mut made.tap))?;
+                check(
+                    "The tap",
+                    ca::AudioHardwareCreateProcessTap(
+                        Retained::as_ptr(&description).cast_mut(),
+                        &raw mut made.tap,
+                    ),
+                )?;
                 msg_send![&*description, UUID]
             };
             let format = ca::tap_format(made.tap)?;
@@ -397,8 +368,8 @@ mod mac {
                 if self.device != 0 {
                     ca::AudioHardwareDestroyAggregateDevice(self.device);
                 }
-                if let Some(destroy) = destroy_tap().filter(|_| self.tap != 0) {
-                    destroy(self.tap);
+                if self.tap != 0 {
+                    ca::AudioHardwareDestroyProcessTap(self.tap);
                 }
             }
             if let Some(pipe) = self.pipe.take() {

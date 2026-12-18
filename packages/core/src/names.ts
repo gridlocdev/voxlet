@@ -137,7 +137,7 @@ export const MIME_BY_EXTENSION: Readonly<Record<AudioExtension, string>> = {
   wav: 'audio/wav',
 };
 
-/** The file extension for a recorder's MIME type (§4): WebM, or `.m4a` for Safari's MP4. */
+/** The file extension for a recording's MIME type (§4): WebM, or `.m4a` for an MP4 recorded by an older Voxlet in Safari. */
 export function extensionForMime(mime: string): AudioExtension {
   const type = mime.split(';')[0]!.trim().toLowerCase();
   if (type === 'audio/mp4' || type === 'audio/aac' || type === 'audio/x-m4a') return 'm4a';

@@ -4,7 +4,7 @@ You can run Voxlet in a browser, as a desktop app, or as a server on a NAS that 
 
 ## What you need
 
-- macOS, Windows or Linux for the desktop app; a current browser for the web version (Safari records MP4 instead of WebM).
+- macOS, Windows or Linux for the desktop app; a current browser for the web version (Safari 18.4 or later).
 - To run from source: Node 22.18 or later and [just](https://github.com/casey/just). `just setup` installs pnpm through corepack and every dependency.
 - For transcription: whisper.cpp, ffmpeg and a model. See [Transcription](guides/transcription.md).
 
@@ -44,4 +44,4 @@ Then start it with `compose.example.yaml` as a guide. The server keeps memos in 
 
 The desktop app offers `iCloud Drive/Voxlet` as its memo folder the first time it starts on a Mac with iCloud Drive turned on, and `Documents/Voxlet` elsewhere; **Open Memo Folder…** (**⌘O**) picks another. Press **⌘N** to record. macOS asks once for the microphone. The memo appears at the top of the list as an audio file and a `.json` file in the folder, named by its date, time and title. Settings live with the app on each device, not in the folder.
 
-To record what the computer plays (a video, or the other side of a call), choose it in the **Record from…** dropdown beside the record button (or **Record from** in Settings): **System Audio** or **Microphone + System Audio**. This needs macOS 14.2 or later, or Windows. macOS asks once for permission to record system audio; if you said no, **Open Privacy Settings** in the notice takes you to the place to change it. For calls, use headphones, so the microphone doesn't also pick up the speakers.
+To record what the computer plays (a video, or the other side of a call), choose it in the **Record from…** dropdown beside the record button (or **Record from** in Settings): **System Audio** or **Microphone + System Audio**. This needs the desktop app on a Mac or on Windows. macOS asks once for permission to record system audio; if you said no, **Open Privacy Settings** in the notice takes you to the place to change it. For calls, use headphones, so the microphone doesn't also pick up the speakers.

@@ -81,20 +81,21 @@ export class FakeMediaRecorder extends EventTarget {
   }
   /** Hands over a chunk, as MediaRecorder does when asked for one. */
   chunk(bytes: Uint8Array): void {
-    const data = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'audio/mp4' });
+    const data = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'audio/webm;codecs=opus' });
     this.dispatchEvent(Object.assign(new Event('dataavailable'), { data }));
   }
   stop(): void {
     this.state = 'inactive';
-    const data = new Blob([this.bytes() as Uint8Array<ArrayBuffer>], { type: 'audio/mp4' });
+    const data = new Blob([this.bytes() as Uint8Array<ArrayBuffer>], { type: 'audio/webm;codecs=opus' });
     this.dispatchEvent(Object.assign(new Event('dataavailable'), { data }));
     this.dispatchEvent(new Event('stop'));
   }
 }
 
 /**
- * A microphone and MediaRecorder that never touch a real device: they record MP4 (so the engine's WebM finishing
- * is left to its own tests), take `clock` as time, and give `bytes` when stopped.
+ * A microphone and MediaRecorder that never touch a real device: they record WebM, take `clock` as time, and give
+ * `bytes` when stopped. The bytes aren't real WebM, so the recorder keeps them as they are (the engine's WebM finishing
+ * is left to its own tests).
  */
 export interface FakeMic {
   readonly host: RecorderHost;
@@ -172,7 +173,7 @@ export function fakeMic(
               mic.refuseSystem ? Promise.reject(mic.refuseSystem) : Promise.resolve(streamOf(systemTrack)),
           }
         : {}),
-      isTypeSupported: (t) => t === 'audio/mp4',
+      isTypeSupported: (t) => t === 'audio/webm;codecs=opus',
       makeRecorder: (_stream, options) => {
         recorderOptions = options;
         return (made = new FakeMediaRecorder(bytes)) as unknown as MediaRecorder;

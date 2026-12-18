@@ -1,5 +1,6 @@
 //! The parts of Core Audio the app uses: the names of the microphones, and what the Mac plays.
 
+use objc2::runtime::AnyObject;
 use objc2_foundation::NSString;
 use std::ffi::c_void;
 use std::ptr::{NonNull, null};
@@ -74,6 +75,9 @@ unsafe extern "C-unwind" {
         size: *mut u32,
         data: *mut c_void,
     ) -> Status;
+    /// `description` is a `CATapDescription`.
+    pub fn AudioHardwareCreateProcessTap(description: *mut AnyObject, tap: *mut ObjectId) -> Status;
+    pub fn AudioHardwareDestroyProcessTap(tap: ObjectId) -> Status;
     pub fn AudioHardwareCreateAggregateDevice(description: *const c_void, device: *mut ObjectId) -> Status;
     pub fn AudioHardwareDestroyAggregateDevice(device: ObjectId) -> Status;
     pub fn AudioDeviceCreateIOProcID(

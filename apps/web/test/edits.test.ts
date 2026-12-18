@@ -21,7 +21,7 @@ describe('rename (PRD §8)', () => {
     expect(titles(t)).toEqual(['Kitchen idea']);
     expect(t.store.paths().filter((p) => !p.startsWith('.voxlet'))).toEqual([
       expect.stringMatching(/ Kitchen idea\.json$/),
-      expect.stringMatching(/ Kitchen idea\.m4a$/),
+      expect.stringMatching(/ Kitchen idea\.webm$/),
     ]);
     t.catalog.run('edit.undo');
     await settle(t);
