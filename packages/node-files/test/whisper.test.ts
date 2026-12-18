@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { batchCommandLine, findWhisper, programNames, transcribeAudio } from '../src/index.ts';
+import { batchCommandLine, findWhisper, programNames, toolName, transcribeAudio } from '../src/index.ts';
 
 const FAKE = fileURLToPath(new URL('../../../test/fake-whisper', import.meta.url));
 // The stand-ins are shell scripts, and batch files on Windows.
@@ -48,6 +48,13 @@ describe('transcribing with whisper.cpp (PRD §15)', () => {
     expect(programNames('ffmpeg', 'darwin')).toEqual(['ffmpeg']);
     expect(programNames('ffmpeg', 'linux')).toEqual(['ffmpeg']);
     expect(programNames('ffmpeg', 'win32')).toEqual(['ffmpeg.exe', 'ffmpeg.cmd', 'ffmpeg.bat']);
+  });
+
+  it('names a failing tool as the user knows it, without the extension Windows runs it by', () => {
+    expect(toolName('/usr/local/bin/whisper-cli')).toBe('whisper-cli');
+    expect(toolName(path.join('C:', 'tools', 'whisper-cli.cmd'))).toBe('whisper-cli');
+    expect(toolName(path.join('C:', 'tools', 'whisper-cli.EXE'))).toBe('whisper-cli');
+    expect(toolName('/opt/whisper.cpp/main.sh')).toBe('main.sh');
   });
 
   it('gives cmd.exe a batch file’s arguments so they arrive as they were', () => {

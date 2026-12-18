@@ -66,6 +66,13 @@ const readable = (file: string) =>
 
 /** On Windows a program's file name ends in one of these, looked for in this order; elsewhere it has none. */
 const WINDOWS_PROGRAMS = ['.exe', '.cmd', '.bat'];
+
+/** A tool's name as the user knows it: `whisper-cli`, not `whisper-cli.cmd` or `whisper-cli.exe`. */
+export function toolName(file: string): string {
+  const name = path.basename(file);
+  const ext = path.extname(name).toLowerCase();
+  return WINDOWS_PROGRAMS.includes(ext) ? name.slice(0, -ext.length) : name;
+}
 /** Programs Windows runs through cmd.exe. */
 const BATCH_FILE = /\.(cmd|bat)$/i;
 /** What cmd.exe reads as more than a letter, escaped with `^` so it reads them as letters. */
@@ -199,7 +206,7 @@ function run(file: string, args: readonly string[], options: WhisperRun): Promis
       options.signal?.removeEventListener('abort', abort);
       if (options.signal?.aborted) reject(new Error('Transcription was cancelled.'));
       else if (code === 0) resolve();
-      else reject(new Error(`${path.basename(file)} failed: ${tail.join(' ') || `exit code ${code}`}`));
+      else reject(new Error(`${toolName(file)} failed: ${tail.join(' ') || `exit code ${code}`}`));
     });
   });
 }

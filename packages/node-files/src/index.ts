@@ -12,6 +12,7 @@ export {
   batchCommandLine,
   findWhisper,
   programNames,
+  toolName,
   transcribeAudio,
   type WhisperFind,
   type WhisperRun,
