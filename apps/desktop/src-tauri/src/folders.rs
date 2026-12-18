@@ -101,13 +101,15 @@ mod tests {
         let folders = Folders::start(choice.clone(), None).unwrap();
         assert_eq!(folders.current(), None);
         assert_eq!(folders.store().unwrap_err().message, "No memo folder is open.");
-        let memos = temp.path().join("Documents/Voxlet");
+        let memos = temp.path().join("Documents").join("Voxlet");
         let info = folders.open(&memos).unwrap();
         assert_eq!((info.name.as_str(), info.missing), ("Voxlet", false));
         assert!(memos.is_dir());
         // As the Electron versions wrote it.
         let saved = std::fs::read_to_string(&choice).unwrap();
-        assert_eq!(saved, format!("{{\n  \"path\": \"{}\"\n}}\n", memos.display()));
+        // A JSON string, so a Windows path's backslashes are escaped.
+        let path = serde_json::to_string(memos.to_str().unwrap()).unwrap();
+        assert_eq!(saved, format!("{{\n  \"path\": {path}\n}}\n"));
         assert_eq!(Folders::start(choice, None).unwrap().current(), Some(info));
     }
 
