@@ -1,32 +1,47 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 (2026-12-22)
+
+### Before you update
+
+- **The Mac app now needs macOS 15.4 or later.** It was macOS 13. On an older macOS, stay on Voxlet 1.1.0.
+- **On Windows, uninstall the old version before you install this one.** The new installer doesn't replace it, so you would end up with two copies of Voxlet. Uninstalling the old one keeps your settings and files.
+- **Recordings on a Mac are about twice as large.** This is for the same sound, in the desktop app and in Safari. They are still Opus in WebM.
+- **Recording in Safari needs Safari 18.4 or later.** Older versions recorded `.m4a`, which Voxlet no longer makes. The `.m4a` memos you already have still play, but they can't be trimmed.
+- **On Linux, the AppImage needs Ubuntu 22.04 or a system at least as new.**
+- If you build the desktop app yourself, you now need [Rust](https://rustup.rs) 1.94 or newer and [what Tauri needs on your system](https://tauri.app/start/prerequisites/).
 
 ### What's new
 
-- **Record what your computer plays.** In the desktop app on macOS 14.2 or later and on Windows, the **Record from…** dropdown beside the record button chooses **Microphone**, **System Audio** or **Microphone + System Audio**. Record a video's sound, or both sides of a call mixed into one memo, in stereo and at a higher quality than voice memos. The same choice is in Settings, the File menu and ⌘K. macOS asks once for permission, and if it was refused, **Open Privacy Settings** goes straight to the setting.
-- Each memo's details now say what it was recorded from.
-- **Find out what a key does.** In the **Keyboard Shortcuts** window (**⌘/**), **Press a Shortcut…** shows which command any key you press runs, or that it runs none, without running it. **Esc** or **Stop** ends it, and so do 30 seconds without a key.
+- **Record what your computer plays.** In the desktop app on macOS and Windows, the **Record from…** dropdown beside the record button chooses **Microphone**, **System Audio** or **Microphone + System Audio**. Record a video's sound, or both sides of a call mixed into one memo, in stereo and at a higher quality than voice memos. The same choice is in Settings, the File menu and ⌘K. macOS asks once for permission, and if it was refused, **Open Privacy Settings** goes straight to the setting. Windows asks which screen to share.
+- **See what a memo was recorded from.** It's now in each memo's details.
+- **Find out what a key does.** In the **Keyboard Shortcuts** window (**⌘/**, or **Ctrl+/** on Windows and Linux), **Press a Shortcut…** shows which command any key you press runs, or that it runs none, without running it. **Esc** or **Stop** ends it, and so do 30 seconds without a key.
 
 ### Improvements
 
-- **A much smaller desktop app.** The desktop app runs on your system's own web view (WebKit on macOS and Linux, WebView2 on Windows) instead of bringing a browser of its own, so the download is less than a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts. On a Mac it needs macOS 15.4 or later.
-- The desktop app's recordings are the same kind of file as before (Opus in WebM), but on a Mac they are about twice as large for the same sound, as in Safari.
-- On a Mac, Voxlet always records WebM now, so Trim works on every new memo. Memos you already have in `.m4a` still play.
-- On a Mac the desktop app remembers your microphone by its name.
+- **A much smaller desktop app.** It runs on your system's own web view (WebKit on macOS and Linux, WebView2 on Windows) instead of bringing a browser of its own, so the download is less than a twentieth of the size and it uses less memory. Your memo folder, settings and zoom carry over the first time it starts.
 - **New memo folders go in iCloud Drive.** On a Mac with iCloud Drive turned on, the desktop app's first start now offers **Use iCloud Drive/Voxlet**, a Voxlet folder at the top of iCloud Drive, instead of Documents/Voxlet. Windows, Linux and Macs without iCloud Drive still get Documents/Voxlet. A folder you already use stays where it is.
-- **⌘↩ presses a dialog's main button.** In any dialog, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking its main button does, from any field: **Done** in Settings and Recently Deleted, **Open**, **Delete** and the rest. A button that is greyed out stays that way, and ⌘↩ never presses one that deletes.
-- **You can always see where the keyboard is.** One focus ring in the accent colour marks it, in light and dark, instead of the browser's own. In the memo list the ring moves with the selection, and after a dialog or menu closes the keyboard is back on the selected row, even if that row changed while it was open. In menus the pointer and the arrow keys move the same highlight, and the **Appearance** choice in Settings takes the arrow keys like any radio group.
+- **⌘↩ presses a dialog's main button.** In any dialog, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking its main button does, from any field: **Done** in Settings and Recently Deleted, **Open** and the rest. A button that is greyed out stays that way, and ⌘↩ never presses one that deletes.
+- **You can always see where the keyboard is.** One focus ring in the accent colour marks it, in light and dark, instead of the browser's own. In the memo list the ring moves with the selection, and after a dialog or menu closes the keyboard is back on the selected row, even if that row changed while it was open. In menus the pointer and the arrow keys move the same highlight, and the sidebar and the **Appearance** choice in Settings take the arrow keys too.
+- **The command menu finds the right command sooner.** Commands with a word that starts with what you type come first, so "tr" finds **Trim…** and **Transcribe** instead of **Undo** or **Delete Folder…**.
+- **Open a memo's menu from the keyboard.** Press **⇧F10** or the menu key. **Trim…** is off for memos that aren't WebM, and the menu and ⌘K say why.
+- **Your microphone is remembered by its name** in the desktop app on a Mac.
+- **Settings fits on a phone**, with each label above its control. In the browser, Settings no longer shows the transcription tool paths, which only the desktop app can use.
+- **Clearer words.** The status bar labels the folder name ("Folder: Voxlet"), Recently Deleted says memos go for good after 30 days, the Move to Folder list says when you have no folders yet, and an empty list on a touch screen points to the record button.
+- **Controls match the theme.** Dropdowns, checkboxes and scrollbars have Voxlet's own look in light and dark.
+- **If you build Voxlet yourself**, `just install-desktop` asks to quit a running Voxlet (a recording in progress is saved), installs, and opens it again.
 
 ### Bugs fixed
 
 - A recording cut off by a crash is offered back within seconds, even when Voxlet starts again at once. It used to wait for the next start.
-- **Safari keeps the end of every recording.** Safari could drop up to the last second of a recording, about one time in twelve.
-- **Recordings made in Safari sound as clear as those made in Chrome.** Safari needs more bits for the same sound, so it now gets them, and its files are about twice as large.
-- In Safari, **Tab** reaches every button and a clicked button takes the keyboard, a memo with an accent in its name no longer shows as two, and a memo trimmed right after it was recorded shows its new length.
-- **Recently Deleted**, opened right after deleting a memo, could be missing that memo.
+- Safari keeps the end of every recording. It could drop up to the last second, about one time in twelve.
+- Recordings made in Safari sound as clear as those made in Chrome.
+- In Safari, **Tab** reaches every button, and a clicked button takes the keyboard.
+- In Safari, a memo with an accent in its name no longer shows as two, and a memo trimmed right after it was recorded shows its new length.
+- **Recently Deleted**, opened right after deleting a memo, now always lists that memo.
 - On Windows, the command line and the NAS server find `whisper-cli.exe` and `ffmpeg.exe` on your PATH for transcription. They used to say both were missing.
-- When the desktop app, the NAS server or the command line all saved the same memo just after one of them had crashed mid-save, two of them could write it at once. Now only one does.
+- Two copies of Voxlet (the desktop app, the NAS server or the command line) can no longer write the same memo at once just after one of them crashed while saving it.
+- Placeholder text in the dark theme is dimmed in Safari, as it is in Chrome.
 
 ## 1.1.0 (2026-11-22)
 
