@@ -2,8 +2,8 @@ name: check
 
 # The same gate as `just check` (format, lint, typecheck, tests, build, the desktop app's Rust code) on all three desktop systems.
 # Run it by hand (Actions tab or `gh workflow run check.yml`), and on pull requests; never on push.
-# For now: started by hand only. Undo this before merging.
 on:
+  pull_request:
   workflow_dispatch:
 
 concurrency:
