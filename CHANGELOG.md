@@ -33,7 +33,7 @@
 ### What's new
 
 - **Open a folder of memos in any browser.** **Open Memo Folder…** (**⌘O**) now works in the browser too. In Chrome and Edge you can record and edit in the folder you pick. Firefox and Safari can only read a folder, so Voxlet opens it read-only: you can list, play, skip and search its memos, and the commands that would change it are turned off and say why. You pick the folder again on each visit.
-- **Use Memos in This Browser** goes back to the memos kept in the browser's own storage, which is still where Voxlet starts.
+- **Go back to the memos in the browser.** **Use Memos in This Browser** in the command menu (**⌘K**) closes the folder and shows the memos kept in the browser's own storage, which is still where Voxlet starts.
 
 ### Download
 
@@ -46,22 +46,22 @@
 
 ## 1.0.0 (2026-11-22)
 
-The first release.
+The first release of Voxlet, a voice memo recorder for macOS, Windows, Linux and the browser. Each memo is an ordinary audio file that any other app can open, and the desktop app keeps them in a folder you choose.
 
 ### What's new
 
 - **Record with one key.** **⌘N** starts and stops a recording, **⇧⌘P** pauses it, and the toolbar shows the time and the input level as you go.
-- **Ordinary audio files.** Each memo is an Opus file in WebM (MP4 in Safari) with a small `.json` file beside it, named by its date, time and title, so any other app can open it. Recordings under half a second are dropped.
-- **Nothing lost.** A recording is kept on disk as it's made and offered back after a crash. A lost microphone or sleep stops it and saves it.
-- **A list you drive from the keyboard.** Memos are newest first with their dates, lengths and waveforms; **↓** and **↑** move through them.
-- **The player.** **Space** plays and pauses, **←** and **→** skip 15 seconds, **[** and **]** change the speed, the waveform is the scrubber, and **Skip Silence** jumps over the quiet parts.
-- **Edit and tidy.** Rename in place, **Trim** WebM memos without re-encoding (**⌘T**), sort memos into folders in the sidebar (**⇧⌘S**, **⇧⌘M** or drag), and search titles and transcripts with **⌘F**.
-- **Safe deletes and undo.** Deleted memos go to **Recently Deleted** for 30 days, **⌘Z** and **⇧⌘Z** undo and redo, and if another app changed a memo meanwhile, you choose which version to keep.
-- **The command menu.** **⌘K** finds every command, **⌘/** shows the keyboard shortcuts, and **⌘,** opens Settings for the theme, the microphone and its processing.
-- **The desktop app** for macOS, Windows and Linux keeps memos in a folder you pick (`Documents/Voxlet` by default) and has a native menu bar.
-- **Transcription** with whisper.cpp, in the desktop app and on the NAS server, with your search words marked in the text.
-- **A NAS server** in a Docker image serves Voxlet and your memo folder to every browser on your network, and the desktop app can sync its folder with it.
-- **The `voxlet` command** lists, shows, searches, renames, moves, deletes, recovers, trims, transcribes and imports memos from a terminal.
+- **Ordinary audio files.** Each memo is an Opus file in WebM (MP4 in Safari) with a small `.json` file beside it, named by its date, time and title. Recordings under half a second are dropped.
+- **Recordings that survive a crash.** A recording is kept on disk as it's made and offered back after a crash. If the microphone goes away, or the computer sleeps while the desktop app records, Voxlet stops and saves what it has.
+- **A list you drive from the keyboard.** Memos are newest first with their dates, lengths and waveforms, and **↓** and **↑** move through them.
+- **A player that skips the quiet parts.** **Space** plays and pauses, **←** and **→** skip 15 seconds, and **[** and **]** change the speed from 0.5× to 2×. Drag along the waveform to move through a memo, or turn on **Skip Silence** to jump over the pauses.
+- **Trim without losing quality.** **⌘T** cuts a WebM memo to the part you want without re-encoding it. The old audio goes to **Recently Deleted**.
+- **Folders and search.** Make folders in the sidebar, and move memos by dragging or with **⇧⌘M**. **⌘F** searches titles and transcripts.
+- **Safe deletes and undo.** Deleted memos stay in **Recently Deleted** for 30 days, and **⌘Z** undoes renames, trims, moves and deletes. If another app changed a memo meanwhile, you choose which version to keep.
+- **Transcription on your own machines.** **⇧⌘T** turns a memo into text with whisper.cpp, in the desktop app or on the NAS server, and search marks your words in it. You install whisper.cpp, ffmpeg and a model yourself; see [Transcription](https://github.com/gridlocdev/voxlet/blob/v1.0.0/docs/guides/transcription.md).
+- **Your memos on a NAS.** A server, with a Docker image you build from the source, opens Voxlet and your memo folder in any browser on your network, and the desktop app can keep its folder in sync with it. Browsers only record from another machine over HTTPS; see [Voxlet on a NAS](https://github.com/gridlocdev/voxlet/blob/v1.0.0/docs/guides/nas.md).
+- **Every command from the keyboard.** **⌘K** finds and runs any command, **⌘/** lists the shortcuts, and **⌘,** opens Settings for the theme, the microphone and its processing.
+- **The `voxlet` command.** List, search, rename, move, trim, transcribe and import memos from a terminal. You build it from the source; see [The voxlet command](https://github.com/gridlocdev/voxlet/blob/v1.0.0/docs/guides/cli.md).
 
 ### Download
 
@@ -69,3 +69,5 @@ The first release.
 - **Windows:** the installer, `Voxlet-1.0.0-win-x64.exe`.
 - **Linux:** `Voxlet-1.0.0-linux-x86_64.AppImage`. Make it executable and run it: `chmod +x Voxlet-1.0.0-linux-x86_64.AppImage && ./Voxlet-1.0.0-linux-x86_64.AppImage`.
 - **In the browser:** [gridloc.dev/apps/voxlet](https://gridloc.dev/apps/voxlet/), keeping memos in that browser's own storage.
+
+**Full Changelog**: https://github.com/gridlocdev/voxlet/commits/v1.0.0
